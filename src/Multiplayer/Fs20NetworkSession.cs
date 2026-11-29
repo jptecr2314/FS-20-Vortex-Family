@@ -34,8 +34,8 @@ namespace Japensou.NuclearOption.VortexConventional
         }
         internal static Fs20CompatibilityMessage Read(NetworkReader reader)
         {
-            if (!reader.CanReadBytes(52)) throw new FormatException("Truncated FS-20 compatibility packet.");
-            var bytes = new byte[52];reader.ReadBytes(bytes, 0, bytes.Length);
+            if (!reader.CanReadBytes(Fs20CompatibilityMessage.Length)) throw new FormatException("Truncated FS-20 compatibility packet.");
+            var bytes = new byte[Fs20CompatibilityMessage.Length];reader.ReadBytes(bytes, 0, bytes.Length);
             return Fs20CompatibilityMessage.Decode(bytes);
         }
     }
@@ -53,10 +53,11 @@ namespace Japensou.NuclearOption.VortexConventional
         private static bool serverOnline, serverStock;
         private static readonly HashSet<INetworkPlayer> serverAdmissions = new HashSet<INetworkPlayer>();
         private static readonly HashSet<INetworkPlayer> clientAdmissions = new HashSet<INetworkPlayer>();
-        private static byte serverFlaps;
+        private static byte serverFlaps, serverVariants = Fs20VariantPolicy.All;
         private static string notice;
         internal static bool SessionActive => serverOnline || clientPolicy.Active;
         internal static bool ClientAccepted => clientPolicy.Active;
+        internal static byte VariantMask => serverOnline ? serverVariants : clientPolicy.Active ? clientPolicy.Variants : Fs20VariantAvailability.LocalMask;
         internal static bool Accepted(INetworkPlayer player) => player.IsHost || (serverOnline && peers.TryGetValue(player, out var p) && p.Accepted);
 
         internal static void Install(Harmony harmony, ManualLogSource log)
@@ -124,7 +125,7 @@ namespace Japensou.NuclearOption.VortexConventional
         private static void ClearServer()
         {
             foreach (var peer in peers.Values) peer.Reject("Server stopped.");
-            peers.Clear();serverOnline = false;serverDigest = null;serverHandler = null;
+            peers.Clear();serverOnline = false;serverDigest = null;serverHandler = null;serverVariants = Fs20VariantPolicy.All;
         }
         private static void Register(MessageHandler handler, bool server)
         {
@@ -153,12 +154,12 @@ namespace Japensou.NuclearOption.VortexConventional
                 // the game's normal rejection path once it completes.
                 return;
             }
-            bool accepted = message.Phase == 2 && peer.Acknowledge(message.Protocol, message.Digest, message.Nonce, message.Stock, message.Flaps);
+            bool accepted = message.Phase == 2 && peer.Acknowledge(message.Protocol, message.Digest, message.Nonce, message.Stock, message.Flaps, message.Variants);
             if (!accepted) { peer.Reject(peer.Failure ?? "Invalid FS-20 handshake order.");player.Disconnect(); }
         }
         private static void ReceiveClient(INetworkPlayer player, Fs20CompatibilityMessage message)
         {
-            if (message.Phase != 1 || clientDigest == null || !clientPolicy.Offer(message.Protocol, message.Digest, message.Nonce, message.Stock, message.Flaps))
+            if (message.Phase != 1 || clientDigest == null || !clientPolicy.Offer(message.Protocol, message.Digest, message.Nonce, message.Stock, message.Flaps, message.Variants))
             { Reject(Fs20NetworkPolicy.Mismatch);player.Disconnect();return; }
             message.Phase = 2;player.Send(message, Channel.Reliable);
         }
@@ -177,8 +178,8 @@ namespace Japensou.NuclearOption.VortexConventional
                 if (peer.HelloReceived && !peer.OfferSent)
                 {
                     byte[] nonce = Guid.NewGuid().ToByteArray();
-                    if (!peer.Offer(nonce, serverStock, serverFlaps)) return false;
-                    player.Send(new Fs20CompatibilityMessage { Protocol = Fs20NetworkPolicy.Protocol, Phase = 1, Digest = serverDigest, Nonce = nonce, Stock = serverStock, Flaps = serverFlaps }, Channel.Reliable);
+                    if (!peer.Offer(nonce, serverStock, serverFlaps, serverVariants)) return false;
+                    player.Send(new Fs20CompatibilityMessage { Protocol = Fs20NetworkPolicy.Protocol, Phase = 1, Digest = serverDigest, Nonce = nonce, Stock = serverStock, Flaps = serverFlaps, Variants = serverVariants }, Channel.Reliable);
                 }
                 if (peer.Accepted) return true;
                 if (peer.Failure != null) return false;
@@ -250,6 +251,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 serverDigest = Fs20NetworkSignature.Create();
                 serverStock = localStock.Value && (bool)AccessTools.Field(typeof(SharedAirframeStock), "installed").GetValue(null);
                 serverFlaps = (byte)localFlaps.Value;
+                serverVariants = Fs20VariantAvailability.LocalMask;
                 if (serverFlaps > 3) return Reject("FS-20 host flap policy is invalid.");
                 serverOnline = true;peers.Clear();__state = true;return true;
             }

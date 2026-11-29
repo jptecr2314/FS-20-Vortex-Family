@@ -1,5 +1,7 @@
 # Multiplayer regression tests
 
+The local variant-options revision uses protocol 3 and 53-byte compatibility packets. Compile the policy tests with `Fs20VariantPolicy.cs` as well as `Fs20NetworkPolicy.cs`. `../variant-options/TestVariantPolicy.cs` covers the seven-bit host policy, all subsets and changed-mask acknowledgements. Real configuration/native command/UI/in-memory Mirage tests were performed in a separate private fixture; none of these tests proves a two-PC Steam session.
+
 `TestAssemblyFingerprint.cs` compiles alongside the production
 `src/Multiplayer/Fs20AssemblyFingerprint.cs`. Supply two different managed DLLs
 with the same assembly identity, a DLL with a different identity and a non-DLL

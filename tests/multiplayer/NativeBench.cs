@@ -170,7 +170,7 @@ namespace FS20MultiplayerBench
             Call("Fs20Multiplayer","ClearServer");
             var policy=F(P("Fs20Multiplayer"),"clientPolicy").GetValue(null);
             policy.GetType().GetMethod("Begin",All).Invoke(policy,new object[]{Digest});
-            Check((bool)policy.GetType().GetMethod("Offer",All).Invoke(policy,new object[]{P("Fs20NetworkPolicy").GetField("Protocol",All).GetRawConstantValue(),Digest,new byte[16],true,(byte)2}),"Client accepts host policy");
+            Check((bool)policy.GetType().GetMethod("Offer",All).Invoke(policy,new object[]{P("Fs20NetworkPolicy").GetField("Protocol",All).GetRawConstantValue(),Digest,new byte[16],true,(byte)2,(byte)127}),"Client accepts host policy");
             policy.GetType().GetMethod("Authenticate",All).Invoke(policy,new object[]{true});
             Check((bool)shared.GetProperty("Enabled",All).GetValue(null),"Client uses host shared stock");
             Check(Convert.ToByte(P("VortexConventionalPlugin").GetProperty("FlapMode",All).GetValue(null))==2,"Client uses host flap policy");

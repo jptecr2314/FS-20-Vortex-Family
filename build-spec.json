@@ -136,7 +136,9 @@
     "src/Fs20CHSAirframe.cs",
     "src/Fs20AHSAirframe.cs",
     "src/Fs20AHSControls.cs",
-    "src/Fs20HSNativeDamageVisual.cs"
+    "src/Fs20HSNativeDamageVisual.cs",
+    "src/Fs20VariantPolicy.cs",
+    "src/Fs20VariantAvailability.cs"
   ],
   "resources": [
     {

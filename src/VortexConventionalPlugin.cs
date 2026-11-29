@@ -54,6 +54,7 @@ namespace Japensou.NuclearOption.VortexConventional
             instance = this;
             sharedStock = SharedAirframeStock.Configure(Config);
             sharedStock.SettingChanged += OnStockSettingChanged;
+            Fs20VariantAvailability.Configure(Config, () => refreshInventory = true);
             tDiagnostics = Config.Bind("FS-20T", "Record flight diagnostics", false, "Opt-in debugging: record the local FS-20T forces, moments and controls to BepInEx/FS20T-flight at 10 Hz for up to 120 seconds per aircraft. Disk recording adds overhead; leave disabled for normal play.");
             bDiagnostics = Config.Bind("FS-20T", "Record baseline B diagnostics", false, "Also record the local stock FS-20B for comparison, without changing its physics or controls.");
             var naPaint=Config.Bind("FS-20NA", "Night livery", Fs20NANightScheme.NightGraphite, "Legacy fallback night scheme. Select Night Graphite, Midnight Blue or Low Contrast Charcoal in the game's Livery menu; each NA keeps its selected paint.");
@@ -83,6 +84,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 return;
             }
 
+            Fs20VariantAvailability.Install(harmony);
             harmony.Patch(apply, postfix: new HarmonyMethod(typeof(VortexConventionalPlugin), nameof(AfterBlueprinter)) { priority = Priority.Last });
             harmony.Patch(hangarAwake, postfix: new HarmonyMethod(typeof(VortexConventionalPlugin), nameof(AfterHangarAwake)));
             harmony.PatchAll(typeof(Fs20FlightController.FlightSample));
@@ -180,6 +182,7 @@ namespace Japensou.NuclearOption.VortexConventional
         {
             if (sharedStock != null)
                 sharedStock.SettingChanged -= OnStockSettingChanged;
+            Fs20VariantAvailability.Shutdown();
             SharedAirframeStock.Disable();
             harmony?.UnpatchSelf();
         }

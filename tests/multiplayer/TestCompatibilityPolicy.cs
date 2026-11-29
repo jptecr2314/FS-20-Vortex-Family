@@ -15,7 +15,7 @@ internal static class Fs20MultiplayerPolicyTests
     private static void Invalid(Action action) { try { action(); } catch (FormatException) { checks++;return; }throw new Exception("Malformed packet was accepted."); }
     private static Fs20CompatibilityMessage Read(Stream stream)
     {
-        var data = new byte[52];int read = 0;
+        var data = new byte[Fs20CompatibilityMessage.Length];int read = 0;
         while (read < data.Length) { int n = stream.Read(data, read, data.Length - read);if (n == 0) throw new EndOfStreamException();read += n; }
         return Fs20CompatibilityMessage.Decode(data);
     }
@@ -37,7 +37,7 @@ internal static class Fs20MultiplayerPolicyTests
                     var hello = Read(stream);var peer = new Fs20NetworkPolicy.Peer(Digest);peer.NativeResult(true);
                     if (!peer.Hello(hello.Protocol, hello.Digest)) return false;
                     Check(peer.Offer(Nonce, false, 2), "Host offer not formed.");
-                    Send(stream, new Fs20CompatibilityMessage { Protocol = Fs20NetworkPolicy.Protocol, Phase = 1, Digest = Digest, Nonce = Nonce, Stock = false, Flaps = 2 });
+                    Send(stream, new Fs20CompatibilityMessage { Protocol = Fs20NetworkPolicy.Protocol, Phase = 1, Variants = Fs20VariantPolicy.All, Digest = Digest, Nonce = Nonce, Stock = false, Flaps = 2 });
                     var ack = Read(stream);return peer.Acknowledge(ack.Protocol, ack.Digest, ack.Nonce, ack.Stock, ack.Flaps);
                 }
             }
@@ -69,12 +69,12 @@ internal static class Fs20MultiplayerPolicyTests
     {
         try
         {
-            var message = new Fs20CompatibilityMessage { Protocol = Fs20NetworkPolicy.Protocol, Phase = 1, Stock = true, Flaps = 3, Digest = Digest, Nonce = Nonce };
+            var message = new Fs20CompatibilityMessage { Protocol = Fs20NetworkPolicy.Protocol, Phase = 1, Stock = true, Flaps = 3, Variants = Fs20VariantPolicy.All, Digest = Digest, Nonce = Nonce };
             var copy = Fs20CompatibilityMessage.Decode(message.Encode());
             Check(copy.Encode().SequenceEqual(message.Encode()), "Packet did not round-trip.");
-            for (int size = 0; size < 52; size++) Invalid(() => Fs20CompatibilityMessage.Decode(new byte[size]));
-            Invalid(() => Fs20CompatibilityMessage.Decode(new byte[53]));
-            foreach (int position in new[] { 1, 2, 3 }) { var bytes = message.Encode();bytes[position] = 255;Invalid(() => Fs20CompatibilityMessage.Decode(bytes)); }
+            for (int size = 0; size < Fs20CompatibilityMessage.Length; size++) Invalid(() => Fs20CompatibilityMessage.Decode(new byte[size]));
+            Invalid(() => Fs20CompatibilityMessage.Decode(new byte[Fs20CompatibilityMessage.Length+1]));
+            foreach (int position in new[] { 1, 2, 3, 52 }) { var bytes = message.Encode();bytes[position] = 255;Invalid(() => Fs20CompatibilityMessage.Decode(bytes)); }
             var before = new Fs20NetworkPolicy.Peer(Digest);
             Check(before.Hello(Fs20NetworkPolicy.Protocol, Digest) && !before.Offer(Nonce, true, 0), "Offer bypassed native authentication.");
             Check(!before.Acknowledge(Fs20NetworkPolicy.Protocol, Digest, Nonce, true, 0) && !before.Accepted, "ACK bypassed native authentication.");

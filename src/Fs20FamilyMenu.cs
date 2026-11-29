@@ -28,6 +28,8 @@ namespace Japensou.NuclearOption.VortexConventional
         private bool createdTooltipCanvas, tooltipRaised, oldOverride;
         private int oldOrder, oldLayer;
         private float refreshAt;
+        private List<AircraftSelectionButton> sourceButtons;
+        private HoverText sourceHover;
         private static readonly System.Reflection.FieldInfo Label = Fs20Tuning.Field(typeof(AircraftSelectionButton), "label");
         private static readonly System.Reflection.FieldInfo Icon = Fs20Tuning.Field(typeof(AircraftSelectionButton), "image");
         private static readonly System.Reflection.FieldInfo Selection = Fs20Tuning.Field(typeof(AircraftInventoryMenu), "selectionMenu");
@@ -42,6 +44,12 @@ namespace Japensou.NuclearOption.VortexConventional
         internal void Rebuild(AircraftInventoryMenu menu, List<AircraftSelectionButton> buttons, Player localPlayer, HoverText hover)
         {
             Close();
+            // Return every original native button before destroying the old
+            // portal, including variants that have just become hidden.
+            foreach (var model in buttons)
+                if (model != null && ((backend != null && model.transform.IsChildOf(backend.transform)) || (popup != null && model.transform.IsChildOf(popup))))
+                    model.transform.SetParent(menu.buttonsContainer, false);
+            sourceButtons=buttons;sourceHover=hover;inventory=menu;player=localPlayer;
             models.Clear();
             rows.Clear();
             var nextTooltip = hover == null ? null : (GameObject)Fs20Tuning.Field(typeof(HoverText), "hover").GetValue(hover);
@@ -62,12 +70,12 @@ namespace Japensou.NuclearOption.VortexConventional
             )
             {
                 var model = buttons.FirstOrDefault(b => b.definition?.jsonKey == key);
-                if (model != null)
+                if (model != null && Fs20VariantAvailability.Selectable(model.definition,localPlayer))
                     models.Add(model);
             }
 
-            family = models.FirstOrDefault(b => b.definition.jsonKey == "SmallFighter1");
-            if (family == null || models.Count < 2)
+            family = buttons.FirstOrDefault(b => b.definition?.jsonKey == "SmallFighter1");
+            if (family == null)
                 return;
             var canvas = menu.GetComponentInParent<Canvas>(true);
             if (canvas == null)
@@ -82,16 +90,17 @@ namespace Japensou.NuclearOption.VortexConventional
                 if ((backend != null && model.transform.IsChildOf(backend.transform)) || (popup != null && model.transform.IsChildOf(popup)))
                     model.transform.SetParent(menu.buttonsContainer, false);
             if (backend != null)
-                Destroy(backend);
+                DisposeOwned(backend);
             if (popup != null)
-                Destroy(popup.gameObject);
+                DisposeOwned(popup.gameObject);
             backend = new GameObject("FS-20 native selection backends");
             backend.transform.SetParent(menu.transform, false);
             backend.SetActive(false);
-            foreach (var model in models)
-                if (model != family)
+            foreach (var model in buttons)
+                if (model != null && model != family && Fs20VariantPolicy.Keys.Contains(model.definition?.jsonKey))
                     model.transform.SetParent(backend.transform, false);
-            ((Text)Label.GetValue(family)).text = "FS-20B";
+            family.gameObject.SetActive(models.Count > 0);
+            ((Text)Label.GetValue(family)).text = "FS-20";
             var toggle = family.GetComponent<Button>();
             toggle.onClick = new Button.ButtonClickedEvent();
             toggle.onClick.AddListener(Toggle);
@@ -159,9 +168,10 @@ namespace Japensou.NuclearOption.VortexConventional
             expanded = false;
         }
 
-        private bool Available(AircraftSelectionButton model) => selection != null && selection.CanFlyAircraft(model.definition);
+        private bool Available(AircraftSelectionButton model) => Fs20VariantAvailability.Selectable(model.definition,player) && selection != null && selection.CanFlyAircraft(model.definition);
         private void Choose(AircraftSelectionButton model)
         {
+            if (!Fs20VariantAvailability.Selectable(model.definition,player)) return;
             inventory.OnAircraftButtonClick(model);
             Close();
         }
@@ -210,9 +220,12 @@ namespace Japensou.NuclearOption.VortexConventional
 
         internal void Refresh(AircraftDefinition selectionType)
         {
+            if (inventory != null && sourceButtons != null && sourceButtons.Any(b => b != null && Fs20VariantPolicy.Keys.Contains(b.definition?.jsonKey) &&
+                    models.Contains(b) != Fs20VariantAvailability.Selectable(b.definition,player)))
+                Rebuild(inventory,sourceButtons,player,sourceHover);
             bool changed = selected != selectionType;
             selected = selectionType;
-            if (family == null || player == null || models.Count < 2)
+            if (family == null || player == null || models.Count == 0)
                 return;
             bool selectedFamily = models.Any(m => selected == m.definition);
             family.Setup(models.Any(m => player.OwnsAirframe(m.definition, true)), models.Any(Available));
@@ -293,7 +306,7 @@ namespace Japensou.NuclearOption.VortexConventional
         {
             RestoreTooltip();
             if (createdTooltipCanvas && tooltipCanvas != null)
-                Destroy(tooltipCanvas);
+                DisposeOwned(tooltipCanvas);
             tooltipCanvas = null;
             createdTooltipCanvas = false;
             nativeTooltip = null;
@@ -303,9 +316,15 @@ namespace Japensou.NuclearOption.VortexConventional
         {
             ReleaseTooltip();
             if (popup != null)
-                Destroy(popup.gameObject);
+                DisposeOwned(popup.gameObject);
             if (backend != null)
-                Destroy(backend);
+                DisposeOwned(backend);
+        }
+
+        private static void DisposeOwned(Object target)
+        {
+            if (target == null) return;
+            if (Application.isPlaying) Destroy(target); else DestroyImmediate(target);
         }
 
         private void AddCancel(GameObject target)

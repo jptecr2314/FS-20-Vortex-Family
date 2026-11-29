@@ -1,5 +1,11 @@
 # FS-20 Vortex Family 0.7.5 validation
 
+## Local variant-options revision
+
+Candidate SHA256 `cffc8a2dd75c68e31e581faea154437797f1b67c59fa167297ab633405f19153`, not installed/published. Passed 35,586 policy checks over all 128 subsets and 16,384 host/ACK combinations; 126 compatibility checks/two TCP loopbacks; 74 native Unity checks/12 in-memory Mirage packets. Covers BepInEx boolean settings/reload, native purchase/reservation/pre-spawn rejection and preserved owned resale, AI candidate filtering, native overlay subset/re-enable behavior and host-policy adoption/reset/tamper rejection. Native authentication in the wire fixture is an explicit fixture result, not a Steam login. No live F1 screenshot or new two-PC test was performed.
+
+The native compatibility message now includes a bounded seven-bit host mask and uses protocol 3. Multiplayer settings are captured at session start. Existing definitions and indices remain registered even when disabled. Code-scope comparison retains all 20 embedded resources, 13 paint bundles and baseline flight/damage/price implementations. The following sections describe the earlier public 0.7.5 binary's damage validation, not a fresh repetition of those tests on this local revision.
+
 ## Current binary and scope
 
 DLL SHA256: `21a0f2c5148fd2a3d8f926eda5189911248dbfaa494d1e913bfcafc3360a339f`. It is the same binary tested locally and installed for the project owner before this release preparation. The release archive and source-archive rebuild must match this hash. Preparation itself does not install, upload, create a remote draft or modify NOMM.
