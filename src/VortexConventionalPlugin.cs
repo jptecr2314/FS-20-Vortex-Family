@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace Japensou.NuclearOption.VortexConventional
 {
-    [BepInPlugin(PluginId, "FS-20 Vortex Family", "0.7.5")]
+    [BepInPlugin(PluginId, "FS-20 Vortex Family", "0.7.5.5")]
     [BepInDependency("com.nikkorap.blueprinter")]
     [BepInDependency("com.offiry.qol", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInIncompatibility(Fs20IdentityMigration.PreviousId)]

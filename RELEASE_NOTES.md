@@ -1,14 +1,14 @@
-# FS-20 Vortex Family 0.7.5
+# FS-20 Vortex Family 0.7.5.5
 
-- Adds **FS-20AHS**, an A-derived runway aircraft with integrated, all-moving horizontal stabilators, for **77 million**.
-- Adds **FS-20CHS**, the C-derived carrier-capable counterpart, for **107 million**.
-- New tails retain independently damageable native owners, finite breakable joints, three LODs and native detachment. Existing A/B/C/T/NA variants remain available in the same family selector.
-- AHS/CHS reuse their donor's paints and native skin UV charts, including compatible donor/B Workshop metadata. New surfaces use the existing damage masks and native AircraftSkin health response, exposing permanent internal spars and ribs. No extra paint atlas or texture pack is required.
-- AHS includes an initial native-controller gain schedule and its own takeoff-advisor force grid. Player axes, native trim, protection limits and the A donor's launch/AI decisions are retained; this is not a completed combat/landing AI calibration.
-- Corrects the HS geometry and AHS calibration readers for the standalone game. Existing validation stays active; malformed resources are rejected.
+Adds selectable variants in **F1 > FS-20 Vortex Family > Variants**, with BepInEx Configuration Manager installed separately.
 
-All 13 existing built-in paint bundles, the 240 kg A/C wingtip policy, stores MFD and 0.7.4 multiplayer-admission fixes are retained. Damage-mask openings are visual: they do not cut collision hulls or remove aerodynamic area at the impact point. Native detachment removes the part's aerodynamic effectiveness.
+- Enable any combination of A, AHS, B, C, CHS, T and NA, including A/C only. All are enabled by default.
+- Disabled variants are excluded from new purchases, reservations and automatic AI choices. Already owned, in-flight and mission-placed aircraft remain available; owned aircraft can still be flown or sold.
+- In multiplayer, the host's selection applies to everyone and is captured when the session starts. Changes apply to the next session; clients retain their own saved preferences.
+- Definitions remain registered to preserve save and network IDs. Disabling a variant does not unload its resources.
 
-Requires Nuclear Option **0.34.6**, BepInEx 5 and Blueprinter **2.1.1 or newer**, installed separately. Install the complete package with the game closed and retain BuiltinPaints beside the DLL. Use the same complete family package and compatible game/weapon mods on the host and every client. Mixed family versions and unmodded servers are unsupported.
+All 0.7.5 aircraft, native AHS/CHS damage and detachment, prices, flight controls, stores, MFD and 13 paint bundles are retained. Install the complete package with the game closed. Requires Nuclear Option **0.34.6**, BepInEx 5 and Blueprinter **2.1.1 or newer**, installed separately.
 
-This is a prepared experimental prerelease. Local checks cover native damage/repair/detachment calls, paint/UV/LOD contracts, force samples, motion clearance and the actual game's damage shader. Full flight/combat and a new two-PC Steam test of AHS/CHS remain unverified. See QA.md for the distinction between current checks and inherited 0.7.4 network evidence.
+**Multiplayer requires this same revision on the host and every client** (compatibility protocol 3), plus compatible game/weapon mods. Local verification covers all 128 variant subsets, host policy/ACK combinations, native purchase/AI/selector paths and in-memory Mirage packets. A new two-PC Steam session and live F1 visual test remain unverified. See QA.md for inherited flight/damage limits.
+
+NOMM accepts the four-component version: **0.7.5 < 0.7.5.5 < 0.7.6**. The existing catalog ID, `fs20-v` release prefix and `FS-20-Vortex-Family.zip` asset name are retained.

@@ -1,3 +1,8 @@
+# 0.7.5.5
+
+- Add F1 variant availability options for selectors, new purchases and automatic AI; multiplayer follows the host session policy. Existing owned aircraft and stable definitions are preserved.
+- Retain 0.7.5 geometry, paints, damage, flight controls and prices.
+
 # 0.7.5
 
 - Adds **FS-20AHS**, an A-derived runway aircraft with integrated, all-moving horizontal stabilators, for **77 million**.

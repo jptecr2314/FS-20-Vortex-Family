@@ -1,12 +1,12 @@
-# FS-20 Vortex Family 0.7.5
+# FS-20 Vortex Family 0.7.5.5
 
-## Local revision: selectable variants
+## Selectable variants
 
 With BepInEx Configuration Manager, open **F1 > FS-20 Vortex Family > Variants**. Enable any subset of A/AHS/B/C/CHS/T/NA, including only A and C. All start enabled. Disabled variants are excluded from new purchases/reservations and automatic AI candidate lists; existing owned, in-flight and mission-placed aircraft are preserved. Owned aircraft remain accessible to fly or sell. Other aircraft are unaffected.
 
 Offline changes update the selector. In multiplayer, the **host's selection applies to everyone**, captured at session start; changes take effect in the next session. Client preferences remain saved for their own offline/host sessions. All definitions stay registered so saves/network IDs remain stable; these options do not unload the unused aircraft resources. Host and clients must use the same revision (updated compatibility protocol 3).
 
-This local revision is not the currently published 0.7.5 ZIP. Local policy/native UI and in-memory Mirage checks passed; no live F1 capture or new two-PC Steam test was performed.
+Version 0.7.5.5 adds selectable variants to 0.7.5. Local policy/native UI and in-memory Mirage checks passed; no live F1 capture or new two-PC Steam test was performed. The four-component version sorts after 0.7.5 and before 0.7.6 in NOMM.
 
 Seven aircraft in one family and one selector: **A, AHS, the native B, C, CHS, T and NA**. Open the FS-20B tile to choose a variant. New AHS/CHS add integrated horizontal stabilators with native damage masks, internal structure and breakable attachments. See [release notes](RELEASE_NOTES.md) and [validation](QA.md).
 

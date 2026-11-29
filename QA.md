@@ -1,18 +1,18 @@
-# FS-20 Vortex Family 0.7.5 validation
+# FS-20 Vortex Family 0.7.5.5 validation
 
-## Local variant-options revision
+## Variant-options behavioral baseline
 
-Candidate SHA256 `cffc8a2dd75c68e31e581faea154437797f1b67c59fa167297ab633405f19153`, not installed/published. Passed 35,586 policy checks over all 128 subsets and 16,384 host/ACK combinations; 126 compatibility checks/two TCP loopbacks; 74 native Unity checks/12 in-memory Mirage packets. Covers BepInEx boolean settings/reload, native purchase/reservation/pre-spawn rejection and preserved owned resale, AI candidate filtering, native overlay subset/re-enable behavior and host-policy adoption/reset/tamper rejection. Native authentication in the wire fixture is an explicit fixture result, not a Steam login. No live F1 screenshot or new two-PC test was performed.
+Behavioral baseline SHA256 `cffc8a2dd75c68e31e581faea154437797f1b67c59fa167297ab633405f19153` (the locally installed variant-options revision). Release 0.7.5.5 changes its version metadata and network version signature only; packaging verifies source scope and reproducible rebuilds separately. Passed 35,586 policy checks over all 128 subsets and 16,384 host/ACK combinations; 126 compatibility checks/two TCP loopbacks; 74 native Unity checks/12 in-memory Mirage packets. Covers BepInEx boolean settings/reload, native purchase/reservation/pre-spawn rejection and preserved owned resale, AI candidate filtering, native overlay subset/re-enable behavior and host-policy adoption/reset/tamper rejection. Native authentication in the wire fixture is an explicit fixture result, not a Steam login. No live F1 screenshot or new two-PC test was performed.
 
 The native compatibility message now includes a bounded seven-bit host mask and uses protocol 3. Multiplayer settings are captured at session start. Existing definitions and indices remain registered even when disabled. Code-scope comparison retains all 20 embedded resources, 13 paint bundles and baseline flight/damage/price implementations. The following sections describe the earlier public 0.7.5 binary's damage validation, not a fresh repetition of those tests on this local revision.
 
-## Current binary and scope
+## Inherited 0.7.5 damage baseline and scope
 
-DLL SHA256: `21a0f2c5148fd2a3d8f926eda5189911248dbfaa494d1e913bfcafc3360a339f`. It is the same binary tested locally and installed for the project owner before this release preparation. The release archive and source-archive rebuild must match this hash. Preparation itself does not install, upload, create a remote draft or modify NOMM.
+DLL SHA256: `21a0f2c5148fd2a3d8f926eda5189911248dbfaa494d1e913bfcafc3360a339f`. It is the same binary tested locally and installed for the project owner before this release preparation. This historical hash identifies the damage baseline, not the 0.7.5.5 release DLL. The release archive and its source-archive rebuild must match the new package SHA256 receipt. Preparation itself does not install, upload, create a remote draft or modify NOMM.
 
 The AHS is derived from the completed A, retaining its runway policy, wings, engine, fuel and native controller. CHS is derived from the completed C, retaining carrier equipment. Both add two integrated horizontal stabilators, independent native owners, finite joints and three LODs. AHS costs 77 million and CHS 107 million.
 
-## Executed local checks on this binary
+## Executed local checks on the 0.7.5 damage baseline
 
 - AHS: **628 checks**, **144 finite force conditions**. CHS: **592 checks**, **144 finite force conditions**, using NOAircraftTools/native game contracts in a private Unity fixture.
 - Native `ApplyDamage`, proxy forwarding, `Repair`, PhysX cooking/raycast and `AeroPart.Detach` were called. Far native debris retains damaged geometry; near fragmentation hides skin, internals and owned hardware. Placeholder particle effects were suppressed in these inactive fixture clones. This is not a live impact/combat or RPC test.
