@@ -51,7 +51,9 @@ namespace Japensou.NuclearOption.VortexConventional
             if(aircraft==null)return null;
             string key=aircraft.definition==null?null:aircraft.definition.jsonKey;
             if(key==CKey || key==Fs20TAirframe.Key || key==Fs20NAAirframe.Key)return key;
+            if(key==Fs20CHSAirframe.Key)return CKey;
             string name=aircraft.name.Replace("(Clone)","");
+            if(name==Fs20CHSAirframe.Key)return CKey;
             return name==CKey || name==Fs20TAirframe.Key || name==Fs20NAAirframe.Key ? name : null;
         }
         private static Fs20TVapor Resolve(VaporEffect effect,Aircraft aircraft)

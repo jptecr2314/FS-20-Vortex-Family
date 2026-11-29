@@ -120,7 +120,8 @@ namespace Japensou.NuclearOption.VortexConventional
                 desired=Mathf.Min(desired,trajectory+(f.maxAlpha-alpha-.1f*Mathf.Max(0,alphaRate))*2*Mathf.Deg2Rad);
                 previousAlpha=alpha;previousPath=path;
                 float error=Mathf.Clamp(desired-q,-.25f,.25f);integral=Mathf.Clamp(integral+error*dt,-.2f,.2f);
-                float correction=error*f.pitchP+integral*f.pitchI+(error-previousError)/dt*f.pitchD;previousError=error;
+                float gain=f.variant=="AHS"?Fs20AHSControls.Gains(r.fuelFraction,alpha).x:1f;
+                float correction=(error*f.pitchP+integral*f.pitchI+(error-previousError)/dt*f.pitchD)*gain;previousError=error;
                 float requested=ax>=vr?Mathf.Clamp(input-Mathf.Clamp(correction,-2,2)*dt,-1,1):0;
                 if(alpha>=f.maxAlpha+.5f)requested=Mathf.Max(0,requested);
                 input=Mathf.MoveTowards(input,requested,2.25f*dt);

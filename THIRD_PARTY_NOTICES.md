@@ -1,10 +1,16 @@
 # Third-party dependencies and asset boundary
 
-This package contains the FS-20 plugin author's code only. It does not include
-Nuclear Option assemblies, extracted meshes/textures/icons, Blender references,
-Unity libraries, BepInEx, Harmony, Blueprinter or the compiler toolchain.
-Runtime copies and modifications operate on assets from the user's installed game.
-No ownership or redistribution permission over those game assets is asserted.
+This distribution includes the author's plugin code, authored geometry/data and
+prepared compressed paint resources. Some resources and runtime modifications
+are derived from the installed Nuclear Option asset layout. The MIT license
+covers the author's contributions; it does not grant ownership or additional
+redistribution rights over Shockfront/Unity/third-party content. No ownership or
+permission over those original assets is asserted.
+
+Game/Unity assemblies, extracted reference scenes, Blender source references,
+private screenshots/logs, BepInEx, Harmony, Blueprinter and compiler binaries
+are excluded. Runtime donor meshes/materials and native damage textures are
+resolved from the user's separately installed game.
 
 - Nuclear Option and its installed content: Shockfront Studios, original terms.
 - Unity and Mirage assemblies: references from the user's installed game, not bundled.

@@ -194,8 +194,8 @@ namespace Japensou.NuclearOption.VortexConventional
             if (manager == null || manager.GetComponentInParent<Fs20ExtraWingStations>(true) == null) return;
             var aircraft = manager.GetComponentInParent<Aircraft>(true);
             string key = aircraft == null || aircraft.definition == null ? null : aircraft.definition.jsonKey;
-            if (key != "JP_FS20_A" && key != "JP_FS20_CTOL" && key != "JP_FS20_T") return;
-            if (key == "JP_FS20_CTOL" || key == "JP_FS20_T") SyncOptionLists(manager.hardpointSets);
+            if (key != "JP_FS20_A" && key != "JP_FS20_AHS" && key != "JP_FS20_CTOL" && key != "JP_FS20_CHS" && key != "JP_FS20_T") return;
+            if ((key == "JP_FS20_CTOL" || key == "JP_FS20_CHS") || key == "JP_FS20_T") SyncOptionLists(manager.hardpointSets);
             var tips = manager.hardpointSets.FirstOrDefault(group => group != null && group.name == "Wingtip rails");
             if (tips == null) return;
             var donor = stationCatalogue == null ? null : stationCatalogue.aircraft.FirstOrDefault(definition => definition != null && definition.jsonKey == "Fighter1");
@@ -265,7 +265,7 @@ namespace Japensou.NuclearOption.VortexConventional
             {
                 if (___aircraft == null || ___aircraft.weaponManager == null || ___aircraft.definition == null) return;
                 string key = ___aircraft.definition.jsonKey;
-                if (key != "JP_FS20_CTOL" && key != "JP_FS20_T") return;
+                if (key != "JP_FS20_CTOL" && key != "JP_FS20_CHS" && key != "JP_FS20_T") return;
                 var groups = ___aircraft.weaponManager.hardpointSets;
                 if (___weaponSelectors == null || ___weaponSelectors.Count != groups.Length || groups.Length == 0) return;
                 var parent = ___weaponSelectors[0].transform.parent;
@@ -295,7 +295,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 var aircraft = point == null || point.transform == null ? null : point.transform.GetComponentInParent<Aircraft>(true);
                 if (aircraft == null || aircraft.definition == null || aircraft.weaponManager == null || aircraft.GetComponent<Fs20ExtraWingStations>() == null) continue;
                 string key = aircraft.definition.jsonKey;
-                if ((key == "JP_FS20_A" || key == "JP_FS20_CTOL") && aircraft.weaponManager.hardpointSets.Any(candidate => ReferenceEquals(candidate, group))) return true;
+                if (((key == "JP_FS20_A" || key == "JP_FS20_AHS") || (key == "JP_FS20_CTOL" || key == "JP_FS20_CHS")) && aircraft.weaponManager.hardpointSets.Any(candidate => ReferenceEquals(candidate, group))) return true;
             }
             return false;
         }

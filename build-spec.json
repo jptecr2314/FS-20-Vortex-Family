@@ -1,5 +1,5 @@
 {
-  "version": "0.7.4",
+  "version": "0.7.5",
   "folder": "VortexConventional",
   "dll": "VortexConventional.dll",
   "parent": false,
@@ -132,7 +132,11 @@
     "src/Fs20StoresMfd.cs",
     "src/Fs20WingtipOptions.cs",
     "src/Fs20WingtipAlignment.cs",
-    "src/Multiplayer/Fs20AssemblyFingerprint.cs"
+    "src/Multiplayer/Fs20AssemblyFingerprint.cs",
+    "src/Fs20CHSAirframe.cs",
+    "src/Fs20AHSAirframe.cs",
+    "src/Fs20AHSControls.cs",
+    "src/Fs20HSNativeDamageVisual.cs"
   ],
   "resources": [
     {
@@ -202,6 +206,18 @@
     {
       "path": "assets/fs20-conventional/Fs20WingOutletCleanup.json",
       "name": "Fs20WingOutletCleanup.json"
+    },
+    {
+      "path": "assets/fs20chs/Fs20CHS.json",
+      "name": "Fs20CHS.json"
+    },
+    {
+      "path": "assets/fs20ahs/Fs20AHS.json",
+      "name": "Fs20AHS.json"
+    },
+    {
+      "path": "assets/fs20ahs/Fs20AHSControls.json",
+      "name": "Fs20AHSControls.json"
     }
   ]
 }

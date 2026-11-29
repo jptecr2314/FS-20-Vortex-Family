@@ -12,6 +12,16 @@ namespace Japensou.NuclearOption.VortexConventional
         private static readonly Dictionary<int, Material> materials = new Dictionary<int, Material>();
         private static readonly string[] Maps = { "_Basecolor", "_Livery" };
         private int pendingFrames;
+        [SerializeField] private bool preserveSelectedAtlas;
+
+        // HS variants already inherit the donor finish. Subsequent native/custom
+        // selections must remain untouched; no CPU readback or stencil cleaning.
+        internal static void PreserveSelection(Transform root)
+        {
+            var paint=root.GetComponent<Fs20ExteriorPaint>();
+            if(paint==null)throw new InvalidOperationException("HS donor paint component missing");
+            paint.preserveSelectedAtlas=true;paint.pendingFrames=0;
+        }
 
         internal static void Install(Transform root)
         {
@@ -19,7 +29,7 @@ namespace Japensou.NuclearOption.VortexConventional
             paint.Refresh();
         }
         private void Start() { Refresh(); QueueRefresh(); }
-        private void QueueRefresh() => pendingFrames = 2;
+        private void QueueRefresh() { if(!preserveSelectedAtlas)pendingFrames=2; }
         private void LateUpdate()
         {
             if (pendingFrames <= 0) return;
@@ -28,6 +38,7 @@ namespace Japensou.NuclearOption.VortexConventional
 
         private void Refresh()
         {
+            if(preserveSelectedAtlas)return;
             // A bad or unavailable optional paint map must not abort aircraft
             // registration. Keep the native material if its readback fails.
             try

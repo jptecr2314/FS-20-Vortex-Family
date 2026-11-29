@@ -28,6 +28,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 return;
             var velocity = Quaternion.Inverse(body.rotation) * (body.velocity - (Vector3)Wind.GetValue(aircraft));
             float alpha = -Mathf.Atan2(velocity.y, Mathf.Max(1f, velocity.z)) * Mathf.Rad2Deg;
+            GetComponent<Fs20AHSControls>()?.Schedule(filter, aircraft, alpha, assisted);
             var up = body.rotation * Vector3.up;
             float normalG = Vector3.Dot(aircraft.accel - Physics.gravity / 9.81f, up);
             float ceiling = Mathf.Min(configuredG, Fs20AEnergyEnvelope.MaximumG * Fs20AEnergyEnvelope.ReferenceMass / Mathf.Max(Fs20AEnergyEnvelope.ReferenceMass, aircraft.GetMass()));

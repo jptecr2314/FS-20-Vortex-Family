@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace Japensou.NuclearOption.VortexConventional
 {
-    [BepInPlugin(PluginId, "FS-20 Vortex Family", "0.7.4")]
+    [BepInPlugin(PluginId, "FS-20 Vortex Family", "0.7.5")]
     [BepInDependency("com.nikkorap.blueprinter")]
     [BepInDependency("com.offiry.qol", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInIncompatibility(Fs20IdentityMigration.PreviousId)]
@@ -33,6 +33,8 @@ namespace Japensou.NuclearOption.VortexConventional
         private AircraftDefinition variantA;
         private AircraftDefinition variantT;
         private AircraftDefinition variantNA;
+        private AircraftDefinition variantCHS;
+        private AircraftDefinition variantAHS;
         private Harmony harmony;
         private ConfigEntry<Fs20FlapMode> flapMode;
         private ConfigEntry<bool> sharedStock;
@@ -122,6 +124,7 @@ namespace Japensou.NuclearOption.VortexConventional
             harmony.PatchAll(typeof(Fs20AiGuidance.AttitudeOutput));
             harmony.PatchAll(typeof(Fs20TakeoffPlanner.NativePreflight));
             harmony.PatchAll(typeof(Fs20FlightController.ElevonJob));
+            harmony.PatchAll(typeof(Fs20CHSStabilator.Job));
             harmony.PatchAll(typeof(Fs20SlatHinge.AnimatePatch));
             harmony.PatchAll(typeof(Fs20TDamageProxy.FragmentScope));
             harmony.PatchAll(typeof(Fs20TDamageProxy.ShockScope));
@@ -186,6 +189,7 @@ namespace Japensou.NuclearOption.VortexConventional
             try
             {
                 instance.Register(__0);
+                if (instance.variantCHS == null) instance.variantCHS = Fs20CHSAirframe.Register(__0, instance.variant);
             }
             catch (Exception error)
             {
@@ -195,6 +199,7 @@ namespace Japensou.NuclearOption.VortexConventional
             try
             {
                 instance.RegisterA(__0);
+                if (instance.variantAHS == null) instance.variantAHS = Fs20AHSAirframe.Register(__0, instance.variantA);
             }
             catch (Exception error)
             {
@@ -465,11 +470,13 @@ namespace Japensou.NuclearOption.VortexConventional
             var updated = available.ToList();
             if (variant != null && !updated.Contains(variant))
                 updated.Add(variant);
+            if (variantCHS != null && !updated.Contains(variantCHS)) updated.Add(variantCHS);
             if (variantNA != null && !updated.Contains(variantNA)) updated.Add(variantNA);
             if (variantT != null && !updated.Contains(variantT))
                 updated.Add(variantT);
             if (variantA != null && !updated.Contains(variantA) && !(hangar.attachedUnit is Ship) && hangar.GetComponentInParent<Ship>() == null)
                 updated.Add(variantA);
+            if (variantAHS != null && !updated.Contains(variantAHS) && !(hangar.attachedUnit is Ship) && hangar.GetComponentInParent<Ship>() == null) updated.Add(variantAHS);
             if (updated.Count != available.Length)
                 HangarTypes.SetValue(hangar, updated.ToArray());
         }

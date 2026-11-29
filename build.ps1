@@ -4,6 +4,7 @@ param(
  [string]$Compiler
 )
 $ErrorActionPreference='Stop'
+
 if(!$GamePath){$GamePath='C:\Program Files (x86)\Steam\steamapps\common\Nuclear Option'}
 if(!$Compiler){
  & (Join-Path $PSScriptRoot 'restore-compiler.ps1')

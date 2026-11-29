@@ -17,7 +17,10 @@ foreach($bundle in $bundles){
  if(!(Test-Path -LiteralPath $path)-or(Get-FileHash -LiteralPath $path).Hash-ne$bundle.hash){throw ('Missing or corrupt paint bundle: '+$bundle.file)}
 }
 $relative=@(Get-ChildItem -LiteralPath $source -File|ForEach-Object Name)+@('BuiltinPaints/catalog.json')+@($bundles|ForEach-Object {'BuiltinPaints/'+$_.file})
-$relative=@($relative|Select-Object -Unique);$target=Join-Path $plugins 'VortexConventional'
+$relative=@($relative|Select-Object -Unique)
+$existing=@(Get-ChildItem -LiteralPath $plugins -Filter VortexConventional.dll -File -Recurse)
+if($existing.Count-gt1){throw 'Multiple family DLLs found. Resolve duplicates before installing; no files changed.'}
+$target=if($existing.Count-eq1){Split-Path $existing[0].FullName}else{Join-Path $plugins 'VortexConventional'}
 if([IO.Path]::GetFullPath($source)-eq[IO.Path]::GetFullPath($target)){throw 'Package source must be outside the installed plugin directory.'}
 $legacy=@(Get-ChildItem -LiteralPath $plugins -Filter Fs20SharedAirframes.dll -File -Recurse)
 foreach($path in (@($relative|ForEach-Object {Join-Path $target $_})+@($legacy|ForEach-Object FullName))){

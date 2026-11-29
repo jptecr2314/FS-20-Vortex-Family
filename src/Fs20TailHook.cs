@@ -112,7 +112,7 @@ namespace Japensou.NuclearOption.VortexConventional
             var fairing = hook.GetComponent<Fs20HookFairing>();
             if (fairing != null) return fairing;
             var owner = hook.unitPart == null ? hook.GetComponentInParent<Aircraft>() : hook.unitPart.parentUnit as Aircraft;
-            if (owner == null || owner.definition == null || (owner.definition.jsonKey != "JP_FS20_CTOL" && owner.definition.jsonKey != Fs20NAAirframe.Key)) return null;
+            if (owner == null || owner.definition == null || (owner.definition.jsonKey != "JP_FS20_CTOL" && owner.definition.jsonKey != "JP_FS20_CHS" && owner.definition.jsonKey != Fs20NAAirframe.Key)) return null;
             return hook.gameObject.AddComponent<Fs20HookFairing>();
         }
 

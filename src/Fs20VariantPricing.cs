@@ -10,8 +10,10 @@ namespace Japensou.NuclearOption.VortexConventional
         {
             switch(key) {
                 case "JP_FS20_A": return 75f;
+                case "JP_FS20_AHS": return Price("JP_FS20_A") + 2f;
                 case "SmallFighter1": return 90f;
                 case "JP_FS20_CTOL": return 105f;
+                case "JP_FS20_CHS": return Price("JP_FS20_CTOL") + 2f;
                 case "JP_FS20_T": return 125f;
                 case "JP_FS20_NA": return 150f;
                 default: throw new ArgumentOutOfRangeException(nameof(key));

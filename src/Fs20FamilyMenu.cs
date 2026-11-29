@@ -53,9 +53,9 @@ namespace Japensou.NuclearOption.VortexConventional
 
             foreach (string key in new[]
             {
-                "JP_FS20_A",
+                "JP_FS20_A", "JP_FS20_AHS",
                 "SmallFighter1",
-                "JP_FS20_CTOL",
+                "JP_FS20_CTOL", "JP_FS20_CHS",
                 "JP_FS20_T", "JP_FS20_NA"
             }
 

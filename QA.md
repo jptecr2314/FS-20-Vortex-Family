@@ -1,42 +1,26 @@
-# FS-20 Vortex Family 0.7.4 validation
+# FS-20 Vortex Family 0.7.5 validation
 
-## Current candidate
+## Current binary and scope
 
-DLL SHA256: `a675b8d1a2e13b50a48dc189cb763d0197c6897ec53c91e6cc2211479f06ff14`. Source starts at the public 0.7.3 commit. The compiled scope comparison preserves 1,777 methods outside admission, all 17 embedded resources, flight/weapon tuning and all 13 external paint bundles. Changes are confined to assembly fingerprint resolution, admission/diagnostics, version metadata and a teardown null guard.
+DLL SHA256: `21a0f2c5148fd2a3d8f926eda5189911248dbfaa494d1e913bfcafc3360a339f`. It is the same binary tested locally and installed for the project owner before this release preparation. The release archive and source-archive rebuild must match this hash. Preparation itself does not install, upload, create a remote draft or modify NOMM.
 
-## Executed checks
+The AHS is derived from the completed A, retaining its runway policy, wings, engine, fuel and native controller. CHS is derived from the completed C, retaining carrier equipment. Both add two integrated horizontal stabilators, independent native owners, finite joints and three LODs. AHS costs 77 million and CHS 107 million.
 
-- 12 assembly-loading/file-hash regression checks, using actual byte-loaded and disk-loaded .NET assemblies: the previous failure is reproduced, valid file SHA256 is retained, changed bytes mismatch, missing/wrong files reject, and installation path names do not enter the signature.
-- 124 compatibility-policy checks, including two TCP loopback exchanges, malformed packets, mismatched digests/protocol, nonces, native-authentication failure and host-policy enforcement; 70 bounded surface-packet checks. These are standalone protocol fixtures, not Steam tests.
-- 185 Unity/native-Mirage checks and 11 in-memory wire packets; native game references, data fixtures and explicit authentication fixture results. Matching, mismatch, tampered ACK, native failure, repeated sessions, owner-only controls, C/T/NA presentation, damage/index contracts, bounded surface handling and retained compressed paints were checked. This does not simulate a successful Steam login.
-- 23 static native hook contracts: the native authentication task is not patched/replaced; successful native metadata precedes game admission; identity/password/build checks and native definition indices are untouched. Static checks alone are not runtime proof.
-- Real native game processes: hidden password-protected anonymous Steam server plus a legitimate client, on one PC. Final server/client receipts contain 37 / 41 assertions. Both execute the complete production signature with an actual byte-loaded temporary plugin and confirm it remains included in the digest; changing its file bytes changes the digest. Temporary registration is restored before the real handshake.
-- The native client receives A/C/T/NA, verifies remote authority and selected paint texture references, observes eight AAM2_single missiles on A/C rails and C/T middle stations, and confirms native fire and rearm ammo states. Server and client use native weapon APIs/RPCs. A native T wing-section detachment reaches the client. The client then disconnects through native StopAsync, verifies policy reset, rejoins the same server and receives the variants again.
-- Final native logs contain neither the empty-path error nor the observed authentication-data/VTOL-teardown null references. Fixtures restore their private plugins/mission and preserve the installed DLL. Other tasks' processes are not stopped.
+## Executed local checks on this binary
 
-Initial fixture attempts that did not complete, including a reused Unity component identity and a child-hierarchy store lookup invalidated by native reparenting, are excluded from these results. Final checks use a unique byte-loaded plugin type and WeaponManager hardpoint indices. Earlier 0.7.4 candidate results are not counted as current-binary acceptance.
+- AHS: **628 checks**, **144 finite force conditions**. CHS: **592 checks**, **144 finite force conditions**, using NOAircraftTools/native game contracts in a private Unity fixture.
+- Native `ApplyDamage`, proxy forwarding, `Repair`, PhysX cooking/raycast and `AeroPart.Detach` were called. Far native debris retains damaged geometry; near fragmentation hides skin, internals and owned hardware. Placeholder particle effects were suppressed in these inactive fixture clones. This is not a live impact/combat or RPC test.
+- Three skin LODs, native paint registration, noncollapsed UVs/tangents, four prepared coats and three synthetic external native-atlas textures were checked. Repeated paint callbacks retained pixels/references without extra texture/material cache entries. Donor paint metadata and faction checks remain native. No actual Workshop download was performed in this delta.
+- **708 geometry poses**, -22 to +22 degrees in 0.25-degree steps, including permanent internal members: no external intersections detected outside the buried root-attachment region (|x| >= 1.41 m). This is surface-intersection QA, not certification under flight loads.
+- Actual standalone D3D11 client, production prefab geometry/materials/UVs, native AircraftSkin shader: **12 renders / 56 mask measurements**. Eight skin regions were sampled at 100/80/60/40/20/0/-50 HP. Openings grow monotonically and saturate between 0 and -50 HP. Native HDR post-processing is retained before SDR readback. Frozen visual copies demonstrate shader behavior, not a live aircraft surviving at 0 HP.
+- The exact intact r4 skin, UVs, hull, pivots and hardware are preserved. Native masks reveal permanent spars/ribs; no pre-cut health-stage meshes or wound-specific collider arrays remain on the new HS surfaces. Damage mask holes retain conservative native collision and area until native detachment.
+- The standalone client exposed HS JSON arrays missing under JsonUtility despite Editor acceptance. Both HS resource readers now use the existing Newtonsoft dependency, with validation and calibration values unchanged. The final standalone run registered AHS/CHS and exited with code 0.
+- All 13 built-in paint bundles are unchanged. Existing A/B/C/T/NA assets are retained; no game/Unity assemblies, diagnostic DLLs, Blender scenes, local logs or personal paths belong in the player archive.
 
-## Delivery and limits
+## Inherited behavior and limits
 
-The package must pass archive CRC/hash checks, an isolated install preserving configuration/unrelated files and an identical source-archive rebuild before delivery. This release has not been published or installed as part of preparation. Full real-flight combat, every third-party weapon, asymmetric-loss/Internet latency and a two-PC Steam session remain untested. Matching installations are required; the original B remains native and was not a new variant-spawn case in this delta.
+AHS's initial gain schedule and takeoff grid were checked in earlier local reduced models. AHS still uses native player/AI filtering and donor launch decisions; CHS's takeoff advisor remains uncalibrated. Neither is a complete combat/formations/landing AI acceptance. Gain scheduling does not clear trim/integrators, overwrite raw player axes or certify extra G tolerance.
 
-## Historical 0.7.3 evidence
+The public 0.7.4 revision tested native Steam authentication, in-memory assembly fingerprints, remote A/C/T/NA spawns/paints/stores, T detachment and reconnect in server/client processes on **one PC**. Those are historical checks of 0.7.4, not tests of this 0.7.5 binary or the new HS variants over two PCs. Full flight/combat, Internet latency, broad mod compatibility, squadron performance and a new two-PC Steam session remain unverified.
 
-# FS-20 Vortex Family 0.7.3 validation
-
-The release source starts at the public 0.7.2 commit and includes the cumulative locally installed station, selector, MFD and wingtip revision. Publication changes only version metadata and the multiplayer build signature from that tested revision. A method/field/resource comparison checks that boundary; the source archive must rebuild an identical DLL. Packaging checks ZIP CRCs, dependencies, all paint bundle hashes and an isolated install. Release assets are downloaded anonymously and hashed after publication.
-
-## Current delta evidence
-
-- Wingtip role/provenance and alias routing: 56 helper checks, 41 Unity routing checks and six Harmony registration/injection checks under Unity Editor Mono. These use native-signature data stand-ins. Options must already be offered at an external aircraft station; role alone is insufficient. Available choices are deduplicated after native availability, retaining compatible saved aliases and registered definition IDs.
-- Alignment: 64 placements using actual native/mod prefab geometry, 16 mounts and both sides of A/C; 645 checks. Inactive private game templates supplied the meshes. No contacts were found against tested neighboring tip/wing/NAV/slat/aileron geometry in the neutral pose. Attachment prefix registration and native attach/rearm/fire IL were inspected. This probe did not execute native firing/rearm/damage or a complete motion sweep for these arbitrary mod missiles.
-- Mass ceiling: 111 helper/data checks and 83 checks executing native WeaponChecker.MountAllowedHardpoint and SavedLoadout.CreateLoadout on private inactive A/C templates. The copied weapon/aircraft addon fixture yielded 28 accepted aliases / 20 distinct choices; this count depends on installed mods. Exactly 240 kg is accepted; overweight, negative and nonfinite data are rejected. Stale mount.mass is ignored in favor of emptyMass plus massPerRound. Saved overweight rails clear; exact-boundary rails remain; late mass edits are rechecked. Inner payload lists, registered weapon IDs and B's heavy inner payload remain unchanged. The private fixture was restored.
-- MFD: 519 assertions in Unity using reconstructed native screen, font, sliced-border and material settings; aircraft/weapon/Harmony data types are stand-ins. A/C/T/NA row ordering, state colors, bright selected-group markers, dim attached unselected markers and hidden detached markers were checked. Runtime references reuse installed game assets; no extracted sprite/font or replacement raster is shipped. This evidence does not establish a fresh complete running-game cockpit test of the final build.
-
-The 240 kg figure is an approved station specification, not a measured structural failure threshold. Mod compatibility does not transfer weapon mods between peers or certify every provider's geometry, firing or network registration. No new full real-flight FPS benchmark or two-PC Steam acceptance was performed for this release.
-
-## Retained historical coverage
-
-The public 0.7.2 baseline retains its FCS, six-underwing-station C/T and A/C outlet cleanup. Its historical evidence includes 2,811 reference checks, 24 native free-flight cases and six NA roll reversals; ten native C/T fire/release/ownership cases; 206 C and 774 T movable-surface poses; and five A/C/B/T/NA native cleanup spawns. These are not new 0.7.3 reruns or arbitrary-mod-missile clearance results. Earlier 0.7.1 paint/network evidence remains historical (3,556 rendered checks, 183 contracts and 31 one-PC native network checks).
-
-All 13 external paint bundles remain byte-identical. Multiplayer remains experimental and requires matching installations. No new FCS tuning, vapor redesign, FQ-20A or FS-20A VS integration is claimed.
+`validation.json` records this scope. Release preparation adds source-rebuild, archive integrity/content and isolated installer checks; their counts are recorded separately in the local packaging receipt, not mixed into aircraft-physics coverage.

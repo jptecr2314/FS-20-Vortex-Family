@@ -35,7 +35,7 @@ namespace Japensou.NuclearOption.VortexConventional
         {
             if (!a || !a.definition) return false;
             string key = a.definition.jsonKey;
-            return key == "JP_FS20_A" || key == "JP_FS20_CTOL" || key == "JP_FS20_T" || key == "JP_FS20_NA";
+            return (key == "JP_FS20_A" || key == "JP_FS20_AHS") || (key == "JP_FS20_CTOL" || key == "JP_FS20_CHS") || key == "JP_FS20_T" || key == "JP_FS20_NA";
         }
         [HarmonyPatch(typeof(PylonIndicator), "Start", new Type[0])]
         internal static class Initialize
@@ -251,6 +251,7 @@ namespace Japensou.NuclearOption.VortexConventional
         {
             switch (key)
             {
+                case "JP_FS20_CHS":
                 case "JP_FS20_CTOL": return 5.6919327f / NativeHalfSpan;
                 case "JP_FS20_T": return 5.6899982f / NativeHalfSpan;
                 case "JP_FS20_NA": return 5.6904469f / NativeHalfSpan;
