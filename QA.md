@@ -1,3 +1,7 @@
+# 0.7.6.2 validation
+
+Offline bench: individual C efficiency at 50% doubled its calculated burn while the other seven aircraft retained their original rates. C, CHS and NA hook checks compared stationary contact and sliding contact. Multiplayer synchronization of fuel settings and carrier wire capture were not tested.
+
 # 0.7.6.1 hangar regression
 
 The collision fix passed all 25 full-bay presets and the empty control offline in shelter1 at 70% fuel. Each case checked the mounted count, part health and three wheel contacts after 100 physics steps. The sweep covers spawn only.

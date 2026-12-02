@@ -1,8 +1,12 @@
-# FS-20 Vortex Family 0.7.6.1
+# FS-20 Vortex Family 0.7.6.2
 
 Open the FS-20 tile in the aircraft selector to choose from eight variants. The FS-20E Strike Vortex joins the family as a twin-engine, two-seat runway aircraft with canards and an internal bay. All eight variants come in the same download.
 
 The E includes 25 complete internal-bay loadouts in addition to its four existing presets. Mission restrictions still apply. If upgrading from the private standalone E, disable that separate plugin before loading the integrated family.
+
+**Fuel efficiency.** Open F1 > FS-20 Vortex Family > Fuel to adjust all mod variants together or tune the A, AHS, C, CHS, T, NA and E individually. Each control defaults to 100% and ranges from 25% to 200%. The two efficiencies multiply. With the general setting at 100%, setting the C to 50% doubles its fuel burn, including afterburner. The stock B keeps its original rates. Multiplayer players should match settings manually.
+
+**Carrier hook.** Fixed sparks and scraping audio on stationary hook contact for the C, CHS and NA. The effect still plays when the hook slides across a solid surface.
 
 ## Selectable variants
 

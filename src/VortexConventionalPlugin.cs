@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace Japensou.NuclearOption.VortexConventional
 {
-    [BepInPlugin(PluginId, "FS-20 Vortex Family", "0.7.6.1")]
+    [BepInPlugin(PluginId, "FS-20 Vortex Family", "0.7.6.2")]
     [BepInDependency("com.nikkorap.blueprinter")]
     [BepInDependency("com.nikkorap.spiny.loadoutpresets", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.offiry.qol", BepInDependency.DependencyFlags.SoftDependency)]
@@ -43,6 +43,15 @@ namespace Japensou.NuclearOption.VortexConventional
         private ConfigEntry<bool> tDiagnostics;
         private ConfigEntry<bool> bDiagnostics;
         private ConfigEntry<float> vaporHumidity;
+        private ConfigEntry<int> fuelEfficiency;
+        private readonly System.Collections.Generic.Dictionary<string, ConfigEntry<int>> variantEfficiency =
+            new System.Collections.Generic.Dictionary<string, ConfigEntry<int>>();
+        private static void ScaleEngineFuel(Aircraft ___aircraft, ref float __0)
+        {
+            if (!___aircraft || !___aircraft.definition ||
+                !instance.variantEfficiency.TryGetValue(___aircraft.definition.jsonKey, out var variant)) return;
+            __0 *= 10000f / (instance.fuelEfficiency.Value * variant.Value);
+        }
         private bool refreshInventory;
         internal static float VaporHumidity => instance==null || instance.vaporHumidity==null ? .85f : instance.vaporHumidity.Value/100f;
         internal static Fs20FlapMode FlapMode => instance == null ? Fs20FlapMode.Auto : instance.flapMode.Value;
@@ -65,6 +74,15 @@ namespace Japensou.NuclearOption.VortexConventional
             flapMode = Config.Bind("FS-20C", "Flap mode", Fs20FlapMode.Auto, "Auto schedules takeoff, approach and combat flaps. Other modes override the schedule; high-speed retraction stays active.");
             vaporHumidity=Config.Bind("Vapor", "Assumed relative humidity percent",85f,
                 new ConfigDescription("Ambient humidity for FS-20C/T condensation. The game exposes no humidity measurement; ISA temperature and this explicit assumption are used with native aerodynamic forces. Does not change flight physics.",new AcceptableValueRange<float>(0f,100f)));
+            fuelEfficiency = Config.Bind("Fuel", "Engine efficiency percent", 100,
+                new ConfigDescription("Applies to all mod variants. 100% uses native variant rates, 50% doubles fuel burn, 200% halves it. Includes afterburner. Use the same setting in multiplayer.", new AcceptableValueRange<int>(25, 200)));
+            for (int i = 0; i < Fs20VariantPolicy.Keys.Length; i++)
+            {
+                string key = Fs20VariantPolicy.Keys[i];
+                if (key == StockKey) continue;
+                variantEfficiency[key] = Config.Bind("Fuel", Fs20VariantPolicy.Labels[i] + " efficiency percent", 100,
+                    new ConfigDescription("Scales this variant's efficiency relative to the general setting. 100% keeps the general setting; 50% doubles this variant's burn.", new AcceptableValueRange<int>(25, 200)));
+            }
             var runner = AccessTools.TypeByName("Blueprinter.PatchRunner");
             var apply = runner == null ? null : AccessTools.Method(runner, "ApplyAllOps");
             var hangarAwake = AccessTools.Method(typeof(Hangar), "Awake");
@@ -79,6 +97,7 @@ namespace Japensou.NuclearOption.VortexConventional
             {
                 Fs20SinglePlayer.Install(harmony, Logger);
                 Fs20EPlugin.Install(harmony);
+                harmony.Patch(AccessTools.Method(typeof(Turbojet), "UseFuel", new[] { typeof(float) }), prefix: new HarmonyMethod(typeof(VortexConventionalPlugin), nameof(ScaleEngineFuel)));
             }
             catch (Exception error)
             {
