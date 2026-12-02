@@ -1,3 +1,7 @@
+# 0.7.6.1 hangar regression
+
+The collision fix passed all 25 full-bay presets and the empty control offline in shelter1 at 70% fuel. Each case checked the mounted count, part health and three wheel contacts after 100 physics steps. The sweep covers spawn only.
+
 # FS-20 Vortex Family 0.7.6 validation
 
 ## Family integration

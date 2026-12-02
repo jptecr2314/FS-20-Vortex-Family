@@ -1,3 +1,7 @@
+# 0.7.6.1
+
+- Names the FS-20E Strike Vortex and fixes full-bay self-collisions at spawn.
+
 # 0.7.6
 
 - Adds 25 full-bay loadouts for the E; restricted weapons follow mission availability.

@@ -72,6 +72,10 @@ internal static class Fs20EFullBay
             copy.localPosition = Point(position) + offset;
             copy.localRotation = rotation;
             copy.localScale = model.transform.lossyScale;
+            // These are inventory visuals. RailLaunch spawns a separate native
+            // projectile with its own colliders when a round leaves the bay.
+            foreach (var shape in copy.GetComponentsInChildren<Collider>(true))
+                if (!shape.isTrigger) shape.enabled = false;
         }
         var mount = Object.Instantiate(donor);
         // FactionHQ uses the asset name for mission restrictions; saves use jsonKey.

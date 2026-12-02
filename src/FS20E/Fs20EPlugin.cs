@@ -58,14 +58,14 @@ public static class Fs20EPlugin
                 Fs20EFuelPlan.Apply(prefab.transform, JsonConvert.DeserializeObject<FuelPlan>(reader.ReadToEnd()));
 
             parameters = Object.Instantiate(donor.aircraftParameters);
-            parameters.aircraftName = "FS-20E Vortex";
+            parameters.aircraftName = "FS-20E Strike Vortex";
             Fs20ELoadouts.Apply(encyclopedia, aircraft, parameters);
             definition = Object.Instantiate(donor);
             definition.name = definition.jsonKey = Key;
             definition.code = "FS-20E";
             definition.unitName = parameters.aircraftName;
             Fs20VariantPricing.Apply(definition);
-            definition.description = "Two-seat, twin-engine conventional Vortex with canards and an internal bay.";
+            definition.description = "The FS-20E Strike Vortex takes the Vortex family deep into strike territory. Twin engines carry a heavy internal load, canards keep the nose responsive, and a second crew station puts another pair of eyes on the mission.";
             definition.unitPrefab = prefab;
             definition.aircraftParameters = parameters;
             // The three extended tire contact patches are coplanar in the
