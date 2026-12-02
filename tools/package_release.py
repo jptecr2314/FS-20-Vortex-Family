@@ -1,4 +1,5 @@
 """Package the output of build.ps1 for NOMM; optionally include the committed sources."""
+import datetime
 import argparse
 import hashlib
 import json
@@ -58,6 +59,11 @@ def archive(output, sources):
             if path.suffix.lower() in (".md", ".json", ".ps1") or path.name == "LICENSE":
                 data = data.replace(b"\r\n", b"\n")
             entry = ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+            if path.suffix.lower() == ".dll":
+                # BepInEx caches plugin metadata by file modification time.
+                digest = int.from_bytes(hashlib.sha256(data).digest()[:4], "big")
+                stamp = datetime.datetime(2000, 1, 1) + datetime.timedelta(seconds=2 * (digest % (30 * 365 * 43200)))
+                entry.date_time = stamp.timetuple()[:6]
             entry.compress_type = ZIP_DEFLATED
             entry.create_system = 3
             entry.external_attr = 0o100644 << 16
