@@ -254,6 +254,8 @@ namespace Japensou.NuclearOption.VortexConventional
             {
                 var original = AccessTools.Method(typeof(Physics), nameof(Physics.Linecast), new[] { typeof(Vector3), typeof(Vector3), typeof(RaycastHit).MakeByRefType() });
                 var replacement = AccessTools.Method(typeof(BayInterlock), nameof(LinecastOutsideAirframe));
+                var sparks = AccessTools.Method(typeof(Aircraft), "ThrowSparks");
+                var movingContact = AccessTools.Method(typeof(BayInterlock), nameof(ScrapeOnSlidingContact));
                 foreach (var code in instructions)
                 {
                     if (code.Calls(original))
@@ -265,11 +267,32 @@ namespace Japensou.NuclearOption.VortexConventional
                         yield return instance;
                         yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Call, replacement);
                     }
+                    else if (code.Calls(sparks))
+                    {
+                        // The native method keeps its wire/ground hit in local 0.
+                        var hit = new CodeInstruction(System.Reflection.Emit.OpCodes.Ldloc_0);
+                        hit.labels.AddRange(code.labels);
+                        yield return hit;
+                        yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Ldarg_0);
+                        yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Call, movingContact);
+                    }
                     else
                         yield return code;
                 }
             }
 
+            private static void ScrapeOnSlidingContact(Aircraft aircraft, Vector3 point, Vector3 velocity, RaycastHit hit, TailHook hook)
+            {
+                if (hook.GetComponent<Fs20HookFairing>() != null)
+                {
+                    if (!hit.collider || !aircraft.rb) return;
+                    var relative = aircraft.rb.GetPointVelocity(point);
+                    if (hit.rigidbody) relative -= hit.rigidbody.GetPointVelocity(point);
+                    // The native contact still limits travel and can catch a wire at any speed.
+                    if (Vector3.ProjectOnPlane(relative, hit.normal).sqrMagnitude < .25f) return;
+                }
+                aircraft.ThrowSparks(point, velocity);
+            }
             private static bool LinecastOutsideAirframe(Vector3 start, Vector3 end, out RaycastHit hit, TailHook hook)
             {
                 // Ignore own-aircraft hits only for this hook's wire probe.
@@ -286,6 +309,10 @@ namespace Japensou.NuclearOption.VortexConventional
                 var own = hook.unitPart == null ? null : hook.unitPart.parentUnit;
                 foreach (var candidate in Physics.RaycastAll(start, delta.normalized, delta.magnitude).OrderBy(h => h.distance))
                 {
+                    if (candidate.collider.isTrigger && !candidate.collider.GetComponent<ArrestorGear>())
+                        continue;
+                    if (own && candidate.rigidbody && candidate.rigidbody == own.rb)
+                        continue;
                     var part = candidate.collider.GetComponentInParent<UnitPart>();
                     if (own != null && part != null && part.parentUnit == own && !part.IsDetached())
                         continue;
