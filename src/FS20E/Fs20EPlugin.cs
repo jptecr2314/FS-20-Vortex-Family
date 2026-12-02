@@ -59,7 +59,7 @@ public static class Fs20EPlugin
 
             parameters = Object.Instantiate(donor.aircraftParameters);
             parameters.aircraftName = "FS-20E Vortex";
-            Fs20ELoadouts.Apply(aircraft, parameters);
+            Fs20ELoadouts.Apply(encyclopedia, aircraft, parameters);
             definition = Object.Instantiate(donor);
             definition.name = definition.jsonKey = Key;
             definition.code = "FS-20E";

@@ -9,19 +9,20 @@ using UnityEngine;
 internal static class Fs20ELoadouts
 {
     const string Prefix = "FS-20E / ";
-    internal static void Apply(Aircraft aircraft, AircraftParameters parameters)
+    internal static void Apply(Encyclopedia encyclopedia, Aircraft aircraft, AircraftParameters parameters)
     {
         // Only the A's rails use this controller. The E supplies its own bay
         // artwork, so the inherited controller would try to clone empty meshes.
         foreach (var controller in aircraft.GetComponentsInChildren<Fs20BaySupports>(true))
             UnityEngine.Object.DestroyImmediate(controller);
+        var full = Fs20EFullBay.Add(encyclopedia, aircraft);
         var sets = aircraft.weaponManager.hardpointSets;
         var inner=sets.Single(s=>s.name=="Weapon Bays (inner)");
         if (!Encyclopedia.WeaponLookup.TryGetValue("bomb_500_glide_internalx1",out var glide) || !glide || !glide.prefab)
             throw new InvalidOperationException("Native internal GBM-500LR game asset missing.");
         if (!inner.weaponOptions.Contains(glide))
             inner.weaponOptions=inner.weaponOptions.Concat(new[]{glide}).ToList();
-        StandardLoadout Preset(string name, string inside, string outside)
+        StandardLoadout Preset(string name, string inside, string outside, WeaponMount fullChoice = null)
         {
             var load = new Loadout();
             foreach (var set in sets)
@@ -31,7 +32,7 @@ internal static class Fs20ELoadouts
                     set.name == "Internal Cannon" ? "gun_20mm_internal_500" : null;
                 var mount = key == null ? null : set.weaponOptions.FirstOrDefault(w=>w && w.jsonKey==key);
                 if (key!=null && !mount) throw new InvalidOperationException("Missing "+key+" in "+set.name+" for "+name);
-                load.weapons.Add(mount);
+                load.weapons.Add(set == full ? fullChoice : mount);
             }
             if (load.weapons.Count(w=>w && !w.GunAmmo) < (outside == null ? 1 : 2))
                 throw new InvalidOperationException("FS-20E bay sets missing for " + name);
@@ -41,7 +42,11 @@ internal static class Fs20ELoadouts
             Preset("GBM-500LR",glide.jsonKey,null),
             Preset("PAB-80LR", "bomb_glide1_quad_inernal", "bomb_glide1_double_inernal"),
             Preset("IRM-S2", "AAM3_triple_internal_compact", "AAM3_single_internal") };
-        parameters.StandardLoadouts = (parameters.StandardLoadouts ?? Array.Empty<StandardLoadout>()).Concat(presets).ToArray();
+        parameters.StandardLoadouts = (parameters.StandardLoadouts ?? Array.Empty<StandardLoadout>())
+            .Select(p => new StandardLoadout { Name=p.Name, disabled=p.disabled, FuelRatio=p.FuelRatio,
+                loadout=new Loadout { weapons=p.loadout.weapons.Concat(new WeaponMount[]{null}).ToList() } })
+            .Concat(presets)
+            .Concat(full.weaponOptions.Where(w => w).Select(w => Preset(w.mountName, null, null, w))).ToArray();
     }
 
     // The optional hangar preset menu reads named sections from its own config.
@@ -87,7 +92,7 @@ internal static class Fs20ELoadouts
         {
             cfg.SaveOnConfigSet=false;
             var installed=cfg.Bind(baseName,"FS20EFactoryPresets",0,"Built-in preset revision supplied by FS-20E.");
-            if (installed.Value<2)
+            if (installed.Value<3)
             {
                 foreach (var preset in __0.aircraftParameters.StandardLoadouts.Where(p=>p.Name.StartsWith(Prefix,StringComparison.Ordinal)))
                 {
@@ -99,7 +104,7 @@ internal static class Fs20ELoadouts
                     cfg.Bind(name,"Fuel",1f,"").Value=preset.FuelRatio;
                     cfg.Bind(name,"Saved",false,"").Value=true;
                 }
-                installed.Value=2;
+                installed.Value=3;
                 cfg.Save();
             }
             seeded=__0;
