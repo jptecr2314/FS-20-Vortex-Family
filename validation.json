@@ -1,6 +1,6 @@
 {
   "version": "0.7.6",
-  "dllSha256": "0f4831e4c1434214d2a65f9114ce3be7459b84127b2d9c7803da101adb1a5dbe",
+  "dllSha256": "148124c953ca8e395d41e6e7118d1bf2d415a4f6741805a35c1d805a7ecb50c6",
   "pluginId": "fs20vortexfamily",
   "compiledPluginEntryPoints": 1,
   "selectorVariants": [
@@ -20,7 +20,7 @@
   "integratedFS20E": true,
   "standaloneFS20ELoaded": false,
   "compatibilityProtocol": 4,
-  "embeddedResources": 23,
+  "embeddedResources": 24,
   "previousFamilyResources": 20,
   "preservedPaintBundles": 13,
   "previousFS20EResources": 3,
@@ -29,7 +29,9 @@
     "hostInstances": 1,
     "separateClients": 2,
     "samePC": true,
-    "dedicatedSteamTested": false
+    "dedicatedSteamTested": false,
+    "testedDllSha256": "0f4831e4c1434214d2a65f9114ce3be7459b84127b2d9c7803da101adb1a5dbe",
+    "repeatedAfter25LoadoutAddition": false
   },
   "baseline0755": {
     "version": "0.7.5.5",
@@ -75,5 +77,14 @@
     "baselineVariantOptionsDllSha256": "cffc8a2dd75c68e31e581faea154437797f1b67c59fa167297ab633405f19153",
     "releaseDelta": "Version metadata and network version signature only; behavior inherited from the tested variant-options baseline.",
     "dllSha256": "9bccc5b9d60e836b113a17a57e3ec79ce8976ed3c631a3c5792e49dfa9316bb1"
+  },
+  "integrationBaselineDllSha256": "0f4831e4c1434214d2a65f9114ce3be7459b84127b2d9c7803da101adb1a5dbe",
+  "fullBayResourceAdded": 1,
+  "fullBayOffline": {
+    "options": 25,
+    "hangarApplied": 22,
+    "missionRestrictedNativePreview": 3,
+    "completed": true,
+    "error": null
   }
 }

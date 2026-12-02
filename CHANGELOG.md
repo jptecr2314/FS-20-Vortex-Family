@@ -1,5 +1,7 @@
 # 0.7.6
 
+- Adds 25 full-bay loadouts for the E; restricted weapons follow mission availability.
+
 - Integrates the two-seat, twin-engine FS-20E into the family package, hangar selector, variant settings and multiplayer compatibility check.
 - The E includes its cockpit and ejection sequence, flight controls, internal-bay presets and exterior model with the repaired aft belly.
 

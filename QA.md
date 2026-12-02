@@ -4,7 +4,7 @@
 
 The local Nuclear Option 0.34.6 bench loaded a single family plugin. The FS-20 tile offered all eight aircraft. The FS-20E availability switch updated the selector, and the E and A both passed their hangar and spawn checks. The cockpit stations page displayed all nine E stations. The E bench also exercised its bay doors and presets, crew ejection and individual engine failure.
 
-The same family DLL passed a private UDP multiplayer session with one host and two separate clients on the same PC. The host and clients loaded the integrated E without a separate E plugin. Two-PC Steam play was not exercised in this run. The DLL fingerprint and earlier validation history are in validation.json.
+The integration baseline DLL (`0f4831e4c1434214d2a65f9114ce3be7459b84127b2d9c7803da101adb1a5dbe`) passed a private UDP session with one host and two separate clients on the same PC, including adoption of the host's E availability setting. This preceded the final 25-loadout addition. The final DLL is `148124c953ca8e395d41e6e7118d1bf2d415a4f6741805a35c1d805a7ecb50c6`: its full-bay checks ran offline, with 22 options applied in the hangar and three mission-restricted options counted through native preview. No repeated final-build network session or two-PC Steam acceptance is claimed. validation.json separates these identities.
 
 ## Historical 0.7.5.5 variant-options baseline
 

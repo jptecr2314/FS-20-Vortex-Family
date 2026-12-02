@@ -2,6 +2,8 @@
 
 Open the FS-20 tile in the aircraft selector to choose from eight variants. The FS-20E joins the family as a twin-engine, two-seat runway aircraft with canards and an internal bay. All eight variants come in the same download.
 
+The E includes 25 complete internal-bay loadouts in addition to its four existing presets. Mission restrictions still apply. If upgrading from the private standalone E, disable that separate plugin before loading the integrated family.
+
 ## Selectable variants
 
 With BepInEx Configuration Manager, open **F1 > FS-20 Vortex Family > Variants** to choose which aircraft are available for new purchases, reservations and AI selection. All eight start enabled. You can still fly or sell aircraft you already own.
