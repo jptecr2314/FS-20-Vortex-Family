@@ -1,6 +1,12 @@
-# FS-20 Vortex Family 0.7.5.5 validation
+# FS-20 Vortex Family 0.7.6 validation
 
-## Variant-options behavioral baseline
+## Family integration
+
+The local Nuclear Option 0.34.6 bench loaded a single family plugin. The FS-20 tile offered all eight aircraft. The FS-20E availability switch updated the selector, and the E and A both passed their hangar and spawn checks. The cockpit stations page displayed all nine E stations. The E bench also exercised its bay doors and presets, crew ejection and individual engine failure.
+
+The same family DLL passed a private UDP multiplayer session with one host and two separate clients on the same PC. The host and clients loaded the integrated E without a separate E plugin. Two-PC Steam play was not exercised in this run. The DLL fingerprint and earlier validation history are in validation.json.
+
+## Historical 0.7.5.5 variant-options baseline
 
 Behavioral baseline SHA256 `cffc8a2dd75c68e31e581faea154437797f1b67c59fa167297ab633405f19153` (the locally installed variant-options revision). Release 0.7.5.5 changes its version metadata and network version signature only; packaging verifies source scope and reproducible rebuilds separately. Passed 35,586 policy checks over all 128 subsets and 16,384 host/ACK combinations; 126 compatibility checks/two TCP loopbacks; 74 native Unity checks/12 in-memory Mirage packets. Covers BepInEx boolean settings/reload, native purchase/reservation/pre-spawn rejection and preserved owned resale, AI candidate filtering, native overlay subset/re-enable behavior and host-policy adoption/reset/tamper rejection. Native authentication in the wire fixture is an explicit fixture result, not a Steam login. No live F1 screenshot or new two-PC test was performed.
 

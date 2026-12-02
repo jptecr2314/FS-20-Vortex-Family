@@ -165,7 +165,9 @@ namespace Japensou.NuclearOption.VortexConventional
             }
         }
 
-        internal static void InstallConventional(Transform root)
+        internal static void InstallConventional(Transform root) => InstallConventionalSurfaces(root, Fs20VaporDriver.CKey, null);
+
+        internal static void InstallConventionalSurfaces(Transform root, string familyKey, Transform[] slatHinges)
         {
             if(root.GetComponent<Fs20TVapor>()!=null)return;
             var native=root.GetComponent<VaporEffect>();
@@ -187,12 +189,12 @@ namespace Japensou.NuclearOption.VortexConventional
                     }finally{Release(source);}
                 }
             AddTips(root,result,material,donors[0].particles);
-            AddAuxiliary(root,result,material,donors[0].particles);
+            AddAuxiliary(root,result,material,donors[0].particles,slatHinges);
             AddTrailingCoverage(root,result,material,donors[0].particles);
             ShareVaporFields(result);
             FitWingChords(root,result);
             foreach(var layer in result)foreach(var shape in layer.SheetShapes)shape.VolumeSkin.Apply(false,true);
-            var controller=root.gameObject.AddComponent<Fs20TVapor>();controller.family=Fs20VaporDriver.CKey;
+            var controller=root.gameObject.AddComponent<Fs20TVapor>();controller.family=familyKey;
             controller.layers=result.ToArray();controller.aircraft=root.GetComponent<Aircraft>();
             Templates[controller.family]=new Template{Layers=controller.layers,Root=root};
             var removed=emitters.Where(e=>donors.Contains(e) || (e.particles!=null && e.particles.name=="vaporCone")).ToArray();
@@ -256,9 +258,9 @@ namespace Japensou.NuclearOption.VortexConventional
             }
         }
 
-        private static void AddAuxiliary(Transform root,List<Layer> layers,Material material,ParticleSystem donor)
+        private static void AddAuxiliary(Transform root,List<Layer> layers,Material material,ParticleSystem donor,Transform[] authoredHinges=null)
         {
-            var hinges=root.GetComponentsInChildren<Fs20TSlat>(true).Select(s=>s.transform)
+            var hinges=authoredHinges ?? root.GetComponentsInChildren<Fs20TSlat>(true).Select(s=>s.transform)
                 .Concat(root.GetComponentsInChildren<Fs20SlatHinge>(true).Select(s=>s.transform)).Distinct().ToArray();
             foreach(var hinge in hinges){
                 var filter=hinge.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(f=>f.sharedMesh!=null &&
@@ -506,7 +508,7 @@ namespace Japensou.NuclearOption.VortexConventional
             runtimeReports++;nextRuntimeReport=Time.unscaledTime+2f;
             VortexConventionalPlugin.ReportAssetState(RuntimeLabel+" vapor runtime: "+state);
         }
-        private string RuntimeLabel => family==Fs20VaporDriver.CKey?"FS-20C":"FS-20T";
+        private string RuntimeLabel => family==Fs20VaporDriver.CKey?"FS-20C":family==Fs20EPlugin.Key?"FS-20E":"FS-20T";
 
         internal void Step(Vector3 airflow, float density, float normalG, float radarAltitude, float detail, float rollRate, float dt)
         {

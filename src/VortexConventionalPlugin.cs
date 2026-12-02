@@ -10,8 +10,9 @@ using UnityEngine;
 
 namespace Japensou.NuclearOption.VortexConventional
 {
-    [BepInPlugin(PluginId, "FS-20 Vortex Family", "0.7.5.5")]
+    [BepInPlugin(PluginId, "FS-20 Vortex Family", "0.7.6")]
     [BepInDependency("com.nikkorap.blueprinter")]
+    [BepInDependency("com.nikkorap.spiny.loadoutpresets", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.offiry.qol", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInIncompatibility(Fs20IdentityMigration.PreviousId)]
     [BepInIncompatibility("br.japensou.nuclearoption.sharedairframes")]
@@ -35,6 +36,7 @@ namespace Japensou.NuclearOption.VortexConventional
         private AircraftDefinition variantNA;
         private AircraftDefinition variantCHS;
         private AircraftDefinition variantAHS;
+        private AircraftDefinition variantE;
         private Harmony harmony;
         private ConfigEntry<Fs20FlapMode> flapMode;
         private ConfigEntry<bool> sharedStock;
@@ -76,11 +78,12 @@ namespace Japensou.NuclearOption.VortexConventional
             try
             {
                 Fs20SinglePlayer.Install(harmony, Logger);
+                Fs20EPlugin.Install(harmony);
             }
             catch (Exception error)
             {
                 harmony.UnpatchSelf();
-                Logger.LogError("Network compatibility hooks could not be installed; FS-20 features were not enabled: " + error);
+                Logger.LogError("FS-20 runtime hooks could not be installed: " + error);
                 return;
             }
 
@@ -218,6 +221,12 @@ namespace Japensou.NuclearOption.VortexConventional
             }
             try { instance.RegisterNA(__0); }
             catch (Exception error) { instance.Logger.LogError("FS-20NA registration failed; existing family preserved: " + error); }
+            try
+            {
+                instance.variantE = Fs20EPlugin.Register(__0);
+                foreach (var hangar in Resources.FindObjectsOfTypeAll<Hangar>()) instance.AddToHangar(hangar);
+            }
+            catch (Exception error) { instance.Logger.LogError("FS-20E registration failed: " + error); }
         }
 
         private void RegisterNA(Encyclopedia encyclopedia)
@@ -468,18 +477,24 @@ namespace Japensou.NuclearOption.VortexConventional
             if (hangar == null || original == null)
                 return;
             var available = HangarTypes.GetValue(hangar) as AircraftDefinition[];
-            if (available == null || !available.Contains(original))
-                return;
+            if (available == null) return;
+            bool hasStock = available.Contains(original);
+            bool hasRunway = variantE != null && !(hangar.attachedUnit is Ship) && hangar.GetComponentInParent<Ship>() == null
+                && (hasStock || (variantA != null && available.Contains(variantA)))
+                && available.Any(d => d != null && d.aircraftParameters != null && !d.aircraftParameters.verticalLanding
+                    && d.aircraftParameters.takeoffDistance > 0 && !d.jsonKey.StartsWith("JP_", StringComparison.Ordinal));
+            if (!hasStock && !hasRunway) return;
             var updated = available.ToList();
-            if (variant != null && !updated.Contains(variant))
+            if (hasStock && variant != null && !updated.Contains(variant))
                 updated.Add(variant);
-            if (variantCHS != null && !updated.Contains(variantCHS)) updated.Add(variantCHS);
-            if (variantNA != null && !updated.Contains(variantNA)) updated.Add(variantNA);
-            if (variantT != null && !updated.Contains(variantT))
+            if (hasStock && variantCHS != null && !updated.Contains(variantCHS)) updated.Add(variantCHS);
+            if (hasStock && variantNA != null && !updated.Contains(variantNA)) updated.Add(variantNA);
+            if (hasStock && variantT != null && !updated.Contains(variantT))
                 updated.Add(variantT);
-            if (variantA != null && !updated.Contains(variantA) && !(hangar.attachedUnit is Ship) && hangar.GetComponentInParent<Ship>() == null)
+            if (hasStock && variantA != null && !updated.Contains(variantA) && !(hangar.attachedUnit is Ship) && hangar.GetComponentInParent<Ship>() == null)
                 updated.Add(variantA);
-            if (variantAHS != null && !updated.Contains(variantAHS) && !(hangar.attachedUnit is Ship) && hangar.GetComponentInParent<Ship>() == null) updated.Add(variantAHS);
+            if (hasStock && variantAHS != null && !updated.Contains(variantAHS) && !(hangar.attachedUnit is Ship) && hangar.GetComponentInParent<Ship>() == null) updated.Add(variantAHS);
+            if (hasRunway && !updated.Contains(variantE)) updated.Add(variantE);
             if (updated.Count != available.Length)
                 HangarTypes.SetValue(hangar, updated.ToArray());
         }

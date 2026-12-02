@@ -64,7 +64,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 "JP_FS20_A", "JP_FS20_AHS",
                 "SmallFighter1",
                 "JP_FS20_CTOL", "JP_FS20_CHS",
-                "JP_FS20_T", "JP_FS20_NA"
+                Fs20EPlugin.Key, "JP_FS20_T", "JP_FS20_NA"
             }
 
             )

@@ -12,6 +12,10 @@ private screenshots/logs, BepInEx, Harmony, Blueprinter and compiler binaries
 are excluded. Runtime donor meshes/materials and native damage textures are
 resolved from the user's separately installed game.
 
+The FS-20E visual resource contains its adapted airframe meshes, UV charts
+and prepared texture tiles. It reuses native materials and livery data from
+the installed game. The same asset and attribution terms apply to the E.
+
 - Nuclear Option and its installed content: Shockfront Studios, original terms.
 - Unity and Mirage assemblies: references from the user's installed game, not bundled.
 - BepInEx 5: https://github.com/BepInEx/BepInEx (LGPL-2.1, upstream license).

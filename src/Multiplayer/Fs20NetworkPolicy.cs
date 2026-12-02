@@ -10,7 +10,7 @@ namespace Japensou.NuclearOption.VortexConventional
         internal byte[] Digest, Nonce;
         internal byte[] Encode()
         {
-            if (Digest == null || Digest.Length != 32 || Nonce == null || Nonce.Length != 16 || Phase > 2 || Flaps > 3 || !Fs20VariantPolicy.Valid(Variants))
+            if (Digest == null || Digest.Length != 32 || Nonce == null || Nonce.Length != 16 || Phase > 2 || Flaps > 3)
                 throw new FormatException("Invalid FS-20 compatibility packet.");
             var bytes = new byte[Length];bytes[0] = Protocol;bytes[1] = Phase;bytes[2] = Stock ? (byte)1 : (byte)0;bytes[3] = Flaps;bytes[52] = Variants;
             Buffer.BlockCopy(Digest, 0, bytes, 4, 32);Buffer.BlockCopy(Nonce, 0, bytes, 36, 16);
@@ -18,7 +18,7 @@ namespace Japensou.NuclearOption.VortexConventional
         }
         internal static Fs20CompatibilityMessage Decode(byte[] bytes)
         {
-            if (bytes == null || bytes.Length != Length || bytes[1] > 2 || bytes[2] > 1 || bytes[3] > 3 || !Fs20VariantPolicy.Valid(bytes[52])) throw new FormatException("Invalid FS-20 compatibility packet.");
+            if (bytes == null || bytes.Length != Length || bytes[1] > 2 || bytes[2] > 1 || bytes[3] > 3) throw new FormatException("Invalid FS-20 compatibility packet.");
             var message = new Fs20CompatibilityMessage { Protocol = bytes[0], Phase = bytes[1], Stock = bytes[2] != 0, Flaps = bytes[3], Variants = bytes[52], Digest = new byte[32], Nonce = new byte[16] };
             Buffer.BlockCopy(bytes, 4, message.Digest, 0, 32);Buffer.BlockCopy(bytes, 36, message.Nonce, 0, 16);
             return message;
@@ -27,7 +27,7 @@ namespace Japensou.NuclearOption.VortexConventional
 
     internal static class Fs20NetworkPolicy
     {
-        internal const byte Protocol = 3;
+        internal const byte Protocol = 4;
         internal const int TimeoutMilliseconds = 10000;
         internal const string Mismatch = "FS-20 versions, mod definitions or load order differ. Use matching mod installations.";
         internal static bool Same(byte[] a, byte[] b, int size)
@@ -64,7 +64,7 @@ namespace Japensou.NuclearOption.VortexConventional
             }
             internal bool Offer(byte[] nonce, bool sharedStock, byte flapMode, byte variantMask = Fs20VariantPolicy.All)
             {
-                if (Failure != null || !NativeAuthenticated || !HelloReceived || OfferSent || nonce == null || nonce.Length != 16 || flapMode > 3 || !Fs20VariantPolicy.Valid(variantMask)) return false;
+                if (Failure != null || !NativeAuthenticated || !HelloReceived || OfferSent || nonce == null || nonce.Length != 16 || flapMode > 3) return false;
                 challenge = (byte[])nonce.Clone();stock = sharedStock;flaps = flapMode;variants = variantMask;OfferSent = true;
                 return true;
             }
@@ -94,7 +94,7 @@ namespace Japensou.NuclearOption.VortexConventional
             }
             internal bool Offer(byte protocol, byte[] remote, byte[] nonce, bool stock, byte flaps, byte variants = Fs20VariantPolicy.All)
             {
-                if (Active || OfferReceived || protocol != Protocol || !Same(signature, remote, 32) || nonce == null || nonce.Length != 16 || flaps > 3 || !Fs20VariantPolicy.Valid(variants)) return false;
+                if (Active || OfferReceived || protocol != Protocol || !Same(signature, remote, 32) || nonce == null || nonce.Length != 16 || flaps > 3) return false;
                 Nonce = (byte[])nonce.Clone();SharedStock = stock;FlapMode = flaps;Variants = variants;OfferReceived = true;
                 return true;
             }

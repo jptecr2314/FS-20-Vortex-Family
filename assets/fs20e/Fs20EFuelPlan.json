@@ -1,0 +1,92 @@
+{
+  "schema": "fs20e-fuel-study-1",
+  "central_capacity_basis": "Seven measured central/upper cells share root native fuel state: 1200 kg, 1500 L out of 1610.44 L geometric budget",
+  "excluded": "Blue side candidates not included",
+  "wing_capacity_basis": "Six native wing-region capacities retained: 1800 kg",
+  "capacity_kg": 3000,
+  "obsolete_capacity": "Old root, aft fuselage and two tail capacities replaced, not added",
+  "allocations": [
+    {
+      "owner": "liftFan/wingRoot_L",
+      "capacity_kg": 200.0
+    },
+    {
+      "owner": "liftFan/wingRoot_R",
+      "capacity_kg": 200.0
+    },
+    {
+      "owner": "engine/fuselage_R",
+      "capacity_kg": 0
+    },
+    {
+      "owner": "engine/wing1b_L",
+      "capacity_kg": 550.0
+    },
+    {
+      "owner": "engine/wing1b_R",
+      "capacity_kg": 550.0
+    },
+    {
+      "owner": "engine/tail_L",
+      "capacity_kg": 0
+    },
+    {
+      "owner": "engine/tail_R",
+      "capacity_kg": 0
+    },
+    {
+      "owner": "wing1a_L",
+      "capacity_kg": 150.0
+    },
+    {
+      "owner": "wing1a_R",
+      "capacity_kg": 150.0
+    },
+    {
+      "owner": "",
+      "capacity_kg": 1200
+    }
+  ],
+  "density_kg_l": 0.8,
+  "scope": "Candidate simulation budget, not measured usable capacity or installed E prefab",
+  "central_geometry_allocations": [
+    {
+      "share_of_central_group_kg": 252.81712375142433,
+      "geometry_owner": "/liftFan/FS-20A internal fuel cell",
+      "geometry_budget_litres": 339.2895460871475
+    },
+    {
+      "share_of_central_group_kg": 134.94996033132696,
+      "geometry_owner": "FS-20E | celula central conformal 1",
+      "geometry_budget_litres": 181.1076326867536
+    },
+    {
+      "share_of_central_group_kg": 153.476408718594,
+      "geometry_owner": "FS-20E | celula central conformal 2",
+      "geometry_budget_litres": 205.97078345221826
+    },
+    {
+      "share_of_central_group_kg": 153.47643469514796,
+      "geometry_owner": "FS-20E | celula central conformal 3",
+      "geometry_budget_litres": 205.9708183136749
+    },
+    {
+      "share_of_central_group_kg": 153.47642521004647,
+      "geometry_owner": "FS-20E | celula central conformal 4",
+      "geometry_budget_litres": 205.9708055843323
+    },
+    {
+      "share_of_central_group_kg": 75.62089095817875,
+      "geometry_owner": "FS-20E | proposta tanque superior posterior",
+      "geometry_budget_litres": 101.48591751693637
+    },
+    {
+      "share_of_central_group_kg": 276.1827563352817,
+      "geometry_owner": "FS-20E | proposta tanque superior anterior",
+      "geometry_budget_litres": 370.6470536632986
+    }
+  ],
+  "central_geometric_budget_litres": 1610.4425573043613,
+  "central_reserved_fraction": 0.06857901065979377,
+  "native_state_grouping": "Seven modeled cells share the existing root FuelTank; six wing regions retain their separate native FuelTank and native damage owner. No claim of seven independent cell damage states."
+}

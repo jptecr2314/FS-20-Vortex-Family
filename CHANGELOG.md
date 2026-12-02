@@ -1,3 +1,8 @@
+# 0.7.6
+
+- Integrates the two-seat, twin-engine FS-20E into the family package, hangar selector, variant settings and multiplayer compatibility check.
+- The E includes its cockpit and ejection sequence, flight controls, internal-bay presets and exterior model with the repaired aft belly.
+
 # 0.7.5.5
 
 - Add F1 variant availability options for selectors, new purchases and automatic AI; multiplayer follows the host session policy. Existing owned aircraft and stable definitions are preserved.

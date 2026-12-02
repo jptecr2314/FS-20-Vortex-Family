@@ -1,0 +1,84 @@
+using System;
+using System.Linq;
+using HarmonyLib;
+using Japensou.NuclearOption.VortexConventional;
+using UnityEngine;
+
+internal static class Fs20EFlightProfile
+{
+    // Gameplay tuning relative to the original combined E installation. Per-engine
+    // power and fuel demand still pass through the two independent native jets.
+    const float DryRatio = 1.12f;
+    const float BurnerRatio = 1.16f;
+    const float ManeuverLimit = 10f;
+
+    internal static void Apply(Aircraft aircraft, AircraftDefinition definition, AircraftDefinition donor)
+    {
+        foreach (var jet in aircraft.GetComponentsInChildren<Turbojet>(true))
+        {
+            jet.maxThrust *= DryRatio;
+            Scale(jet, "fuelConsumptionMax", DryRatio);
+            var nozzles = (JetNozzle[])AccessTools.Field(typeof(Turbojet), "nozzles").GetValue(jet);
+            foreach (var nozzle in nozzles)
+            {
+                var stages = (Array)AccessTools.Field(typeof(JetNozzle), "afterburners").GetValue(nozzle);
+                for (int index = 0; index < stages.Length; index++)
+                {
+                    var stage = stages.GetValue(index);
+                    Scale(stage, "thrust", BurnerRatio);
+                    Scale(stage, "fuelConsumption", BurnerRatio);
+                    stages.SetValue(stage, index);
+                }
+            }
+        }
+
+        var fbw = aircraft.GetComponentInChildren<ControlsFilter>(true).GetFlyByWire();
+        Set(fbw, "gLimitPositive", ManeuverLimit);
+        Set(fbw, "maxRollAngularVel", 4.65f);
+        Set(fbw, "maxPitchAngularVel", .89f);
+        Set(fbw, "cornerSpeed", 160f);
+        var plan = definition.aircraftParameters;
+        plan.takeoffSpeed = 104f;
+        // The native landing state scales these maximum-weight references by
+        // sqrt(actual mass / maximum weight). At the E's 70% fuel test mass
+        // a lower reference let it bleed below its nominal stall in the turn.
+        plan.landingSpeed = plan.shortLandingSpeed = 118f;
+        plan.approachSpeed = 132f;
+        plan.cornerSpeed = 210f;
+        plan.turningRadius = 1750f;
+        // Native FinalTurn caps its energy controller at cruiseThrottle.
+        // At the donor's 39% cap the extended-gear turn decayed to 63 m/s.
+        plan.cruiseThrottle = .65f;
+
+        // The selector uses nominal estimates. Aerodynamic forces still come
+        // from the game, including the two independent canard surfaces.
+        float area = WingArea(aircraft.gameObject);
+        float donorArea = WingArea(donor.unitPrefab);
+        var info = definition.aircraftInfo;
+        info.stallSpeed = donor.aircraftInfo.stallSpeed * Mathf.Sqrt(
+            info.emptyWeight / donor.aircraftInfo.emptyWeight * donorArea / area);
+        info.maxSpeed = donor.aircraftInfo.maxSpeed * Mathf.Sqrt(DryRatio);
+        info.maneuverability = ManeuverLimit;
+
+        // The A-only runway estimator has no coefficients for this twin-jet
+        // configuration. Keep the E on the game's native runway scheduler.
+        var planner = aircraft.GetComponent<Fs20TakeoffPlanner>();
+        if (planner) UnityEngine.Object.DestroyImmediate(planner);
+        // The A's input modifier also writes its own load limit on every
+        // physics tick. Leave the E's pitch and roll on its native FBW.
+        var donorController = aircraft.GetComponent<Fs20AFlightController>();
+        if (donorController) UnityEngine.Object.DestroyImmediate(donorController);
+    }
+
+    static float WingArea(GameObject prefab) =>
+        prefab.GetComponentsInChildren<AeroPart>(true).Sum(part => Mathf.Max(0, part.GetWingArea()));
+
+    static void Set(object node, string key, float value) =>
+        AccessTools.Field(node.GetType(), key).SetValue(node, value);
+
+    static void Scale(object node, string key, float ratio)
+    {
+        var field = AccessTools.Field(node.GetType(), key);
+        field.SetValue(node, (float)field.GetValue(node) * ratio);
+    }
+}

@@ -1,5 +1,5 @@
 {
-  "version": "0.7.5.5",
+  "version": "0.7.6",
   "folder": "VortexConventional",
   "dll": "VortexConventional.dll",
   "parent": false,
@@ -28,7 +28,8 @@
     "Unity.ResourceManager.dll",
     "Mirage.SocketLayer.dll",
     "Newtonsoft.Json.dll",
-    "Unity.TextMeshPro.dll"
+    "Unity.TextMeshPro.dll",
+    "UnityEngine.AnimationModule.dll"
   ],
   "sources": [
     "src/VortexConventionalPlugin.cs",
@@ -138,7 +139,19 @@
     "src/Fs20AHSControls.cs",
     "src/Fs20HSNativeDamageVisual.cs",
     "src/Fs20VariantPolicy.cs",
-    "src/Fs20VariantAvailability.cs"
+    "src/Fs20VariantAvailability.cs",
+    "src/FS20E/Fs20EAssemblyContacts.cs",
+    "src/FS20E/Fs20ECrew.cs",
+    "src/FS20E/Fs20EFlightProfile.cs",
+    "src/FS20E/Fs20EFuelPlan.cs",
+    "src/FS20E/Fs20ELoadouts.cs",
+    "src/FS20E/Fs20ENativeCanard.cs",
+    "src/FS20E/Fs20ENetwork.cs",
+    "src/FS20E/Fs20EPlugin.cs",
+    "src/FS20E/Fs20EPresentation.cs",
+    "src/FS20E/Fs20ESystems.cs",
+    "src/FS20E/Fs20EVapor.cs",
+    "src/FS20E/Fs20EVisual.cs"
   ],
   "resources": [
     {
@@ -220,6 +233,18 @@
     {
       "path": "assets/fs20ahs/Fs20AHSControls.json",
       "name": "Fs20AHSControls.json"
+    },
+    {
+      "path": "assets/fs20e/Fs20EVisual.bin",
+      "name": "Fs20EVisual.bin"
+    },
+    {
+      "path": "assets/fs20e/Fs20EDisplay.bin",
+      "name": "Fs20EDisplay.bin"
+    },
+    {
+      "path": "assets/fs20e/Fs20EFuelPlan.json",
+      "name": "Fs20EFuelPlan.json"
     }
   ]
 }

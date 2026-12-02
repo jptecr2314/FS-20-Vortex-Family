@@ -1,0 +1,145 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Japensou.NuclearOption.Fs20E
+{
+    internal sealed class Fs20EPresentation : MonoBehaviour
+    {
+        [SerializeField] private Sprite outline;
+        [SerializeField] private UnitPart[] owners;
+        [SerializeField] private Sprite[] masks;
+
+        internal static void Install(Harmony harmony)
+        {
+            harmony.Patch(AccessTools.Method(typeof(StatusDisplay), "Initialize"),
+                postfix: new HarmonyMethod(typeof(Fs20EPresentation), nameof(ApplyDiagram)));
+        }
+
+        internal static void Apply(AircraftDefinition definition)
+        {
+            var root = definition.unitPrefab.transform;
+            var display = root.gameObject.AddComponent<Fs20EPresentation>();
+            using (var stream = typeof(Fs20EPresentation).Assembly.GetManifestResourceStream("Fs20EDisplay.bin"))
+            using (var reader = new BinaryReader(stream))
+            {
+                if (Encoding.ASCII.GetString(reader.ReadBytes(4)) != "EHUD")
+                    throw new InvalidDataException("Unexpected FS-20E display map.");
+                int size = reader.ReadUInt16();
+                int count = reader.ReadUInt16();
+                var resolved = new UnitPart[count + 1];
+                for (int i = 1; i <= count; i++)
+                {
+                    var path = Encoding.UTF8.GetString(reader.ReadBytes(reader.ReadUInt16()));
+                    resolved[i] = FindOwner(root, path);
+                }
+                var alpha = reader.ReadBytes(size * size);
+                var groups = reader.ReadBytes(size * size);
+                if (groups.Length != size * size || stream.Position != stream.Length)
+                    throw new InvalidDataException("Invalid FS-20E display raster.");
+                definition.mapIcon = SpriteFrom("FS-20E selector", size, alpha);
+                display.owners = resolved.Where(p => p).Distinct().ToArray();
+                display.masks = new Sprite[display.owners.Length];
+                var border = new byte[groups.Length];
+                var samples = groups.Select(g => resolved[g]).ToArray();
+                for (int i = 0; i < display.owners.Length; i++)
+                {
+                    var part = display.owners[i];
+                    var coverage = new byte[groups.Length];
+                    for (int p = 0; p < groups.Length; p++)
+                        if (samples[p] == part) coverage[p] = alpha[p];
+                    display.masks[i] = SpriteFrom("FS-20E " + part.name, size, coverage);
+                }
+                for (int p = size + 1; p < border.Length - size - 1; p++)
+                    if (alpha[p] > 0 && (alpha[p-1] == 0 || alpha[p+1] == 0 ||
+                        alpha[p-size] == 0 || alpha[p+size] == 0 ||
+                        samples[p-1] != samples[p] || samples[p-size] != samples[p]))
+                        border[p] = alpha[p];
+                display.outline = SpriteFrom("FS-20E damage", size, border);
+            }
+        }
+
+        private static UnitPart FindOwner(Transform root, string path)
+        {
+            if (path.StartsWith("FS-20E canard ", StringComparison.Ordinal))
+                return root.GetComponentsInChildren<UnitPart>(true).Single(p => p.name == path);
+            while (!string.IsNullOrEmpty(path))
+            {
+                var transform = root.Find(path);
+                if (transform)
+                {
+                    var part = transform.GetComponentInParent<UnitPart>(true);
+                    if (part) return part;
+                }
+                var slash = path.LastIndexOf('/');
+                if (slash < 0) break;
+                path = path.Substring(0, slash);
+            }
+            var center = root.Find("liftFan");
+            return center ? center.GetComponent<UnitPart>() : root.GetComponent<UnitPart>();
+        }
+
+        private static Sprite SpriteFrom(string label, int size, byte[] alpha)
+        {
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+                { name = label, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            texture.SetPixels32(alpha.Select(a => new Color32(255, 255, 255, a)).ToArray());
+            texture.Apply(false, true);
+            var sprite = Sprite.Create(texture, new Rect(0, 0, size, size), Vector2.one * .5f,
+                100, 0, SpriteMeshType.FullRect);
+            sprite.name = label;
+            return sprite;
+        }
+
+        private static void ApplyDiagram(StatusDisplay __instance, Aircraft __0)
+        {
+            var display = __0 ? __0.GetComponent<Fs20EPresentation>() : null;
+            if (!display || !display.outline) return;
+            var background = AccessTools.Field(typeof(StatusDisplay), "aircraftBackground").GetValue(__instance) as Image;
+            var entries = AccessTools.Field(typeof(StatusDisplay), "statusDisplays").GetValue(__instance) as List<PartStatusDisplay>;
+            if (!background || entries == null) return;
+            background.sprite = display.outline;
+            background.type = Image.Type.Simple;
+            background.preserveAspect = true;
+            var existing = new HashSet<UnitPart>(entries.Select(s =>
+                (UnitPart)AccessTools.Field(typeof(PartStatusDisplay), "unitPart").GetValue(s)));
+            foreach (var owner in display.owners.Where(p => p && !existing.Contains(p)))
+            {
+                var layer = new GameObject(owner.name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                layer.transform.SetParent(background.transform.parent,false);
+                var image = layer.GetComponent<Image>();
+                image.color = new Color(1f,1f,0f,0f);
+                image.raycastTarget = false;
+                var original = entries.FirstOrDefault(s=>s.partImage && s.partImage.name=="engine");
+                var entry = new PartStatusDisplay {partImage=image,redStatusThreshold=original?.redStatusThreshold ?? 35f};
+                entry.DamageSubscribe(__0,__instance);
+                entries.Add(entry);
+            }
+            foreach (var entry in entries)
+            {
+                var image = AccessTools.Field(typeof(PartStatusDisplay), "partImage").GetValue(entry) as Image;
+                var part = AccessTools.Field(typeof(PartStatusDisplay), "unitPart").GetValue(entry) as UnitPart;
+                int index = Array.IndexOf(display.owners, part);
+                if (!image || index < 0) continue;
+                image.sprite = display.masks[index];
+                image.type = Image.Type.Simple;
+                image.preserveAspect = true;
+                var rect = image.rectTransform;
+                var reference = background.rectTransform;
+                rect.SetParent(reference.parent, false);
+                rect.anchorMin = reference.anchorMin;
+                rect.anchorMax = reference.anchorMax;
+                rect.pivot = reference.pivot;
+                rect.sizeDelta = reference.sizeDelta;
+                rect.anchoredPosition = reference.anchoredPosition;
+                rect.localRotation = reference.localRotation;
+                rect.localScale = reference.localScale;
+            }
+        }
+    }
+}

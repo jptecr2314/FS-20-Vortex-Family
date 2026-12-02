@@ -1,14 +1,12 @@
-# FS-20 Vortex Family 0.7.5.5
+# FS-20 Vortex Family 0.7.6
+
+Open the FS-20 tile in the aircraft selector to choose from eight variants. The FS-20E joins the family as a twin-engine, two-seat runway aircraft with canards and an internal bay. All eight variants come in the same download.
 
 ## Selectable variants
 
-With BepInEx Configuration Manager, open **F1 > FS-20 Vortex Family > Variants**. Enable any subset of A/AHS/B/C/CHS/T/NA, including only A and C. All start enabled. Disabled variants are excluded from new purchases/reservations and automatic AI candidate lists; existing owned, in-flight and mission-placed aircraft are preserved. Owned aircraft remain accessible to fly or sell. Other aircraft are unaffected.
+With BepInEx Configuration Manager, open **F1 > FS-20 Vortex Family > Variants** to choose which aircraft are available for new purchases, reservations and AI selection. All eight start enabled. You can still fly or sell aircraft you already own.
 
-Offline changes update the selector. In multiplayer, the **host's selection applies to everyone**, captured at session start; changes take effect in the next session. Client preferences remain saved for their own offline/host sessions. All definitions stay registered so saves/network IDs remain stable; these options do not unload the unused aircraft resources. Host and clients must use the same revision (updated compatibility protocol 3).
-
-Version 0.7.5.5 adds selectable variants to 0.7.5. Local policy/native UI and in-memory Mirage checks passed; no live F1 capture or new two-PC Steam test was performed. The four-component version sorts after 0.7.5 and before 0.7.6 in NOMM.
-
-Seven aircraft in one family and one selector: **A, AHS, the native B, C, CHS, T and NA**. Open the FS-20B tile to choose a variant. New AHS/CHS add integrated horizontal stabilators with native damage masks, internal structure and breakable attachments. See [release notes](RELEASE_NOTES.md) and [validation](QA.md).
+Offline changes update the selector immediately. Multiplayer uses the host's selection when the session starts. Host and clients need the same family version. Each client keeps its own settings for later offline games and hosted sessions.
 
 | Variant | Configuration | Base price |
 |---|---|---:|
@@ -17,6 +15,7 @@ Seven aircraft in one family and one selector: **A, AHS, the native B, C, CHS, T
 | B | Original native VTOL aircraft | 90 million |
 | C | Wider-wing conventional aircraft with arresting hook | 105 million |
 | CHS | C-derived carrier-capable aircraft with horizontal stabilators | 107 million |
+| E | Twin-engine, tandem-seat runway aircraft with canards and an internal bay | 75 million |
 | T | Integrated-delta VTOL, articulated slats and separate wing damage sections | 125 million |
 | NA | Night Attack aircraft with dedicated sensors | 150 million |
 
@@ -34,7 +33,7 @@ Faction stock sharing is optional in F1 > FS-20 Vortex Family > Inventory, with 
 
 Host and every client need the **same complete package**, game version and compatible weapon mods. Mixed family builds and unmodded servers are unsupported. Native Steam/password/build authentication, host authority and native position/control/weapon/damage replication remain in use.
 
-The 0.7.4 admission fixes are retained. That version's native server/client tests ran on one PC; those historical results are not a new AHS/CHS two-PC acceptance. New variants have local identity, damage and clone checks; real-flight combat, network latency and every third-party weapon remain outside this preparation's validation. See QA.md.
+The 0.7.4 admission fixes are retained. That version's native server/client tests ran on one PC; those historical results are not a new AHS/CHS two-PC acceptance. See QA.md for the scope of E integration testing and the earlier variants’ results.
 
 ## Building the source
 
@@ -43,6 +42,8 @@ The 0.7.4 admission fixes are retained. That version's native server/client test
 ```
 
 The ordered `build-spec.json` lists every compiled source and resource. The optional compiler restorer verifies the pinned Roslyn package; pass `-Compiler 'PATH_TO_CSC.EXE'` to use an existing compatible compiler. Game, Unity, BepInEx and Blueprinter assemblies are referenced from your local installation and are not distributed. The build output includes all required paint bundles. Historical authoring/test scripts can contain fixed local paths; read their prerequisites and never run them blindly against a player's installed game.
+
+After building, run `python tools/package_release.py PATH_TO_OUTPUT` to create the NOMM ZIP. Add `--sources` from a clean Git checkout to archive the same source revision.
 
 ## Version history and attribution
 

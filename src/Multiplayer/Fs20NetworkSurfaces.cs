@@ -22,7 +22,7 @@ namespace Japensou.NuclearOption.VortexConventional
         internal static readonly FieldInfo Hooked = AccessTools.Field(typeof(TailHook), "hooked");
         private static readonly FieldInfo Observers = AccessTools.Field(typeof(NetworkIdentity), "observers");
         internal static bool Family(Aircraft aircraft) => aircraft != null && aircraft.definition != null &&
-            (aircraft.definition.jsonKey == Fs20CHSAirframe.Key || aircraft.definition.jsonKey == Fs20VaporDriver.CKey || aircraft.definition.jsonKey == Fs20TAirframe.Key || aircraft.definition.jsonKey == Fs20NAAirframe.Key);
+            (aircraft.definition.jsonKey == Fs20CHSAirframe.Key || aircraft.definition.jsonKey == Fs20VaporDriver.CKey || aircraft.definition.jsonKey == Fs20TAirframe.Key || aircraft.definition.jsonKey == Fs20NAAirframe.Key || aircraft.definition.jsonKey == Fs20EPlugin.Key);
 
         internal static void Install(Harmony harmony)
         {
@@ -139,7 +139,10 @@ namespace Japensou.NuclearOption.VortexConventional
             if (tSlats != null && Time.unscaledTime < nextBindings) return;
             nextBindings = Time.unscaledTime + .5f;
             tSlats = GetComponentsInChildren<Fs20THighLift>(true);
-            cSlats = GetComponentsInChildren<HighLiftDevice>(true).Where(x => x.enabled).ToArray();
+            // The E's two authored slats have identical packet slots on owners and observers,
+            // even when the native simulation disables HighLiftDevice on a remote copy.
+            cSlats = TryGetComponent<Fs20ENetworkSlats>(out var authored) ? authored.devices
+                : GetComponentsInChildren<HighLiftDevice>(true).Where(x => x.enabled).ToArray();
             hooks = GetComponentsInChildren<TailHook>(true);
             vapor = GetComponent<Fs20TVapor>();
             layers = vapor == null ? null : (Fs20TVapor.Layer[])Fs20NetworkSurfaces.Layers.GetValue(vapor);
