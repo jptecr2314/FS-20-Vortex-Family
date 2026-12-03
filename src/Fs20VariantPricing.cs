@@ -9,8 +9,8 @@ namespace Japensou.NuclearOption.VortexConventional
         internal static float Price(string key)
         {
             switch(key) {
-                case "JP_FS20_A":
-                case "JP_FS20_E": return 75f;
+                case "JP_FS20_A": return 75f;
+                case "JP_FS20_E": return 155f;
                 case "JP_FS20_AHS": return Price("JP_FS20_A") + 2f;
                 case "SmallFighter1": return 90f;
                 case "JP_FS20_CTOL": return 105f;
