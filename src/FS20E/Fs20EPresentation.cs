@@ -15,9 +15,12 @@ namespace Japensou.NuclearOption.Fs20E
         [SerializeField] private UnitPart[] owners;
         [SerializeField] private Sprite[] masks;
 
+        private static Fs20EStatusLifetime lastDisplay;
+
         internal static void Install(Harmony harmony)
         {
             harmony.Patch(AccessTools.Method(typeof(StatusDisplay), "Initialize"),
+                prefix: new HarmonyMethod(typeof(Fs20EPresentation), nameof(RetirePrevious)),
                 postfix: new HarmonyMethod(typeof(Fs20EPresentation), nameof(ApplyDiagram)));
         }
 
@@ -96,6 +99,12 @@ namespace Japensou.NuclearOption.Fs20E
             return sprite;
         }
 
+        private static void RetirePrevious(StatusDisplay __instance)
+        {
+            if (lastDisplay && lastDisplay.gameObject != __instance.gameObject)
+                lastDisplay.Retire();
+        }
+
         private static void ApplyDiagram(StatusDisplay __instance, Aircraft __0)
         {
             var display = __0 ? __0.GetComponent<Fs20EPresentation>() : null;
@@ -103,7 +112,21 @@ namespace Japensou.NuclearOption.Fs20E
             var background = AccessTools.Field(typeof(StatusDisplay), "aircraftBackground").GetValue(__instance) as Image;
             var entries = AccessTools.Field(typeof(StatusDisplay), "statusDisplays").GetValue(__instance) as List<PartStatusDisplay>;
             if (!background || entries == null) return;
+            lastDisplay = __instance.gameObject.AddComponent<Fs20EStatusLifetime>();
+            lastDisplay.Bind(__instance, __0);
             background.sprite = display.outline;
+            var partField = AccessTools.Field(typeof(PartStatusDisplay), "unitPart");
+            var unsubscribe = AccessTools.Method(typeof(PartStatusDisplay), "DamageUnsubscribe");
+            var used = new HashSet<UnitPart>();
+            entries.RemoveAll(entry =>
+            {
+                var part = (UnitPart)partField.GetValue(entry);
+                if (part && Array.IndexOf(display.owners, part) >= 0 && used.Add(part))
+                    return false;
+                unsubscribe.Invoke(entry, null);
+                if (entry.partImage) entry.partImage.enabled = false;
+                return true;
+            });
             background.type = Image.Type.Simple;
             background.preserveAspect = true;
             var existing = new HashSet<UnitPart>(entries.Select(s =>
@@ -126,6 +149,10 @@ namespace Japensou.NuclearOption.Fs20E
                 var part = AccessTools.Field(typeof(PartStatusDisplay), "unitPart").GetValue(entry) as UnitPart;
                 int index = Array.IndexOf(display.owners, part);
                 if (!image || index < 0) continue;
+                float condition = part.IsDetached() ? 0f :
+                    Mathf.InverseLerp(entry.redStatusThreshold, 100f, part.hitPoints);
+                AccessTools.Field(typeof(PartStatusDisplay), "displayCondition").SetValue(entry, condition);
+                image.color = new Color(1f, Mathf.Min(2f * condition, 1f), 0f, 1f - condition);
                 image.sprite = display.masks[index];
                 image.type = Image.Type.Simple;
                 image.preserveAspect = true;
@@ -139,6 +166,42 @@ namespace Japensou.NuclearOption.Fs20E
                 rect.anchoredPosition = reference.anchoredPosition;
                 rect.localRotation = reference.localRotation;
                 rect.localScale = reference.localScale;
+            }
+        }
+    }
+    internal sealed class Fs20EStatusLifetime : MonoBehaviour
+    {
+        Aircraft owner;
+        AudioSource audioSource;
+        Action<Unit> disableHandler;
+
+        internal void Bind(StatusDisplay display, Aircraft aircraft)
+        {
+            owner = aircraft;
+            audioSource = (AudioSource)AccessTools.Field(typeof(StatusDisplay), "damageAlertSource").GetValue(display);
+            var callback = AccessTools.Method(typeof(StatusDisplay), "StatusDisplay_OnDisable");
+            disableHandler = (Action<Unit>)Delegate.CreateDelegate(typeof(Action<Unit>), display, callback);
+        }
+
+        void LateUpdate()
+        {
+            if (!GameManager.GetLocalAircraft(out var local) || local != owner)
+                Retire();
+        }
+
+        internal void Retire()
+        {
+            gameObject.SetActive(false);
+            Destroy(gameObject);
+        }
+
+        void OnDestroy()
+        {
+            if (owner && disableHandler != null) owner.onDisableUnit -= disableHandler;
+            if (audioSource)
+            {
+                audioSource.Stop();
+                Destroy(audioSource);
             }
         }
     }

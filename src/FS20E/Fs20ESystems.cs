@@ -199,6 +199,11 @@ internal static class Fs20ESystems
             var endpoint = origin.position - origin.up * travel;
             hinge.position += root.TransformPoint(contact) - endpoint;
             AccessTools.Field(type, "wheelRadius").SetValue(gear, nose ? .2545f : .338f);
+            // The combined bay can carry several tonnes above the donor's gross mass.
+            // Scale the matched spring/damper pair while retaining travel and break logic.
+            const float loadScale = 1.5f;
+            ScaleNativeFloat(gear, "springRate", loadScale);
+            ScaleNativeFloat(gear, "dampingRate", loadScale);
         }
     }
 }

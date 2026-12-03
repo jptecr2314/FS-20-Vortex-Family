@@ -17,6 +17,7 @@ internal static class Fs20EFlightProfile
         foreach (var jet in aircraft.GetComponentsInChildren<Turbojet>(true))
         {
             jet.maxThrust *= DryRatio;
+            Scale(jet, "maxSpeed", Mathf.Sqrt(DryRatio));
             Scale(jet, "fuelConsumptionMax", DryRatio);
             var nozzles = (JetNozzle[])AccessTools.Field(typeof(Turbojet), "nozzles").GetValue(jet);
             foreach (var nozzle in nozzles)

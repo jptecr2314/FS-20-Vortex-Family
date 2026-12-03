@@ -85,7 +85,7 @@ internal static class Fs20EFullBay
         mount.mountName = layout.label + " x" + layout.positions.Length;
         mount.prefab = wrapper;
         mount.ammo = layout.positions.Length;
-        mount.mass = (donor.mass - donor.emptyMass) * mount.ammo / donor.ammo;
+        mount.mass = model.info.massPerRound * mount.ammo;
         mount.emptyMass = 0;
         mount.emptyCost = 0;
         mount.dontAutomaticallyAddToEncyclopedia = true;

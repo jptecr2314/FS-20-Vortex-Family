@@ -66,7 +66,7 @@ public static class Fs20EPlugin
             definition.code = "FS-20E";
             definition.unitName = parameters.aircraftName;
             Fs20VariantPricing.Apply(definition);
-            definition.description = "The FS-20E Strike Vortex takes the Vortex family deep into strike territory. Twin engines carry a heavy internal load, canards keep the nose responsive, and a second crew station puts another pair of eyes on the mission.";
+            definition.description = "The FS-20E Strike Vortex takes the Vortex family deep into strike territory. Twin engines carry a heavy internal load, canards keep the nose responsive, and a second crew station puts another pair of eyes on the mission. Choose Full internal bay in the loadout screen to use the combined hold.";
             definition.unitPrefab = prefab;
             definition.aircraftParameters = parameters;
             // The three extended tire contact patches are coplanar in the
