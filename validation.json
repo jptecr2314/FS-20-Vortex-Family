@@ -1,5 +1,41 @@
 {
   "version": "0.7.6.3",
+  "releaseAcceptance": {
+    "dllSha256": "a75c43a1565a418838b88167be8857ecb3c3c842b54a2b890419e577e038116b",
+    "gameArchiveSha256": "353f0762b5418ebec8882369305f93090e5e802473fbf61211d1873e03b918e4",
+    "runtime": "Native Nuclear Option 0.34.6 offline",
+    "fcsCasesPassed": 22,
+    "runwayLandings": [
+      {
+        "payload": "PAB-125HD x56",
+        "initialMassKg": 19783.3516,
+        "initialFuelFraction": 0.9998667,
+        "runwayTouchdownSpeedMps": 126.31295,
+        "maximumCompleteWheelContactLossSeconds": 0.0,
+        "rejectedLandingAfterTouch": false,
+        "integrityPreserved": true,
+        "stopped": true
+      },
+      {
+        "payload": "clean",
+        "initialMassKg": 12648.5508,
+        "initialFuelFraction": 0.999933362,
+        "runwayTouchdownSpeedMps": 102.995247,
+        "maximumCompleteWheelContactLossSeconds": 0.0,
+        "rejectedLandingAfterTouch": false,
+        "integrityPreserved": true,
+        "stopped": true
+      }
+    ],
+    "cockpitOnGroundAndInFlight": true,
+    "nativeEconomyMillions": {
+      "catalog": 155.0,
+      "purchase": 155.0,
+      "resale": 155.0
+    },
+    "manualAndNestedInstallerLayouts": true,
+    "twoPcSteamTested": false
+  },
   "behaviorBaseline": {
     "version": "0.7.6.2 local",
     "commit": "4f0db4e",
