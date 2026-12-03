@@ -29,7 +29,9 @@
     "Mirage.SocketLayer.dll",
     "Newtonsoft.Json.dll",
     "Unity.TextMeshPro.dll",
-    "UnityEngine.AnimationModule.dll"
+    "UnityEngine.AnimationModule.dll",
+    "UnityEngine.TextCoreFontEngineModule.dll",
+    "UnityEngine.TextCoreTextEngineModule.dll"
   ],
   "sources": [
     "src/VortexConventionalPlugin.cs",
@@ -153,7 +155,10 @@
     "src/FS20E/Fs20EPresentation.cs",
     "src/FS20E/Fs20ESystems.cs",
     "src/FS20E/Fs20EVapor.cs",
-    "src/FS20E/Fs20EVisual.cs"
+    "src/FS20E/Fs20EVisual.cs",
+    "src/FS20E/Fs20EPilotCanvas.cs",
+    "src/FS20E/Fs20EPilotPages.cs",
+    "src/FS20E/Fs20EPilotPanel.cs"
   ],
   "resources": [
     {
@@ -251,6 +256,10 @@
     {
       "path": "assets/fs20e/Fs20EFuelPlan.json",
       "name": "Fs20EFuelPlan.json"
+    },
+    {
+      "name": "Fs20EPilotPanel.bin",
+      "path": "assets/fs20e/Fs20EPilotPanel.bin"
     }
   ]
 }

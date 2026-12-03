@@ -65,6 +65,8 @@ public static class Fs20EPlugin
             definition = Object.Instantiate(donor);
             definition.name = definition.jsonKey = Key;
             definition.code = "FS-20E";
+            // First third of the measured detection-distance interval from clean B/C to a native external pair.
+            definition.radarSize = donor.radarSize * 1.49f;
             definition.unitName = parameters.aircraftName;
             Fs20VariantPricing.Apply(definition);
             definition.description = "The FS-20E Strike Vortex takes the Vortex family deep into strike territory. Twin engines carry a heavy internal load, canards keep the nose responsive, and a second crew station puts another pair of eyes on the mission. Choose Full internal bay in the loadout screen to use the combined hold.";
@@ -84,6 +86,8 @@ public static class Fs20EPlugin
             ((Unit)aircraft).definition = definition;
             Fs20EVisual.Apply(prefab);
             Fs20ECrew.ConfigureCrew(aircraft);
+            Fs20EPilotPanel.Configure(aircraft);
+            Fs20ESystems.FitCockpitControls(aircraft);
             Fs20ESystems.FitCanopyCollider(prefab.transform);
             definition.aircraftInfo.emptyWeight += Fs20ENativeCanard.Bind(aircraft);
             Fs20EFlightProfile.Apply(aircraft, definition, donor);

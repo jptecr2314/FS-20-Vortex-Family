@@ -52,6 +52,14 @@ namespace Japensou.NuclearOption.VortexConventional
                 !instance.variantEfficiency.TryGetValue(___aircraft.definition.jsonKey, out var variant)) return;
             __0 *= 10000f / (instance.fuelEfficiency.Value * variant.Value);
         }
+        // Read-only counterpart of the existing fuel prefix, for live instruments.
+        // Does not change the simulation or the configuration values.
+        internal static float EngineFuelScale(Aircraft craft)
+        {
+            if (!craft || !craft.definition || instance == null || instance.fuelEfficiency == null ||
+                !instance.variantEfficiency.TryGetValue(craft.definition.jsonKey, out var setting)) return 1f;
+            return 10000f / (instance.fuelEfficiency.Value * setting.Value);
+        }
         private bool refreshInventory;
         internal static float VaporHumidity => instance==null || instance.vaporHumidity==null ? .85f : instance.vaporHumidity.Value/100f;
         internal static Fs20FlapMode FlapMode => instance == null ? Fs20FlapMode.Auto : instance.flapMode.Value;

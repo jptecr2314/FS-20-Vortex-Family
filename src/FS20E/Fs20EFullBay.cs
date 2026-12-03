@@ -108,6 +108,8 @@ public sealed class Fs20EBaySignature : MonoBehaviour
     [SerializeField] UnitPart[] owners;
     static readonly HarmonyLib.AccessTools.FieldRef<BayDoor, float> OpenAmount =
         HarmonyLib.AccessTools.FieldRefAccess<BayDoor, float>("openAmount");
+    // Full opening of both doors is the second third of the same radar interval.
+    const float DoorContribution = 0.00033f;
     float applied;
 
     internal void Bind(Aircraft owner, BayDoor[] bayDoors)
@@ -123,8 +125,8 @@ public sealed class Fs20EBaySignature : MonoBehaviour
         float extra = 0f;
         for (int i = 0; i < doors.Length; i++)
         {
-            if ((owners[i] && owners[i].IsDetached()) || !doors[i]) extra += .00025f;
-            else extra += .00025f * Mathf.Clamp01(OpenAmount(doors[i]));
+            if ((owners[i] && owners[i].IsDetached()) || !doors[i]) extra += DoorContribution;
+            else extra += DoorContribution * Mathf.Clamp01(OpenAmount(doors[i]));
         }
         if (extra == applied) return;
         aircraft.ModifyRCS(extra - applied);

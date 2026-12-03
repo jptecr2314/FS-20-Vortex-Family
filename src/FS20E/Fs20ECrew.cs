@@ -79,6 +79,7 @@ public sealed class Fs20ECrew : MonoBehaviour
         panel.owner.onDisableUnit += panel.OnDisabled;
         panel.owner.onEject += panel.Unbind;
         panel.enabled = true;
+        Fs20EPilotPanel.OnDisplay(__instance,__0);
     }
 
     void LateUpdate()

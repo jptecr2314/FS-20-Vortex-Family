@@ -176,6 +176,40 @@ internal static class Fs20ESystems
         hull.sharedMesh = glass.sharedMesh;
     }
 
+    internal static void FitCockpitControls(Aircraft aircraft)
+    {
+        var cockpit=aircraft.GetComponentsInChildren<Cockpit>(true).Single();
+        var forward=aircraft.transform.forward*SeatSpacing;
+        // The E's control meshes were translated to the forward station in the
+        // visual payload. Their native animation pivots still belonged to the
+        // donor's rearward station. Move the pivots, then rebase the meshes so
+        // their neutral world positions and UVs remain exactly as authored.
+        foreach(string field in new[]{"joysticks","throttles"})
+        {
+            var controls=(Array)AccessTools.Field(typeof(Cockpit),field).GetValue(cockpit);
+            if(controls.Length!=1)throw new InvalidOperationException("FS-20E native front controls: "+field);
+            foreach(var control in controls)
+            {
+                var type=control.GetType();
+                if(field=="throttles" && (bool)AccessTools.Field(type,"motion").GetValue(control))
+                    throw new InvalidOperationException("FS-20E throttle expects the native rotation-only track");
+                var pivot=(Transform)AccessTools.Field(type,"transform").GetValue(control);
+                var meshes=pivot.GetComponentsInChildren<MeshFilter>(true).Where(f=>f.sharedMesh).ToArray();
+                if(meshes.Length==0)throw new MissingReferenceException("FS-20E control mesh: "+pivot.name);
+                pivot.position+=forward;
+                foreach(var filter in meshes)
+                {
+                    var mesh=Object.Instantiate(filter.sharedMesh);
+                    mesh.name=filter.sharedMesh.name+" / E station pivot";
+                    var offset=filter.transform.InverseTransformVector(forward);
+                    mesh.vertices=mesh.vertices.Select(v=>v-offset).ToArray();
+                    mesh.RecalculateBounds();
+                    filter.sharedMesh=mesh;
+                }
+            }
+        }
+    }
+
     static void ConfigureWheels(Transform root)
     {
         var gears = root.GetComponentsInChildren<LandingGear>(true);
