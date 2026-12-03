@@ -17,7 +17,7 @@ internal static class Fs20EFlightProfile
         foreach (var jet in aircraft.GetComponentsInChildren<Turbojet>(true))
         {
             jet.maxThrust *= DryRatio;
-            Scale(jet, "maxSpeed", Mathf.Sqrt(DryRatio));
+            Set(jet, "maxSpeed", 535f);
             Scale(jet, "fuelConsumptionMax", DryRatio);
             var nozzles = (JetNozzle[])AccessTools.Field(typeof(Turbojet), "nozzles").GetValue(jet);
             foreach (var nozzle in nozzles)
@@ -35,6 +35,7 @@ internal static class Fs20EFlightProfile
 
         var fbw = aircraft.GetComponentInChildren<ControlsFilter>(true).GetFlyByWire();
         Set(fbw, "gLimitPositive", ManeuverLimit);
+        Set(fbw, "alphaLimiter", 32f);
         Set(fbw, "maxRollAngularVel", 4.65f);
         Set(fbw, "maxPitchAngularVel", .89f);
         Set(fbw, "cornerSpeed", 160f);
@@ -58,11 +59,13 @@ internal static class Fs20EFlightProfile
         var info = definition.aircraftInfo;
         info.stallSpeed = donor.aircraftInfo.stallSpeed * Mathf.Sqrt(
             info.emptyWeight / donor.aircraftInfo.emptyWeight * donorArea / area);
-        info.maxSpeed = donor.aircraftInfo.maxSpeed * Mathf.Sqrt(DryRatio);
+        // Rounded clean TAS from the 6,500 m native level-flight acceptance run.
+        info.maxSpeed = 1930f;
         info.maneuverability = ManeuverLimit;
 
         // The A-only runway estimator has no coefficients for this twin-jet
         // configuration. Keep the E on the game's native runway scheduler.
+        aircraft.gameObject.AddComponent<Fs20EEnvelopeProtection>();
         var planner = aircraft.GetComponent<Fs20TakeoffPlanner>();
         if (planner) UnityEngine.Object.DestroyImmediate(planner);
         // The A's input modifier also writes its own load limit on every

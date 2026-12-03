@@ -48,6 +48,7 @@ internal static class Fs20EFullBay
             foreach (var layout in JsonConvert.DeserializeObject<Layout[]>(reader.ReadToEnd()))
                 group.weaponOptions.Add(Register(encyclopedia,layout));
         manager.hardpointSets = sets.Concat(new[]{group}).ToArray();
+        plane.gameObject.AddComponent<Fs20EBaySignature>().Bind(plane, point.bayDoors);
         return group;
     }
 
@@ -87,6 +88,8 @@ internal static class Fs20EFullBay
         mount.ammo = layout.positions.Length;
         mount.mass = model.info.massPerRound * mount.ammo;
         mount.emptyMass = 0;
+        // The clean signature represents the closed internal hold.
+        mount.RCS = mount.emptyRCS = 0f;
         mount.emptyCost = 0;
         mount.dontAutomaticallyAddToEncyclopedia = true;
         Encyclopedia.WeaponLookup.Add(key,mount);
@@ -97,3 +100,40 @@ internal static class Fs20EFullBay
     }
 }
 
+
+public sealed class Fs20EBaySignature : MonoBehaviour
+{
+    [SerializeField] Aircraft aircraft;
+    [SerializeField] BayDoor[] doors;
+    [SerializeField] UnitPart[] owners;
+    static readonly HarmonyLib.AccessTools.FieldRef<BayDoor, float> OpenAmount =
+        HarmonyLib.AccessTools.FieldRefAccess<BayDoor, float>("openAmount");
+    float applied;
+
+    internal void Bind(Aircraft owner, BayDoor[] bayDoors)
+    {
+        aircraft = owner;
+        doors = bayDoors;
+        owners = bayDoors.Select(d => d.GetComponentInParent<UnitPart>(true)).ToArray();
+    }
+
+    void FixedUpdate()
+    {
+        if (!aircraft || doors == null) return;
+        float extra = 0f;
+        for (int i = 0; i < doors.Length; i++)
+        {
+            if ((owners[i] && owners[i].IsDetached()) || !doors[i]) extra += .00025f;
+            else extra += .00025f * Mathf.Clamp01(OpenAmount(doors[i]));
+        }
+        if (extra == applied) return;
+        aircraft.ModifyRCS(extra - applied);
+        applied = extra;
+    }
+
+    void OnDisable()
+    {
+        if (aircraft && applied != 0f) aircraft.ModifyRCS(-applied);
+        applied = 0f;
+    }
+}
