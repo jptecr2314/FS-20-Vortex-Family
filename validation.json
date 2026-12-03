@@ -1,103 +1,117 @@
 {
-  "candidateChecks": [
-    "C-only efficiency isolation across eight aircraft",
-    "C/CHS/NA stationary and sliding hook contact"
-  ],
-  "dllSha256": "f420facf56c5a4ccc3ee5749ad459c01e9861764f50b18f56a4cfb98bccb23d7",
-  "version": "0.7.6.2",
+  "version": "0.7.6.3",
+  "behaviorBaseline": {
+    "version": "0.7.6.2 local",
+    "commit": "4f0db4e",
+    "dllSha256": "f60e5278e71ea28e6830ddbe1d35128de426cd8e95fcb974181a40e7197b2d55",
+    "offlineFcsCases": 22,
+    "aiFirstTouchLoads": [
+      "clean",
+      "full combined bay with full fuel"
+    ],
+    "nativePurchaseAndResaleMillions": 155
+  },
   "previousRelease": {
-    "version": "0.7.6.1",
-    "dllSha256": "f770826f57b043e69f69d1b20e71430edeffeb1474313711ee8cabeac86a7693",
-    "offlineRegression": "combined bay spawn in shelter1",
-    "cases": 26,
-    "baseline076": {
-      "version": "0.7.6",
-      "dllSha256": "148124c953ca8e395d41e6e7118d1bf2d415a4f6741805a35c1d805a7ecb50c6",
-      "pluginId": "fs20vortexfamily",
-      "compiledPluginEntryPoints": 1,
-      "selectorVariants": [
-        "JP_FS20_A",
-        "JP_FS20_AHS",
-        "SmallFighter1",
-        "JP_FS20_CTOL",
-        "JP_FS20_CHS",
-        "JP_FS20_E",
-        "JP_FS20_T",
-        "JP_FS20_NA"
-      ],
-      "nativeSelectionTested": [
-        "JP_FS20_A",
-        "JP_FS20_E"
-      ],
-      "integratedFS20E": true,
-      "standaloneFS20ELoaded": false,
-      "compatibilityProtocol": 4,
-      "embeddedResources": 24,
-      "previousFamilyResources": 20,
-      "preservedPaintBundles": 13,
-      "previousFS20EResources": 3,
-      "nativeMultiplayer": {
-        "transport": "Native UDP LAN",
-        "hostInstances": 1,
-        "separateClients": 2,
-        "samePC": true,
-        "dedicatedSteamTested": false,
-        "testedDllSha256": "0f4831e4c1434214d2a65f9114ce3be7459b84127b2d9c7803da101adb1a5dbe",
-        "repeatedAfter25LoadoutAddition": false
-      },
-      "baseline0755": {
-        "version": "0.7.5.5",
-        "policyChecks": 35586,
-        "variantSubsets": 128,
-        "ackCombinations": 16384,
-        "compatibilityChecks": 126,
-        "tcpLoopbackCases": 2,
-        "nativeVariantChecks": 74,
-        "nativeMiragePackets": 12,
-        "compatibilityProtocol": 3,
-        "hostMaskCapturedAtSessionStart": true,
-        "liveF1VisualTested": false,
-        "twoPcSteamTested": false,
-        "installed": false,
-        "published": false,
-        "embeddedResourcesPreserved": 20,
-        "paintBundlesUnchanged": 13,
-        "baselineDamageValidation": {
-          "version": "0.7.5",
-          "dllSha256": "21a0f2c5148fd2a3d8f926eda5189911248dbfaa494d1e913bfcafc3360a339f",
-          "localHSChecks": {
-            "AHS": 628,
-            "CHS": 592
-          },
-          "forceConditionsPerVariant": 144,
-          "motionPoses": 708,
-          "nativeShaderRenders": 12,
-          "nativeMaskMeasurements": 56,
-          "nativeDamageRepairDetachExercised": true,
-          "fixtureInactive": true,
-          "damageMasksNative": true,
-          "damageCutsCollision": false,
-          "paintBundlesUnchanged": 13,
-          "liveFlightTested": false,
-          "currentBinaryTwoPcSteamTested": false,
-          "currentBinaryFullNativeNetworkTested": false,
-          "historicalNetworkEvidenceVersion": "0.7.4",
-          "published": false,
-          "scope": "See QA.md; archive/rebuild/installer receipts are separate preparation evidence."
+    "candidateChecks": [
+      "C-only efficiency isolation across eight aircraft",
+      "C/CHS/NA stationary and sliding hook contact"
+    ],
+    "dllSha256": "f420facf56c5a4ccc3ee5749ad459c01e9861764f50b18f56a4cfb98bccb23d7",
+    "version": "0.7.6.2",
+    "previousRelease": {
+      "version": "0.7.6.1",
+      "dllSha256": "f770826f57b043e69f69d1b20e71430edeffeb1474313711ee8cabeac86a7693",
+      "offlineRegression": "combined bay spawn in shelter1",
+      "cases": 26,
+      "baseline076": {
+        "version": "0.7.6",
+        "dllSha256": "148124c953ca8e395d41e6e7118d1bf2d415a4f6741805a35c1d805a7ecb50c6",
+        "pluginId": "fs20vortexfamily",
+        "compiledPluginEntryPoints": 1,
+        "selectorVariants": [
+          "JP_FS20_A",
+          "JP_FS20_AHS",
+          "SmallFighter1",
+          "JP_FS20_CTOL",
+          "JP_FS20_CHS",
+          "JP_FS20_E",
+          "JP_FS20_T",
+          "JP_FS20_NA"
+        ],
+        "nativeSelectionTested": [
+          "JP_FS20_A",
+          "JP_FS20_E"
+        ],
+        "integratedFS20E": true,
+        "standaloneFS20ELoaded": false,
+        "compatibilityProtocol": 4,
+        "embeddedResources": 24,
+        "previousFamilyResources": 20,
+        "preservedPaintBundles": 13,
+        "previousFS20EResources": 3,
+        "nativeMultiplayer": {
+          "transport": "Native UDP LAN",
+          "hostInstances": 1,
+          "separateClients": 2,
+          "samePC": true,
+          "dedicatedSteamTested": false,
+          "testedDllSha256": "0f4831e4c1434214d2a65f9114ce3be7459b84127b2d9c7803da101adb1a5dbe",
+          "repeatedAfter25LoadoutAddition": false
         },
-        "scope": "Current local variant-policy/native UI fixture and in-memory wire tests; baseline damage evidence is historical and kept separately.",
-        "baselineVariantOptionsDllSha256": "cffc8a2dd75c68e31e581faea154437797f1b67c59fa167297ab633405f19153",
-        "releaseDelta": "Version metadata and network version signature only; behavior inherited from the tested variant-options baseline.",
-        "dllSha256": "9bccc5b9d60e836b113a17a57e3ec79ce8976ed3c631a3c5792e49dfa9316bb1"
-      },
-      "integrationBaselineDllSha256": "0f4831e4c1434214d2a65f9114ce3be7459b84127b2d9c7803da101adb1a5dbe",
-      "fullBayResourceAdded": 1,
-      "fullBayOffline": {
-        "options": 25,
-        "hangarApplied": 22,
-        "missionRestrictedNativePreview": 3,
-        "completed": true,
-        "error": null
+        "baseline0755": {
+          "version": "0.7.5.5",
+          "policyChecks": 35586,
+          "variantSubsets": 128,
+          "ackCombinations": 16384,
+          "compatibilityChecks": 126,
+          "tcpLoopbackCases": 2,
+          "nativeVariantChecks": 74,
+          "nativeMiragePackets": 12,
+          "compatibilityProtocol": 3,
+          "hostMaskCapturedAtSessionStart": true,
+          "liveF1VisualTested": false,
+          "twoPcSteamTested": false,
+          "installed": false,
+          "published": false,
+          "embeddedResourcesPreserved": 20,
+          "paintBundlesUnchanged": 13,
+          "baselineDamageValidation": {
+            "version": "0.7.5",
+            "dllSha256": "21a0f2c5148fd2a3d8f926eda5189911248dbfaa494d1e913bfcafc3360a339f",
+            "localHSChecks": {
+              "AHS": 628,
+              "CHS": 592
+            },
+            "forceConditionsPerVariant": 144,
+            "motionPoses": 708,
+            "nativeShaderRenders": 12,
+            "nativeMaskMeasurements": 56,
+            "nativeDamageRepairDetachExercised": true,
+            "fixtureInactive": true,
+            "damageMasksNative": true,
+            "damageCutsCollision": false,
+            "paintBundlesUnchanged": 13,
+            "liveFlightTested": false,
+            "currentBinaryTwoPcSteamTested": false,
+            "currentBinaryFullNativeNetworkTested": false,
+            "historicalNetworkEvidenceVersion": "0.7.4",
+            "published": false,
+            "scope": "See QA.md; archive/rebuild/installer receipts are separate preparation evidence."
+          },
+          "scope": "Current local variant-policy/native UI fixture and in-memory wire tests; baseline damage evidence is historical and kept separately.",
+          "baselineVariantOptionsDllSha256": "cffc8a2dd75c68e31e581faea154437797f1b67c59fa167297ab633405f19153",
+          "releaseDelta": "Version metadata and network version signature only; behavior inherited from the tested variant-options baseline.",
+          "dllSha256": "9bccc5b9d60e836b113a17a57e3ec79ce8976ed3c631a3c5792e49dfa9316bb1"
+        },
+        "integrationBaselineDllSha256": "0f4831e4c1434214d2a65f9114ce3be7459b84127b2d9c7803da101adb1a5dbe",
+        "fullBayResourceAdded": 1,
+        "fullBayOffline": {
+          "options": 25,
+          "hangarApplied": 22,
+          "missionRestrictedNativePreview": 3,
+          "completed": true,
+          "error": null
+        }
       }
     }
   }

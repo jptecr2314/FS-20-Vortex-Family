@@ -1,4 +1,4 @@
-# FS-20 Vortex Family 0.7.6.2
+# FS-20 Vortex Family 0.7.6.3
 
 Open the FS-20 tile in the aircraft selector to choose from eight variants. The FS-20E Strike Vortex joins the family as a twin-engine, two-seat runway aircraft with canards and an internal bay. All eight variants come in the same download.
 
@@ -21,7 +21,7 @@ Offline changes update the selector immediately. Multiplayer uses the host's sel
 | B | Original native VTOL aircraft | 90 million |
 | C | Wider-wing conventional aircraft with arresting hook | 105 million |
 | CHS | C-derived carrier-capable aircraft with horizontal stabilators | 107 million |
-| E | Twin-engine, tandem-seat runway aircraft with canards and an internal bay | 75 million |
+| E | Twin-engine, tandem-seat runway aircraft with canards and an internal bay | 155 million |
 | T | Integrated-delta VTOL, articulated slats and separate wing damage sections | 125 million |
 | NA | Night Attack aircraft with dedicated sensors | 150 million |
 

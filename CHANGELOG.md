@@ -1,3 +1,11 @@
+# FS-20 Vortex Family 0.7.6.3
+
+- **FS-20E flight controls.** Recalibrated the pitch response, sustained-pull AoA protection and mass-dependent load protection. Stability Assist reduces unwanted bank during a pull, stays active through an airborne go-around with the gear extended, and fades lateral correction as AoA falls after pitch release. The pilot retains manual roll and yaw. The native twin engines can vary thrust independently to assist yaw.
+- **FS-20E AI landings.** On land runways, the AI smoothly lowers the nose after the main gear takes weight. This corrects the pitch-up that could lift the aircraft off the runway again just after touchdown. Tested with the E clean and with a full combined bay and full fuel.
+- **FS-20E cockpit and systems.** Added the revised cockpit with three working displays and animated controls. The cockpit warning lights and damage display follow the correct aircraft state. The landing gear supports heavy bay loads, and the E carries **164 flares**.
+- **FS-20E performance and economy.** Recalibrated thrust and radar return, including the change in signature as the internal bay doors open. The Strike Vortex now costs **155 million** in the native purchase and resale menus.
+
+
 # FS-20 Vortex Family 0.7.6.2
 
 **Fuel efficiency.** Open F1 > FS-20 Vortex Family > Fuel to adjust all mod variants together or tune the A, AHS, C, CHS, T, NA and E individually. Each control defaults to 100% and ranges from 25% to 200%. The two efficiencies multiply. With the general setting at 100%, setting the C to 50% doubles its fuel burn, including afterburner. The stock B keeps its original rates. Multiplayer players should match settings manually.

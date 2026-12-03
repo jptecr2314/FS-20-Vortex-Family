@@ -14,7 +14,7 @@ resolved from the user's separately installed game.
 
 The FS-20E visual resource contains its adapted airframe meshes, UV charts
 and prepared texture tiles. It reuses native materials and livery data from
-the installed game. The same asset and attribution terms apply to the E.
+the installed game. Its cockpit resource also contains adapted panel geometry. The same asset and attribution terms apply to the E.
 
 - Nuclear Option and its installed content: Shockfront Studios, original terms.
 - Unity and Mirage assemblies: references from the user's installed game, not bundled.

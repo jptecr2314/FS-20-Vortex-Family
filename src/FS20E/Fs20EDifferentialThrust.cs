@@ -66,7 +66,12 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
     float pilotBank, bankWeight;
     [SerializeField] LandingGear leftMain, rightMain;
     [ThreadStatic] static Fs20EEnvelopeProtection rollout;
+    const float RecontactSeconds = .5f;
+    const float RecontactAltitude = .75f;
     float runwayGrade;
+    float lastMainContact = float.NegativeInfinity;
+    AIPilotLandingState touchdownState;
+    Airbase.Runway touchdownRunway;
 
     internal static void Bind(Aircraft aircraft)
     {
@@ -76,7 +81,8 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
         protection.rightMain = gear.Single(wheel => wheel.name == "gear_R_sprung");
     }
 
-    static void BeginRunwayRoll(Aircraft ___aircraft, Airbase.Runway.RunwayUsage ___runwayUsage,
+    static void BeginRunwayRoll(AIPilotLandingState __instance, Aircraft ___aircraft,
+        Airbase.Runway.RunwayUsage ___runwayUsage,
         out Fs20EEnvelopeProtection __state)
     {
         __state = rollout;
@@ -88,11 +94,22 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
 
         var left = protection.leftMain;
         var right = protection.rightMain;
-        if (!left || !right || !left.isActiveAndEnabled || !right.isActiveAndEnabled ||
-            !left.WeightOnWheel(.02f) || !right.WeightOnWheel(.02f)) return;
+        if (!left || !right || !left.isActiveAndEnabled || !right.isActiveAndEnabled) return;
 
-        // The stock rollout aimpoint can keep commanding nose-up after the mains
-        // have taken load. Hand only the pitch reference down to runway attitude.
+        float now = Time.fixedTime;
+        if (left.WeightOnWheel(.02f) || right.WeightOnWheel(.02f))
+        {
+            protection.lastMainContact = now;
+            protection.touchdownState = __instance;
+            protection.touchdownRunway = runway;
+        }
+        // A short unload is still part of this touchdown. Bridge it only near
+        // the runway, after real main-wheel contact in the current landing.
+        else if (protection.touchdownState != __instance || protection.touchdownRunway != runway ||
+            ___aircraft.radarAlt > RecontactAltitude || now - protection.lastMainContact > RecontactSeconds)
+            return;
+
+        // Keep the runway attitude reference through an asymmetric first touch.
         Vector3 direction = runway.GetDirection(___runwayUsage.Reverse).normalized;
         protection.runwayGrade = Mathf.Asin(Mathf.Clamp(direction.y, -1f, 1f));
         rollout = protection;
@@ -109,17 +126,21 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
     {
         float noseHeight = (body.rotation * Vector3.forward).y;
         float pitchAboveRunway = Mathf.Asin(Mathf.Clamp(noseHeight, -1f, 1f)) - runwayGrade;
-        float error = Mathf.Max(0f, pitchAboveRunway - .7f * Mathf.Deg2Rad);
+        float error = pitchAboveRunway - .7f * Mathf.Deg2Rad;
         bool rateControlled = assisted && filter.GetFlyByWire().Enabled &&
             aircraft.speed >= minSpeed && aircraft.radarAlt >= minAlt;
-        float correction = 2.7f * error;
         if (rateControlled)
         {
-            float downwardRate = Mathf.Min(6f * Mathf.Deg2Rad, 1.6f * error);
+            const float maxRate = 6f * Mathf.Deg2Rad;
+            float downwardRate = Mathf.Clamp(1.6f * error, -maxRate, maxRate);
             float fullRate = Fs20Tuning.NativeRatePerG(filter, aircraft, ReferenceG) * ReferenceG;
-            correction = downwardRate / Mathf.Max(.05f, fullRate);
+            inputs.pitch = Mathf.Clamp(downwardRate / Mathf.Max(.05f, fullRate), -.2f, .35f);
         }
-        inputs.pitch = Mathf.Max(inputs.pitch, Mathf.Min(rateControlled ? .35f : .15f, correction));
+        else
+        {
+            float downwardRate = Vector3.Dot(body.angularVelocity, body.rotation * Vector3.right);
+            inputs.pitch = Mathf.Clamp(2.7f * error - .45f * downwardRate, -.12f, .18f);
+        }
         ResetProtection();
     }
 

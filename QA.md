@@ -1,3 +1,9 @@
+# 0.7.6.3 validation
+
+The release derives from commit `4f0db4e`, the local FS-20E revision with the integrated cockpit, flight-control update, AI runway rollout fix and 155-million price. The behavior baseline passed 22 offline flight-control cases spanning slow and fast pulls, different fuel and stores, roll and yaw reversals, AUTO/MAN changes, gear transitions and a detached canard. The corrected AI held runway contact on its first touchdown with both the clean E and the 19.78 t full-fuel, full-bay E, and stopped without damage. The native catalog, purchase and sale all used 155 million.
+
+These checks use the real game's offline runtime. The multiplayer tests below identify their separate historical builds.
+
 # 0.7.6.2 validation
 
 Offline bench: individual C efficiency at 50% doubled its calculated burn while the other seven aircraft retained their original rates. C, CHS and NA hook checks compared stationary contact and sliding contact. Multiplayer synchronization of fuel settings and carrier wire capture were not tested.
