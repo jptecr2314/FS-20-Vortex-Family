@@ -293,7 +293,7 @@ public static class Fs20EVisual
             name.Contains("intermediate canopy bow");
     }
 
-    static void CabinLayer(string name, MeshFilter source, ICollection<Renderer> interior, ICollection<Renderer> exterior,
+    static Renderer CabinLayer(string name, MeshFilter source, ICollection<Renderer> interior, ICollection<Renderer> exterior,
                            Transform nativeDeck)
     {
         var owner=Child(source.transform,"FS-20E cockpit camera "+name);
@@ -307,6 +307,7 @@ public static class Fs20EVisual
         cameraRenderer.enabled=false;
         interior.Add(cameraRenderer);
         exterior.Add(worldRenderer);
+        return cameraRenderer;
     }
 
     public static void Apply(GameObject aircraft)
@@ -321,6 +322,7 @@ public static class Fs20EVisual
         var outerField=AccessTools.Field(typeof(Aircraft),"exteriorRenderers");
         var inner=new HashSet<Renderer>((Renderer[])innerField.GetValue(craft));
         var outer=new HashSet<Renderer>((Renderer[])outerField.GetValue(craft));
+        var warningLenses = new List<Renderer>();
         var nativeDeck=root.Find("liftFan/cockpit/cockpit_int");
         using(var stream=typeof(Fs20EVisual).Assembly.GetManifestResourceStream("Fs20EVisual.bin"))
         using(var r=new BinaryReader(stream ?? throw new FileNotFoundException("Fs20EVisual.bin")))
@@ -372,7 +374,15 @@ public static class Fs20EVisual
                         if(levelCount!=1) throw new InvalidDataException("Unexpected duplicate E glow geometry");
                         levels[1].Add(renderer);levels[2].Add(renderer);
                     }
-                    if(level==0 && TandemCabin(name)) CabinLayer(name,filter,inner,outer,nativeDeck);
+                    if (level == 0 && TandemCabin(name))
+                    {
+                        var cameraRenderer = CabinLayer(name, filter, inner, outer, nativeDeck);
+                        if (name.EndsWith("warning lenses", StringComparison.Ordinal))
+                        {
+                            warningLenses.Add(cameraRenderer);
+                            warningLenses.Add(renderer);
+                        }
+                    }
                     if(level>0 && outer.Contains(primary))outer.Add(renderer);
                     if(level>0 && inner.Contains(primary))inner.Add(renderer);
                 }
@@ -395,6 +405,15 @@ public static class Fs20EVisual
             tracks.Configure(aircraft.GetComponent<Aircraft>(),nodes,positions,rotations);
             if(stream.Position!=stream.Length)throw new InvalidDataException("Extra FS-20E visual data");
         }
+        var nativeWarning = root.GetComponentInChildren<CockpitWarningLights>(true);
+        var nativeLamps = (Renderer[])AccessTools.Field(typeof(CockpitWarningLights), "lightRenderers").GetValue(nativeWarning);
+        foreach (var lamp in nativeLamps)
+        {
+            inner.Remove(lamp);
+            outer.Remove(lamp);
+            lamp.enabled = false;
+        }
+        aircraft.AddComponent<Fs20EWarningLenses>().Bind(nativeWarning, nativeLamps, warningLenses.ToArray());
         innerField.SetValue(craft,inner.ToArray());outerField.SetValue(craft,outer.ToArray());
         foreach(var filter in original)
             if(filter && !applied.Contains(filter) && DonorMesh(filter,root)) filter.sharedMesh=null;
@@ -508,5 +527,31 @@ public sealed class Fs20EGearVisual : MonoBehaviour
             if(unsprung[i] && state==LandingGear.GearState.LockedExtended)
                 node.position+=suspensionAxes[i].up*Compression(leg);
         }
+    }
+}
+
+public sealed class Fs20EWarningLenses : MonoBehaviour
+{
+    [SerializeField] CockpitWarningLights warning;
+    [SerializeField] Renderer[] nativeLamps;
+    [SerializeField] Renderer[] lenses;
+
+    internal void Bind(CockpitWarningLights source, Renderer[] lamps, Renderer[] copies)
+    {
+        warning = source;
+        nativeLamps = lamps;
+        lenses = copies;
+        LateUpdate();
+    }
+
+    void LateUpdate()
+    {
+        bool lit = false;
+        if (warning && warning.isActiveAndEnabled)
+            foreach (var lamp in nativeLamps)
+                lit |= lamp && lamp.enabled;
+        // The camera still owns Renderer.enabled. This gate controls only the lamp.
+        foreach (var lens in lenses)
+            if (lens) lens.forceRenderingOff = !lit;
     }
 }
