@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using HarmonyLib;
 using Japensou.NuclearOption.VortexConventional;
 using UnityEngine;
@@ -63,6 +64,64 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
     float pathRateUp;
     Vector3 levelRight;
     float pilotBank, bankWeight;
+    [SerializeField] LandingGear leftMain, rightMain;
+    [ThreadStatic] static Fs20EEnvelopeProtection rollout;
+    float runwayGrade;
+
+    internal static void Bind(Aircraft aircraft)
+    {
+        var protection = aircraft.gameObject.AddComponent<Fs20EEnvelopeProtection>();
+        var gear = aircraft.GetComponentsInChildren<LandingGear>(true);
+        protection.leftMain = gear.Single(wheel => wheel.name == "gear_L_sprung");
+        protection.rightMain = gear.Single(wheel => wheel.name == "gear_R_sprung");
+    }
+
+    static void BeginRunwayRoll(Aircraft ___aircraft, Airbase.Runway.RunwayUsage ___runwayUsage,
+        out Fs20EEnvelopeProtection __state)
+    {
+        __state = rollout;
+        rollout = null;
+        var runway = ___runwayUsage.Runway;
+        if (!___aircraft || !___aircraft.gearDeployed || runway == null || !runway.airbase ||
+            runway.airbase.AttachedAirbase ||
+            !___aircraft.TryGetComponent<Fs20EEnvelopeProtection>(out var protection)) return;
+
+        var left = protection.leftMain;
+        var right = protection.rightMain;
+        if (!left || !right || !left.isActiveAndEnabled || !right.isActiveAndEnabled ||
+            !left.WeightOnWheel(.02f) || !right.WeightOnWheel(.02f)) return;
+
+        // The stock rollout aimpoint can keep commanding nose-up after the mains
+        // have taken load. Hand only the pitch reference down to runway attitude.
+        Vector3 direction = runway.GetDirection(___runwayUsage.Reverse).normalized;
+        protection.runwayGrade = Mathf.Asin(Mathf.Clamp(direction.y, -1f, 1f));
+        rollout = protection;
+    }
+
+    static Exception EndRunwayRoll(Exception __exception, Fs20EEnvelopeProtection __state)
+    {
+        rollout = __state;
+        return __exception;
+    }
+
+    void DeRotate(ControlsFilter filter, ControlInputs inputs, Rigidbody body, Aircraft aircraft,
+        bool assisted, float minSpeed, float minAlt)
+    {
+        float noseHeight = (body.rotation * Vector3.forward).y;
+        float pitchAboveRunway = Mathf.Asin(Mathf.Clamp(noseHeight, -1f, 1f)) - runwayGrade;
+        float error = Mathf.Max(0f, pitchAboveRunway - .7f * Mathf.Deg2Rad);
+        bool rateControlled = assisted && filter.GetFlyByWire().Enabled &&
+            aircraft.speed >= minSpeed && aircraft.radarAlt >= minAlt;
+        float correction = 2.7f * error;
+        if (rateControlled)
+        {
+            float downwardRate = Mathf.Min(6f * Mathf.Deg2Rad, 1.6f * error);
+            float fullRate = Fs20Tuning.NativeRatePerG(filter, aircraft, ReferenceG) * ReferenceG;
+            correction = downwardRate / Mathf.Max(.05f, fullRate);
+        }
+        inputs.pitch = Mathf.Max(inputs.pitch, Mathf.Min(rateControlled ? .35f : .15f, correction));
+        ResetProtection();
+    }
 
     void HoldBank(ControlInputs inputs, Quaternion rotation, float alpha, float dt)
     {
@@ -123,6 +182,9 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
 
     internal static void Install(Harmony harmony)
     {
+        harmony.Patch(AccessTools.Method(typeof(AIPilotLandingState), "TouchedDown"),
+            prefix: new HarmonyMethod(typeof(Fs20EEnvelopeProtection), nameof(BeginRunwayRoll)),
+            finalizer: new HarmonyMethod(typeof(Fs20EEnvelopeProtection), nameof(EndRunwayRoll)));
         harmony.Patch(AccessTools.Method(typeof(ControlsFilter), "Filter"),
             prefix: new HarmonyMethod(typeof(Fs20EEnvelopeProtection), nameof(Prepare)));
     }
@@ -133,6 +195,11 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
         if (!___aircraft || !___aircraft.TryGetComponent<Fs20EEnvelopeProtection>(out var protection)) return;
         // The gear can be down during an assisted flare or go-around. Keep
         // the same envelope in the air and leave ground rotation to the game.
+        if (__2 && protection == rollout)
+        {
+            protection.DeRotate(__instance, __0, __2, ___aircraft, __4, ___minSpeed, ___minAlt);
+            return;
+        }
         bool groundRoll = ___aircraft.gearDeployed && !(bool)Fs20Tuning.Airborne.GetValue(___aircraft);
         if (!__4 || !__instance.GetFlyByWire().Enabled || !__2 || groundRoll ||
             ___aircraft.speed < ___minSpeed || ___aircraft.radarAlt < ___minAlt)

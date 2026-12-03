@@ -69,7 +69,7 @@ internal static class Fs20EFlightProfile
 
         // The A-only runway estimator has no coefficients for this twin-jet
         // configuration. Keep the E on the game's native runway scheduler.
-        aircraft.gameObject.AddComponent<Fs20EEnvelopeProtection>();
+        Fs20EEnvelopeProtection.Bind(aircraft);
         var planner = aircraft.GetComponent<Fs20TakeoffPlanner>();
         if (planner) UnityEngine.Object.DestroyImmediate(planner);
         // The A's input modifier also writes its own load limit on every
