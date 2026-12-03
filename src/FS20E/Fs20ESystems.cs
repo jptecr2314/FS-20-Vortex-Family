@@ -14,6 +14,8 @@ internal static class Fs20ESystems
         var root = aircraft.transform;
         float before = root.GetComponentsInChildren<UnitPart>(true).Sum(p => p.mass);
         ConfigureEngines(root);
+        var flareEjector = root.GetComponentsInChildren<FlareEjector>(true).Single();
+        AccessTools.Field(typeof(Countermeasure), "ammo").SetValue(flareEjector, 164);
         ConfigureCrew(aircraft);
         ConfigureWheels(root);
         return root.GetComponentsInChildren<UnitPart>(true).Sum(p => p.mass) - before;
