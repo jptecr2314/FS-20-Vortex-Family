@@ -57,7 +57,54 @@ public sealed class Fs20EDifferentialThrust : MonoBehaviour
 
 public sealed class Fs20EEnvelopeProtection : MonoBehaviour
 {
+    const float ReferenceG = 10f;
+    const float MaxAlpha = 32f;
     readonly Fs20PitchGovernor governor = new Fs20PitchGovernor();
+    float pathRateUp;
+    Vector3 levelRight;
+    float pilotBank;
+
+    void HoldBank(ControlInputs inputs, Quaternion rotation)
+    {
+        float rollDemand = Mathf.Abs(inputs.roll);
+        if (inputs.pitch >= -.15f || rollDemand >= .04f || Mathf.Abs(inputs.yaw) >= .04f)
+        {
+            levelRight = Vector3.zero;
+            return;
+        }
+
+        Vector3 right = rotation * Vector3.right;
+        Vector3 forward = rotation * Vector3.forward;
+        Vector3 horizonRight = Vector3.Cross(Vector3.up, forward);
+        float horizonStrength = horizonRight.magnitude;
+        if (levelRight == Vector3.zero)
+        {
+            levelRight = horizonStrength < .25f ? right : horizonRight / horizonStrength;
+            pilotBank = Vector3.SignedAngle(levelRight, right, forward);
+        }
+
+        // Follow heading changes without changing bank. Near vertical, carry
+        // the horizon axis through the loop and resume on the nearest side.
+        Vector3 reference = Vector3.ProjectOnPlane(levelRight, forward).normalized;
+        if (horizonStrength > .2f)
+        {
+            horizonRight /= horizonStrength;
+            if (Vector3.Dot(reference, horizonRight) < 0f) horizonRight = -horizonRight;
+            reference = Vector3.Slerp(reference, horizonRight, Mathf.InverseLerp(.2f, .45f, horizonStrength));
+        }
+        levelRight = reference.sqrMagnitude > .5f ? reference : right;
+        Vector3 desiredRight = Quaternion.AngleAxis(pilotBank, forward) * levelRight;
+        float error = Vector3.SignedAngle(right, desiredRight, forward);
+        float correction = Mathf.Clamp(-.022f * error, -.38f, .38f);
+        inputs.roll += correction * (1f - Mathf.InverseLerp(.015f, .04f, rollDemand));
+    }
+
+    void ResetProtection()
+    {
+        governor.Reset();
+        pathRateUp = 0f;
+        levelRight = Vector3.zero;
+    }
 
     internal static void Install(Harmony harmony)
     {
@@ -72,7 +119,7 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
         if (!__4 || !__instance.GetFlyByWire().Enabled || !__2 || ___aircraft.gearDeployed ||
             ___aircraft.speed < ___minSpeed || ___aircraft.radarAlt < ___minAlt)
         {
-            protection.governor.Reset();
+            protection.ResetProtection();
             return;
         }
 
@@ -81,21 +128,33 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
         float speed = flow.magnitude;
         if (!float.IsFinite(speed) || speed < 30f || localFlow.z <= 0f)
         {
-            protection.governor.Reset();
+            protection.ResetProtection();
             return;
         }
 
         float alpha = -Mathf.Atan2(localFlow.y, localFlow.z) * Mathf.Rad2Deg;
         Vector3 up = __2.rotation * Vector3.up;
         float normalG = Vector3.Dot(___aircraft.accel - Physics.gravity / 9.81f, up);
-        float limit = 10f * 13000f / Mathf.Max(13000f, ___aircraft.GetMass());
-        const float maxAlpha = 32f;
-        float knob = Fs20Tuning.NativeRatePerG(__instance, ___aircraft, limit);
+        float limit = ReferenceG * 13000f / Mathf.Max(13000f, ___aircraft.GetMass());
+        float fullRate = Fs20Tuning.NativeRatePerG(__instance, ___aircraft, ReferenceG) * ReferenceG;
         float pitchRate = -Vector3.Dot(__2.angularVelocity, __2.rotation * Vector3.right);
         float gravityG = Vector3.Dot(-Physics.gravity / 9.81f, up);
-        float alongFlow = Vector3.Dot(___aircraft.accel * 9.81f, flow / speed);
-        __0.pitch = protection.governor.Step(__0.pitch, speed, normalG, alpha, limit, maxAlpha,
-            Time.fixedDeltaTime, knob, pitchRate, gravityG, alongFlow);
-        Fs20Tuning.TrackProtection(__instance, ___aircraft, normalG, alpha, limit, maxAlpha, 1f, protection.governor.LoadRate);
+        Vector3 acceleration = ___aircraft.accel * 9.81f;
+        float alongFlow = Vector3.Dot(acceleration, flow / speed);
+        float dt = Time.fixedDeltaTime;
+
+        // Track the flight path and ease the rate command toward the AoA limit.
+        Vector3 localAcceleration = Quaternion.Inverse(__2.rotation) * acceleration;
+        float longitudinalSpeedSquared = localFlow.y * localFlow.y + localFlow.z * localFlow.z;
+        float pathRate = (localFlow.z * localAcceleration.y - localFlow.y * localAcceleration.z) /
+            Mathf.Max(900f, longitudinalSpeedSquared);
+        protection.pathRateUp = Mathf.Lerp(protection.pathRateUp, pathRate, 1f - Mathf.Exp(-dt / .12f));
+        float incidenceRate = pitchRate - protection.pathRateUp;
+        float incidenceError = (MaxAlpha - alpha) * Mathf.Deg2Rad;
+        float rateCeiling = protection.pathRateUp + .95f * incidenceError - .25f * incidenceRate;
+        protection.HoldBank(__0, __2.rotation);
+        __0.pitch = protection.governor.Step(__0.pitch, speed, normalG, alpha, limit, MaxAlpha,
+            dt, fullRate / limit, pitchRate, gravityG, alongFlow, alphaRateCeiling: rateCeiling);
+        Fs20Tuning.TrackProtection(__instance, ___aircraft, normalG, alpha, limit, MaxAlpha, 1f, protection.governor.LoadRate);
     }
 }

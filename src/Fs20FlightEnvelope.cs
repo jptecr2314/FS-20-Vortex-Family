@@ -91,7 +91,7 @@ namespace Japensou.NuclearOption.VortexConventional
             HardProtection = false; PullReserve = 1f;
         }
         internal float Step(float pitch, float speed, float normalG, float alpha, float ceiling,
-            float maxAlpha, float dt, float nativeRatePerG, float pitchRateUp, float gravityNormalG, float speedRate = 0f, float loadLead = .18f)
+            float maxAlpha, float dt, float nativeRatePerG, float pitchRateUp, float gravityNormalG, float speedRate = 0f, float loadLead = .18f, float? alphaRateCeiling = null)
         {
             dt = Math.Max(0f, Math.Min(.1f, dt));
             if (dt == 0f) return pitch;
@@ -138,6 +138,11 @@ namespace Japensou.NuclearOption.VortexConventional
             // held pull. The diagnostic hard flag never switches the command.
             float recovery = -.35f * Math.Max(Smooth((alpha - maxAlpha) / 4f), Smooth((normalG - ceiling - 2f) / 4f));
             float alphaAllowed = request + (Clamp(alphaCeiling / fullRate, recovery, request) - request) * proximity;
+            if (alphaRateCeiling.HasValue)
+            {
+                alphaAllowed = Clamp(alphaRateCeiling.Value / fullRate, -.45f, request);
+                recovery = Math.Min(recovery, alphaAllowed);
+            }
             // A negative/current body rate is not itself an overload. Only blend
             // in the G bound when the measured/predicted load approaches its
             // budget; otherwise it can suppress a perfectly safe recovery pull

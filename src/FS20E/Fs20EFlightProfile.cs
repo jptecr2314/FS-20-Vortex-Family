@@ -38,6 +38,10 @@ internal static class Fs20EFlightProfile
         Set(fbw, "alphaLimiter", 32f);
         Set(fbw, "maxRollAngularVel", 4.65f);
         Set(fbw, "maxPitchAngularVel", .89f);
+        // The twin-jet E and its canards have a different pitch response from the A.
+        // Lower the native rate-loop gains so the servo settles under a held pull.
+        Set(fbw, "pFactorFast", 6.8f);
+        Set(fbw, "dFactorFast", .4f);
         Set(fbw, "cornerSpeed", 160f);
         var plan = definition.aircraftParameters;
         plan.takeoffSpeed = 104f;
