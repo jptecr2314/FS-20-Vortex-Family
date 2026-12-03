@@ -62,12 +62,26 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
     readonly Fs20PitchGovernor governor = new Fs20PitchGovernor();
     float pathRateUp;
     Vector3 levelRight;
-    float pilotBank;
+    float pilotBank, bankWeight;
 
-    void HoldBank(ControlInputs inputs, Quaternion rotation)
+    void HoldBank(ControlInputs inputs, Quaternion rotation, float alpha, float dt)
     {
         float rollDemand = Mathf.Abs(inputs.roll);
-        if (inputs.pitch >= -.15f || rollDemand >= .04f || Mathf.Abs(inputs.yaw) >= .04f)
+        if (rollDemand >= .04f || Mathf.Abs(inputs.yaw) >= .04f)
+        {
+            levelRight = Vector3.zero;
+            bankWeight = 0f;
+            return;
+        }
+
+        bool pulling = inputs.pitch < -.15f;
+        if (!pulling && levelRight == Vector3.zero) return;
+
+        // Releasing pitch leaves the lateral stabilization engaged while
+        // airflow is still at high incidence. Fade it out as the flow returns.
+        float releaseWeight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(12f, 25f, alpha));
+        bankWeight = pulling ? 1f : Mathf.MoveTowards(bankWeight, releaseWeight, 1.4f * dt);
+        if (bankWeight <= 0f)
         {
             levelRight = Vector3.zero;
             return;
@@ -96,7 +110,7 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
         Vector3 desiredRight = Quaternion.AngleAxis(pilotBank, forward) * levelRight;
         float error = Vector3.SignedAngle(right, desiredRight, forward);
         float correction = Mathf.Clamp(-.022f * error, -.38f, .38f);
-        inputs.roll += correction * (1f - Mathf.InverseLerp(.015f, .04f, rollDemand));
+        inputs.roll += correction * bankWeight * (1f - Mathf.InverseLerp(.015f, .04f, rollDemand));
     }
 
     void ResetProtection()
@@ -104,6 +118,7 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
         governor.Reset();
         pathRateUp = 0f;
         levelRight = Vector3.zero;
+        bankWeight = 0f;
     }
 
     internal static void Install(Harmony harmony)
@@ -116,7 +131,10 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
         float ___minSpeed, float ___minAlt)
     {
         if (!___aircraft || !___aircraft.TryGetComponent<Fs20EEnvelopeProtection>(out var protection)) return;
-        if (!__4 || !__instance.GetFlyByWire().Enabled || !__2 || ___aircraft.gearDeployed ||
+        // The gear can be down during an assisted flare or go-around. Keep
+        // the same envelope in the air and leave ground rotation to the game.
+        bool groundRoll = ___aircraft.gearDeployed && !(bool)Fs20Tuning.Airborne.GetValue(___aircraft);
+        if (!__4 || !__instance.GetFlyByWire().Enabled || !__2 || groundRoll ||
             ___aircraft.speed < ___minSpeed || ___aircraft.radarAlt < ___minAlt)
         {
             protection.ResetProtection();
@@ -152,7 +170,7 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
         float incidenceRate = pitchRate - protection.pathRateUp;
         float incidenceError = (MaxAlpha - alpha) * Mathf.Deg2Rad;
         float rateCeiling = protection.pathRateUp + .95f * incidenceError - .25f * incidenceRate;
-        protection.HoldBank(__0, __2.rotation);
+        protection.HoldBank(__0, __2.rotation, alpha, dt);
         __0.pitch = protection.governor.Step(__0.pitch, speed, normalG, alpha, limit, MaxAlpha,
             dt, fullRate / limit, pitchRate, gravityG, alongFlow, alphaRateCeiling: rateCeiling);
         Fs20Tuning.TrackProtection(__instance, ___aircraft, normalG, alpha, limit, MaxAlpha, 1f, protection.governor.LoadRate);
