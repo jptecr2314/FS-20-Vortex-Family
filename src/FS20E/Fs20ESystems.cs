@@ -59,6 +59,7 @@ internal static class Fs20ESystems
             item.child.SetSiblingIndex(item.index);
         }
 
+        Fs20EDifferentialThrust.Bind(root, left.GetComponent<Turbojet>(), right.GetComponent<Turbojet>());
         foreach (var engine in new[] { left, right })
         {
             var jet = engine.GetComponent<Turbojet>();

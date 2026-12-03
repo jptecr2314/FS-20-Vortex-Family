@@ -18,6 +18,7 @@ public static class Fs20EPlugin
 
     internal static void Install(Harmony harmony)
     {
+        Fs20EDifferentialThrust.Install(harmony);
         Fs20ENativeCanard.Install(harmony);
         Fs20EPresentation.Install(harmony);
         Fs20ECrew.Install(harmony);
