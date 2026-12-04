@@ -1,7 +1,7 @@
 {
-  "version": "0.7.6.5",
+  "version": "0.7.6.6",
   "runtime": "Nuclear Option 0.34.6, offline",
-  "dllSha256": "8767a7fa7b816aa7321e0493942cadc0c25322b49f594c73461ffa255c809b87",
+  "dllSha256": "47c109b9de7e20cd10580f35551be23a619d79a148f57a5f358e6a44a00a4887",
   "fq20a": {
     "observations": [
       {
@@ -534,5 +534,247 @@
         }
       }
     ]
+  },
+  "candidate0765DllSha256": "8767a7fa7b816aa7321e0493942cadc0c25322b49f594c73461ffa255c809b87",
+  "release0766": {
+    "nativeOffline": true,
+    "steamSessionTested": false,
+    "packageSHA256": "bc2075827c18fd77efa98483e93afef14e6cc955915883e87d9f241bc07f5d28",
+    "checkedScenarios": {
+      "preset-flight": [
+        {
+          "stage": "combined-bay-preset-scope",
+          "evidence": {
+            "aircraft": "F-22E Strike Raptor",
+            "slot": "Heater Bays",
+            "mount": "MMR-S3 x10",
+            "catalogueContainsMount": false,
+            "selected": false,
+            "allowed": false,
+            "fixedBuild": true
+          }
+        },
+        {
+          "stage": "combined-bay-spawn-scope",
+          "evidence": {
+            "aircraft": "F-22E Strike Raptor",
+            "slot": "Heater Bays",
+            "mount": "MMR-S3 x10",
+            "mounted": false,
+            "allowed": false
+          }
+        },
+        {
+          "stage": "combined-bay-preset-scope",
+          "evidence": {
+            "aircraft": "F-22E Strike Raptor",
+            "slot": "Internal Gun",
+            "mount": "Tusko-B (HE) x2",
+            "catalogueContainsMount": false,
+            "selected": false,
+            "allowed": false,
+            "fixedBuild": true
+          }
+        },
+        {
+          "stage": "combined-bay-preset-scope",
+          "evidence": {
+            "aircraft": "FS-20E Strike Vortex",
+            "slot": "Weapon Bays (inner)",
+            "mount": "MMR-S3 x10",
+            "catalogueContainsMount": false,
+            "selected": false,
+            "allowed": false,
+            "fixedBuild": true
+          }
+        },
+        {
+          "stage": "combined-bay-preset-scope",
+          "evidence": {
+            "aircraft": "FS-20E Strike Vortex",
+            "slot": "Full internal bay",
+            "mount": "MMR-S3 x10",
+            "catalogueContainsMount": true,
+            "selected": true,
+            "allowed": true,
+            "fixedBuild": true
+          }
+        },
+        {
+          "stage": "combined-bay-spawn-scope",
+          "evidence": {
+            "aircraft": "FS-20E Strike Vortex",
+            "slot": "Full internal bay",
+            "mount": "MMR-S3 x10",
+            "mounted": true,
+            "allowed": true
+          }
+        }
+      ],
+      "mfd-flight": [
+        {
+          "stage": "mfd-single-render-comparison",
+          "evidence": {
+            "gpuTiming": true,
+            "samePausedScene": true,
+            "dual": {
+              "frame": {
+                "count": 1800,
+                "medianMs": 3.4086001105606556,
+                "p95Ms": 7.469499949365854
+              },
+              "gpu": {
+                "count": 1660,
+                "medianMs": 3.08589,
+                "p95Ms": 3.80715
+              },
+              "Seconds": 7.010273600000005,
+              "TacticalRenders": 1800,
+              "InstrumentRenders": 69,
+              "totalRendersPerSecond": 266.6087098226806
+            },
+            "single": {
+              "frame": {
+                "count": 1844,
+                "medianMs": 3.331500105559826,
+                "p95Ms": 7.205300033092499
+              },
+              "gpu": {
+                "count": 1711,
+                "medianMs": 2.75936,
+                "p95Ms": 3.74228
+              },
+              "Seconds": 7.004366200000007,
+              "TacticalRenders": 0,
+              "InstrumentRenders": 68,
+              "totalRendersPerSecond": 9.708230274996177
+            }
+          }
+        },
+        {
+          "stage": "mfd-single-binding",
+          "evidence": {
+            "single": true,
+            "enabled": false,
+            "sharedTexture": true,
+            "width": 2172,
+            "height": 1629
+          }
+        },
+        {
+          "stage": "fs20e-stores-per-bay",
+          "evidence": {
+            "mode": "full",
+            "counts": {
+              "R.BAY": 28,
+              "L.BAY": 28
+            }
+          }
+        },
+        {
+          "stage": "mfd-pilot-view-metric",
+          "evidence": {
+            "fieldOfView": 50.0,
+            "radarAltitudeM": 4483.959,
+            "radarAltitudeText": "4484 M"
+          }
+        },
+        {
+          "stage": "mfd-pilot-view-imperial",
+          "evidence": {
+            "fieldOfView": 50.0,
+            "radarAltitudeM": 4479.3916,
+            "radarAltitudeText": "14696 FT"
+          }
+        },
+        {
+          "stage": "tsd-camera-standby-eo",
+          "evidence": {
+            "nativeCameraOn": true,
+            "targetOverlay": true,
+            "landingOverlay": false,
+            "radarState": false,
+            "otherSubscriberSawEnable": true,
+            "thermal": false,
+            "shown": {
+              "x": 0.232509613,
+              "y": 0.562799454,
+              "width": 0.205561876,
+              "height": 0.27256012
+            },
+            "insideTile": true,
+            "centered": true,
+            "fillsTile": true,
+            "sameAspect": false,
+            "cleanMargins": false,
+            "label": "HLT Munitions Truck",
+            "fullViewport": true,
+            "nativeAspect": true,
+            "matchingSource": true,
+            "targetTextureSize": [
+              360,
+              358
+            ],
+            "uiUsesSource": true
+          }
+        },
+        {
+          "stage": "tsd-camera-standby-ir",
+          "evidence": {
+            "nativeCameraOn": true,
+            "targetOverlay": true,
+            "landingOverlay": false,
+            "radarState": false,
+            "otherSubscriberSawEnable": true,
+            "thermal": true,
+            "shown": {
+              "x": 0.232509613,
+              "y": 0.562799454,
+              "width": 0.205561876,
+              "height": 0.27256012
+            },
+            "insideTile": true,
+            "centered": true,
+            "fillsTile": true,
+            "sameAspect": false,
+            "cleanMargins": false,
+            "label": "HLT Munitions Truck",
+            "fullViewport": true,
+            "nativeAspect": true,
+            "matchingSource": true,
+            "targetTextureSize": [
+              360,
+              358
+            ],
+            "uiUsesSource": true
+          }
+        },
+        {
+          "stage": "tsd-radar-return",
+          "evidence": {
+            "stillClosed": true,
+            "radarReturned": true
+          }
+        },
+        {
+          "stage": "mfd-single-live-radar-contact",
+          "evidence": {
+            "nativeBlip": "tacScreenIcon(Clone)",
+            "contact": "ammunitionBunker",
+            "x": 0.334422827,
+            "y": 0.6983661,
+            "changedPixels": 86,
+            "cull": false
+          }
+        },
+        {
+          "stage": "mfd-single-view-transition",
+          "evidence": {
+            "restored": true,
+            "rebound": true
+          }
+        }
+      ]
+    }
   }
 }

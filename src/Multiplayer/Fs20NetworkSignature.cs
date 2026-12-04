@@ -20,7 +20,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 !Encyclopedia.Lookup.ContainsKey("JP_FS20_CHS") || !Encyclopedia.Lookup.ContainsKey("JP_FS20_CTOL") || !Encyclopedia.Lookup.ContainsKey(Fs20AHSAirframe.Key) || !Encyclopedia.Lookup.ContainsKey(Fs20AirframeA.Key) || !Encyclopedia.Lookup.ContainsKey(Fs20TAirframe.Key) || !Encyclopedia.Lookup.ContainsKey(Fs20NAAirframe.Key) ||
                 !Encyclopedia.Lookup.ContainsKey(Fq20Airframe.Key) || !Encyclopedia.WeaponLookup.ContainsKey(Fs20AugerMount.Key))
                 throw new InvalidOperationException("FS-20 aircraft and weapon definitions are not ready.");
-            var text = new StringBuilder("FS20/network/5/0.7.6.5/A AHS B C CHS T NA E FQ-20A\n");
+            var text = new StringBuilder("FS20/network/5/0.7.6.6/A AHS B C CHS T NA E FQ-20A\n");
             text.Append("paint-catalog:").Append(Fs20PreparedLiveries.Signature()).Append("\n");
             using (var hash = SHA256.Create())
             {

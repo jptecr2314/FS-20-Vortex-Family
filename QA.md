@@ -1,3 +1,7 @@
+# FS-20 Vortex Family 0.7.6.6 validation
+
+This release includes the unified FS-20E front display and the combined-bay preset fix from the integrated 0.7.6.5 candidate. The bench evidence is recorded in validation.json.
+
 # FS-20 Vortex Family 0.7.6.5 validation
 
 The native Nuclear Option 0.34.6 offline bench selected the FQ-20A and FS-20A separately, spawned the drone in a reinforced hangar on all three wheels, and checked the independent variant switch. At the tested common fuel and loadout, both aircraft measured 10,285 kg and had 34 native parts. The turbine housing, wing and cockpit meshes, canopy, seat and seat finish matched the donor checks.

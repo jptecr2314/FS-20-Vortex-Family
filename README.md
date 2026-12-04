@@ -1,4 +1,4 @@
-# FS-20 Vortex Family 0.7.6.5
+# FS-20 Vortex Family 0.7.6.6
 
 Open the FS-20 tile in the aircraft selector to choose from nine variants. The FQ-20A is an uncrewed FS-20A with the original canopy and ejection seat. A compact articulated camera mounts to the seat's headrest and tracks the local view. Pitch uses a rate command independent of G load. The airframe remains subject to native damage and part separation.
 

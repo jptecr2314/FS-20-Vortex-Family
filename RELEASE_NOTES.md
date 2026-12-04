@@ -1,3 +1,14 @@
+# FS-20 Vortex Family 0.7.6.6
+
+## FS-20E Strike Vortex
+
+- Unifies RADAR, STORES, NAV and ENGINE/SYSTEMS on the FS-20E front display. The EO/IR feed remains live, and the rear display keeps its native output.
+- Keeps FS-20E combined-bay weapon packs in the Full internal bay. Older LoadoutPresets saves leave incompatible slots empty, including on other aircraft.
+
+The offline bench checked radar contacts, EO and IR, the switch between cockpit and exterior views, and separate left and right bay counts. The preset compatibility test used LoadoutPresets 1.0.0 with the F-22E Strike Raptor 1.0.5.
+
+Download **FS-20-Vortex-Family.zip**. Requires Nuclear Option **0.34.6**, BepInEx **5** and Blueprinter **2.1.1 or newer**. Multiplayer is experimental and requires matching builds on host and clients.
+
 # FS-20 Vortex Family 0.7.6.5
 
 - **FQ-20A.** Uncrewed FS-20A with the original canopy and ejection seat. A 9.8 cm articulated optical housing sits on a short bracket fitted to the seat headrest.

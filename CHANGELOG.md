@@ -1,3 +1,8 @@
+# FS-20 Vortex Family 0.7.6.6
+
+- Unifies RADAR, STORES, NAV and ENGINE/SYSTEMS on the FS-20E front display. The EO/IR feed remains live, and the rear display keeps its native output.
+- Keeps FS-20E combined-bay weapon packs in the Full internal bay. Older LoadoutPresets saves leave incompatible slots empty, including on other aircraft.
+
 # FS-20 Vortex Family 0.7.6.5
 
 - Adds the uncrewed FQ-20A. It uses the FS-20A airframe and a compact articulated camera on the original ejection seat.
