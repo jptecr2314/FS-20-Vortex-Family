@@ -1,3 +1,14 @@
+# FS-20 Vortex Family 0.7.6.4
+
+- **FS-20E flight controls.** Pitch blends from a rate command at low speed into a mass-adjusted G command as dynamic pressure rises. Matched filtering helps settle sustained pulls. Roll and sideslip measurements feed the yaw assistance, and pedal input takes priority immediately.
+- **Landing gear and exhaust.** The wheels now spin and the nose wheel visibly steers. Revised exhaust liners and afterburner placement close gaps around the nozzles.
+
+The flight-control model was inspired by the Vortex Family FCS 0.8.3 by duythinh2022-ui and adapted to the E's native game controls. The behavior build passed 20 offline player-control cases. In five paired runs, RMS sideslip fell by 10 to 43 percent. One inverted roll reversal was slower.
+
+**Known issue.** Two of three maximum-load AI landing circuits broke the landing gear at touchdown. The third completed without damage. This prerelease covers the player FBW revision. Multiplayer remains experimental and requires matching packages on host and clients.
+
+Use Nuclear Option 0.34.6 with BepInEx 5 and Blueprinter 2.1.1 or newer. Install the complete package with the game closed.
+
 # 0.7.6.3 validation
 
 The release derives from commit `4f0db4e`, the local FS-20E revision with the integrated cockpit, flight-control update, AI runway rollout fix and 155-million price. The behavior baseline passed 22 offline flight-control cases spanning slow and fast pulls, different fuel and stores, roll and yaw reversals, AUTO/MAN changes, gear transitions and a detached canard. The corrected AI held runway contact on its first touchdown with both the clean E and the 19.78 t full-fuel, full-bay E, and stopped without damage. The native catalog, purchase and sale all used 155 million.

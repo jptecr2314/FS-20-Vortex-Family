@@ -1,4 +1,4 @@
-# FS-20 Vortex Family 0.7.6.3
+# FS-20 Vortex Family 0.7.6.4
 
 Open the FS-20 tile in the aircraft selector to choose from eight variants. The FS-20E Strike Vortex joins the family as a twin-engine, two-seat runway aircraft with canards and an internal bay. All eight variants come in the same download.
 

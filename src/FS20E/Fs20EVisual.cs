@@ -151,7 +151,9 @@ public static class Fs20EVisual
         filter=node.gameObject.AddComponent<MeshFilter>();
         renderer=node.gameObject.AddComponent<MeshRenderer>();
         var part=target.GetComponentInParent<UnitPart>(true);
-        if(part && Damage!=null)
+        // Keep the exhaust finish outside the fuselage paint list. The
+        // exhaust renderers still follow their original engine owner.
+        if(part && Damage!=null && !name.Contains(" | nozzle_vane_") && !name.Contains(" | swivelDuct3"))
         {
             var state=(DamageMaterial)Damage.GetValue(part);
             if(state==null)return renderer;
@@ -193,7 +195,19 @@ public static class Fs20EVisual
                 if(!native && !bank.TryGetValue("aircraft_structure",out native))
                     throw new InvalidDataException("No native material for "+label);
             }
-            if(label=="Fighter1_nozzle_glow")
+            if(label=="FS20E | stock upper vane" || label=="FS20E | stock lower vane" || label=="FS20E | stock exhaust lip")
+            {
+                // Bind the actual stock Vortex material and its atlas, even if
+                // another FS-20 variant has its own copy of the same shader.
+                if (!Encyclopedia.Lookup.TryGetValue("SmallFighter1", out var definition) ||
+                    !(definition is AircraftDefinition stock) || !stock.unitPrefab)
+                    throw new InvalidDataException("Missing stock FS-20 exhaust donor");
+                var part = label=="FS20E | stock exhaust lip" ? "swivelDuct3" :
+                    (label.Contains("upper") ? "nozzle_vane_upper" : "nozzle_vane_lower");
+                var finish = stock.unitPrefab.GetComponentsInChildren<MeshRenderer>(true).Single(v => v.name==part).sharedMaterial;
+                native = new Material(finish) { name=label };
+            }
+            else if(label=="Fighter1_nozzle_glow")
             {
                 // The hangar does not step JetNozzle.Thrust. Start the native
                 // emission cold on the E before the first live throttle update.
@@ -285,6 +299,41 @@ public static class Fs20EVisual
         filter.sharedMesh=mesh;renderer.sharedMaterials=mats;
     }
 
+    static void FitExhaustFlame(Transform root, MeshFilter glow)
+    {
+        var nozzle = glow.GetComponentInParent<JetNozzle>(true);
+        var stages = (Array)AccessTools.Field(typeof(JetNozzle), "afterburners").GetValue(nozzle);
+        var flames = stages.Cast<object>().Select(stage => (Renderer)AccessTools.Field(stage.GetType(), "flameRenderer")
+            .GetValue(stage)).Distinct();
+        var glowPoints = glow.sharedMesh.vertices.Select(p=>root.InverseTransformPoint(glow.transform.TransformPoint(p))).ToArray();
+        var throat = new Bounds(glowPoints[0], Vector3.zero);
+        foreach (var point in glowPoints) throat.Encapsulate(point);
+        foreach (var flame in flames)
+        {
+            var parent = flame.transform.parent;
+            if (Vector3.Dot(root.forward,parent.forward) < .999f ||
+                Vector3.Dot(root.up,parent.up) < .999f ||
+                Vector3.Dot(root.forward,flame.transform.forward) < .999f)
+                throw new InvalidDataException("FS-20E flame rest orientation");
+            var bounds = flame.localBounds;
+            float front = root.InverseTransformPoint(flame.transform.TransformPoint(bounds.max)).z;
+            float aft = root.InverseTransformPoint(flame.transform.TransformPoint(bounds.min)).z;
+            float join = throat.min.z + .10f;
+            if (join <= aft || front <= join) throw new InvalidDataException("FS-20E flame rest geometry");
+            float length = (join-aft)/(front-aft);
+            const float width = .64f;
+            var offset = new Vector3(throat.center.x*(1f-width), throat.center.y*(1f-width), aft*(1f-length));
+            var scale = new Vector3(width,width,length);
+            // JetNozzle animates the renderer's local scale, so the fit lives
+            // on a visual parent that travels with the native thrust pivot.
+            var pivot = root.InverseTransformPoint(parent.position);
+            var fit = Child(parent,"FS-20E fitted plume");
+            fit.localPosition = parent.InverseTransformPoint(root.TransformPoint(Vector3.Scale(pivot,scale)+offset));
+            fit.localScale = scale;
+            flame.transform.SetParent(fit,false);
+        }
+    }
+
     static bool TandemCabin(string name)
     {
         return name.Contains("tandem cockpit") || name.Contains("panel and controls") ||
@@ -372,6 +421,7 @@ public static class Fs20EVisual
                     if(name.EndsWith("| afterburner_nozzle",StringComparison.Ordinal))
                     {
                         if(levelCount!=1) throw new InvalidDataException("Unexpected duplicate E glow geometry");
+                        FitExhaustFlame(root,filter);
                         levels[1].Add(renderer);levels[2].Add(renderer);
                     }
                     if (level == 0 && TandemCabin(name))
@@ -460,6 +510,9 @@ public sealed class Fs20EGearVisual : MonoBehaviour
 {
     static readonly AccessTools.FieldRef<LandingGear,float> Fold = AccessTools.FieldRefAccess<LandingGear,float>("foldAmount");
     static readonly AccessTools.FieldRef<LandingGear,float> Compression = AccessTools.FieldRefAccess<LandingGear,float>("compressionDistance");
+    static readonly AccessTools.FieldRef<LandingGear,float> Steering = AccessTools.FieldRefAccess<LandingGear,float>("steeringAngle");
+    static readonly AccessTools.FieldRef<LandingGear,Transform[]> NativeWheels = AccessTools.FieldRefAccess<LandingGear,Transform[]>("wheels");
+    static readonly AccessTools.FieldRef<LandingGear,GameObject> NativeUnsprung = AccessTools.FieldRefAccess<LandingGear,GameObject>("unsprung");
     static readonly FieldInfo Doors = AccessTools.Field(typeof(LandingGear),"gearDoors");
     static readonly FieldInfo Cast = AccessTools.Field(typeof(LandingGear),"castPoint");
     static readonly FieldInfo BumpStop = AccessTools.Field(typeof(LandingGear),"bumpStop");
@@ -473,6 +526,13 @@ public sealed class Fs20EGearVisual : MonoBehaviour
     [SerializeField] Quaternion[] closedAngles;
     [SerializeField] float[] doorArcs;
     [SerializeField] bool[] unsprung;
+
+    [SerializeField] Transform[] wheelRotors;
+    [SerializeField] LandingGear[] wheelLegs;
+    [SerializeField] Quaternion[] inverseWheelRest;
+    [SerializeField] bool[] reverseWheelSpin;
+    [SerializeField] LandingGear noseGear;
+    [SerializeField] Transform noseForkSteering, noseWheelSteering;
 
     public void Configure(Aircraft craft,Transform[] n,Vector3[] p,Quaternion[] q)
     {
@@ -496,6 +556,52 @@ public sealed class Fs20EGearVisual : MonoBehaviour
             doorArcs[i]=Quaternion.Angle(closedAngles[i],Quaternion.Euler(door.openAngle));
             if(doorArcs[i]<.01f) throw new InvalidDataException("FS-20E native door has no travel: "+path);
         }
+        ConfigureWheels(gears);
+    }
+
+    void ConfigureWheels(Dictionary<string,LandingGear> gears)
+    {
+        noseGear = gears["gear_F"];
+        wheelRotors = new Transform[3];
+        wheelLegs = new LandingGear[3];
+        inverseWheelRest = new Quaternion[3];
+        reverseWheelSpin = new bool[3];
+        for (int i = 0; i < wheelRotors.Length; i++)
+        {
+            char side = "FLR"[i];
+            var leg = gears[side=='F' ? "gear_F" : $"gear_{side}_sprung"];
+            var source = NativeWheels(leg).Single();
+            string suffix = $"/wheel_{side}";
+            var track = nodes.Single(n => n.name.EndsWith(suffix,StringComparison.Ordinal));
+            var mesh = track.GetComponentsInChildren<MeshFilter>(true)
+                .Single(f => f.sharedMesh.name.EndsWith(suffix,StringComparison.Ordinal));
+            Vector3 center = mesh.transform.TransformPoint(mesh.sharedMesh.bounds.center);
+            var parent = track;
+            if (leg == noseGear)
+            {
+                // Carry the native steering-axis offset into the authored tire's frame.
+                Vector3 steeringCenter = center + NativeUnsprung(leg).transform.position - source.position;
+                noseWheelSteering = WrapRenderers(track,"FS-20E nose wheel steering",steeringCenter);
+                var fork = nodes.Single(n => n.name.EndsWith("/gear_F_unsprung",StringComparison.Ordinal));
+                noseForkSteering = WrapRenderers(fork,"FS-20E nose fork steering",steeringCenter);
+                parent = noseWheelSteering;
+            }
+            wheelRotors[i] = WrapRenderers(parent,$"FS-20E wheel axle {side}",center);
+            wheelLegs[i] = leg;
+            inverseWheelRest[i] = Quaternion.Inverse(source.localRotation);
+            reverseWheelSpin[i] = Vector3.Dot(source.right,track.right) < 0f;
+        }
+    }
+
+    static Transform WrapRenderers(Transform parent, string name, Vector3 position)
+    {
+        var children = Enumerable.Range(0,parent.childCount).Select(parent.GetChild).ToArray();
+        var pivot = new GameObject(name).transform;
+        pivot.gameObject.layer = parent.gameObject.layer;
+        pivot.SetParent(parent,false);
+        pivot.position = position;
+        foreach (var child in children) child.SetParent(pivot,true);
+        return pivot;
     }
 
     void LateUpdate()
@@ -526,6 +632,25 @@ public sealed class Fs20EGearVisual : MonoBehaviour
             node.localRotation=Quaternion.Slerp(rotations[offset+a],rotations[offset+b],frame-a);
             if(unsprung[i] && state==LandingGear.GearState.LockedExtended)
                 node.position+=suspensionAxes[i].up*Compression(leg);
+        }
+        if (noseGear)
+        {
+            // Center the caster by the point where the native gear stops checking tire contact.
+            float steeringWeight = state==LandingGear.GearState.LockedExtended ? 1f : 1f-Mathf.Clamp01(Fold(noseGear)/.2f);
+            var steering = Quaternion.AngleAxis(steeringWeight * Steering(noseGear),Vector3.up);
+            noseWheelSteering.localRotation = steering;
+            noseForkSteering.localRotation = steering;
+        }
+        for (int i = 0; i < wheelRotors.Length; i++)
+        {
+            var rotor = wheelRotors[i];
+            var leg = wheelLegs[i];
+            if (!rotor || !leg) continue;
+            // Read the wheel on this aircraft's cloned leg.
+            var source = NativeWheels(leg)[0];
+            if (!source) continue;
+            Quaternion spin = inverseWheelRest[i] * source.localRotation;
+            rotor.localRotation = reverseWheelSpin[i] ? Quaternion.Inverse(spin) : spin;
         }
     }
 }

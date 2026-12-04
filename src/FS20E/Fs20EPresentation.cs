@@ -134,7 +134,7 @@ namespace Japensou.NuclearOption.Fs20E
             foreach (var owner in display.owners.Where(p => p && !existing.Contains(p)))
             {
                 var layer = new GameObject(owner.name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-                layer.transform.SetParent(background.transform.parent,false);
+                layer.transform.SetParent(background.rectTransform, false);
                 var image = layer.GetComponent<Image>();
                 image.color = new Color(1f,1f,0f,0f);
                 image.raycastTarget = false;
@@ -158,14 +158,16 @@ namespace Japensou.NuclearOption.Fs20E
                 image.preserveAspect = true;
                 var rect = image.rectTransform;
                 var reference = background.rectTransform;
-                rect.SetParent(reference.parent, false);
-                rect.anchorMin = reference.anchorMin;
-                rect.anchorMax = reference.anchorMax;
+                // Initialize reparents the native display to the shared HUD anchor.
+                // Keep every mask inside this display so it retires with its aircraft.
+                rect.SetParent(reference, false);
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = Vector2.one;
                 rect.pivot = reference.pivot;
-                rect.sizeDelta = reference.sizeDelta;
-                rect.anchoredPosition = reference.anchoredPosition;
-                rect.localRotation = reference.localRotation;
-                rect.localScale = reference.localScale;
+                rect.offsetMin = Vector2.zero;
+                rect.offsetMax = Vector2.zero;
+                rect.localRotation = Quaternion.identity;
+                rect.localScale = Vector3.one;
             }
         }
     }

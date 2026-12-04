@@ -34,6 +34,8 @@ public sealed class Fs20EDifferentialThrust : MonoBehaviour
 
         float throttle = ___controlInputs.throttle;
         float yaw = ___controlInputs.yaw;
+        if (___aircraft.TryGetComponent<Fs20EEnvelopeProtection>(out var protection))
+            yaw = protection.GetRequestedYaw(___aircraft, yaw);
         if (!float.IsFinite(throttle) || !float.IsFinite(yaw) ||
             throttle < .2f || Mathf.Abs(yaw) < .02f) return;
 
@@ -60,10 +62,15 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
 {
     const float ReferenceG = 10f;
     const float MaxAlpha = 32f;
+    const float PlayerAxisDeadband = .001f;
+    static readonly AccessTools.FieldRef<ControlsFilter.FlyByWire, float> YawTightness =
+        AccessTools.FieldRefAccess<ControlsFilter.FlyByWire, float>("yawTightness");
     readonly Fs20PitchGovernor governor = new Fs20PitchGovernor();
+    readonly Fs20EPlayerLaw playerLaw = new Fs20EPlayerLaw();
     float pathRateUp;
     Vector3 levelRight;
     float pilotBank, bankWeight;
+    Vector3 pilotDemand;
     [SerializeField] LandingGear leftMain, rightMain;
     [ThreadStatic] static Fs20EEnvelopeProtection rollout;
     const float RecontactSeconds = .5f;
@@ -144,13 +151,22 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
         ResetProtection();
     }
 
-    void HoldBank(ControlInputs inputs, Quaternion rotation, float alpha, float dt)
+    static bool HasPlayerPilot(Aircraft aircraft)
+    {
+        foreach (var pilot in aircraft.pilots)
+            if (pilot && pilot.currentState is PilotPlayerState) return true;
+        return false;
+    }
+
+    internal float GetRequestedYaw(Aircraft aircraft, float stabilizedYaw) =>
+        HasPlayerPilot(aircraft) ? pilotDemand.y : stabilizedYaw;
+
+    void HoldBank(ControlInputs inputs, Quaternion rotation, float alpha, float dt, bool playerSteering)
     {
         float rollDemand = Mathf.Abs(inputs.roll);
-        if (rollDemand >= .04f || Mathf.Abs(inputs.yaw) >= .04f)
+        if (playerSteering || rollDemand >= .04f || Mathf.Abs(inputs.yaw) >= .04f)
         {
-            levelRight = Vector3.zero;
-            bankWeight = 0f;
+            ReleaseBank();
             return;
         }
 
@@ -196,7 +212,13 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
     void ResetProtection()
     {
         governor.Reset();
+        playerLaw.Reset();
         pathRateUp = 0f;
+        ReleaseBank();
+    }
+
+    void ReleaseBank()
+    {
         levelRight = Vector3.zero;
         bankWeight = 0f;
     }
@@ -207,13 +229,17 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
             prefix: new HarmonyMethod(typeof(Fs20EEnvelopeProtection), nameof(BeginRunwayRoll)),
             finalizer: new HarmonyMethod(typeof(Fs20EEnvelopeProtection), nameof(EndRunwayRoll)));
         harmony.Patch(AccessTools.Method(typeof(ControlsFilter), "Filter"),
-            prefix: new HarmonyMethod(typeof(Fs20EEnvelopeProtection), nameof(Prepare)));
+            prefix: new HarmonyMethod(typeof(Fs20EEnvelopeProtection), nameof(Prepare)),
+            postfix: new HarmonyMethod(typeof(Fs20EEnvelopeProtection), nameof(AllocateYaw)));
     }
 
-    static void Prepare(ControlsFilter __instance, ControlInputs __0, Rigidbody __2, bool __4, Aircraft ___aircraft,
-        float ___minSpeed, float ___minAlt)
+    static void Prepare(ControlsFilter __instance, ControlInputs __0, Vector3 __1, Rigidbody __2, bool __4, Aircraft ___aircraft,
+        float ___minSpeed, float ___minAlt, out float __state)
     {
+        __state = 0f;
         if (!___aircraft || !___aircraft.TryGetComponent<Fs20EEnvelopeProtection>(out var protection)) return;
+        bool player = HasPlayerPilot(___aircraft);
+        protection.pilotDemand = player ? __1 : Vector3.zero;
         // The gear can be down during an assisted flare or go-around. Keep
         // the same envelope in the air and leave ground rotation to the game.
         if (__2 && protection == rollout)
@@ -222,7 +248,7 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
             return;
         }
         bool groundRoll = ___aircraft.gearDeployed && !(bool)Fs20Tuning.Airborne.GetValue(___aircraft);
-        if (!__4 || !__instance.GetFlyByWire().Enabled || !__2 || groundRoll ||
+        if ((!__4 && !player) || !__instance.GetFlyByWire().Enabled || !__2 || groundRoll ||
             ___aircraft.speed < ___minSpeed || ___aircraft.radarAlt < ___minAlt)
         {
             protection.ResetProtection();
@@ -230,7 +256,8 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
         }
 
         Vector3 flow = __2.velocity - ___aircraft.GetWindVelocity();
-        Vector3 localFlow = Quaternion.Inverse(__2.rotation) * flow;
+        var inverse = Quaternion.Inverse(__2.rotation);
+        Vector3 localFlow = inverse * flow;
         float speed = flow.magnitude;
         if (!float.IsFinite(speed) || speed < 30f || localFlow.z <= 0f)
         {
@@ -250,7 +277,7 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
         float dt = Time.fixedDeltaTime;
 
         // Track the flight path and ease the rate command toward the AoA limit.
-        Vector3 localAcceleration = Quaternion.Inverse(__2.rotation) * acceleration;
+        Vector3 localAcceleration = inverse * acceleration;
         float longitudinalSpeedSquared = localFlow.y * localFlow.y + localFlow.z * localFlow.z;
         float pathRate = (localFlow.z * localAcceleration.y - localFlow.y * localAcceleration.z) /
             Mathf.Max(900f, longitudinalSpeedSquared);
@@ -258,9 +285,49 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
         float incidenceRate = pitchRate - protection.pathRateUp;
         float incidenceError = (MaxAlpha - alpha) * Mathf.Deg2Rad;
         float rateCeiling = protection.pathRateUp + .95f * incidenceError - .25f * incidenceRate;
-        protection.HoldBank(__0, __2.rotation, alpha, dt);
-        __0.pitch = protection.governor.Step(__0.pitch, speed, normalG, alpha, limit, MaxAlpha,
+        float demand = __0.pitch;
+        if (player)
+        {
+            Vector3 angular = inverse * __2.angularVelocity;
+            rateCeiling = protection.playerLaw.ObserveIncidence(localFlow, localAcceleration, angular, alpha, MaxAlpha, dt);
+            bool gearUp = !___aircraft.gearDeployed;
+            if (__4 && gearUp)
+                demand = Fs20EPlayerLaw.PitchDemand(demand, speed, ___aircraft.airDensity, limit, gravityG, normalG, fullRate, localFlow);
+            __state = protection.playerLaw.CoordinateYaw(localFlow, angular, inverse * Physics.gravity,
+                __4 && gearUp && Mathf.Abs(__1.y) <= PlayerAxisDeadband, dt);
+        }
+        else protection.playerLaw.Reset();
+
+        // Track available pull authority even in manual flight. Limiting the
+        // stick amplitude itself makes input pick-up depend on the last pull.
+        float governed = protection.governor.Step(player ? -1f : demand, speed, normalG, alpha, limit, MaxAlpha,
             dt, fullRate / limit, pitchRate, gravityG, alongFlow, alphaRateCeiling: rateCeiling);
-        Fs20Tuning.TrackProtection(__instance, ___aircraft, normalG, alpha, limit, MaxAlpha, 1f, protection.governor.LoadRate);
+        if (!__4)
+        {
+            protection.ReleaseBank();
+            return;
+        }
+
+        // Inputs here have already passed the game's input-device dead zones.
+        bool playerSteering = player && (Mathf.Abs(__1.y) > PlayerAxisDeadband || Mathf.Abs(__1.z) > PlayerAxisDeadband);
+        protection.HoldBank(__0, __2.rotation, alpha, dt, playerSteering);
+        // The pilot asks for a maneuver. Reduce its magnitude near the limit;
+        // leave the native rate loop to brake the actual rotation.
+        __0.pitch = player ? Mathf.Max(demand, Mathf.Min(0f, governed)) : governed;
+        // In player flight the rate ceiling already handles incidence. Adding
+        // a second AoA correction to native trim causes a dive on FA re-entry.
+        float trimAlpha = player ? Mathf.Min(alpha, MaxAlpha) : alpha;
+        Fs20Tuning.TrackProtection(__instance, ___aircraft, normalG, trimAlpha, limit, MaxAlpha, 1f, protection.governor.LoadRate);
+    }
+
+    static void AllocateYaw(ControlsFilter __instance, ControlInputs __0, float __state)
+    {
+        if (__state == 0f) return;
+        var fbw = __instance.GetFlyByWire();
+        // Add the coordinated rate to the native yaw loop's output. The same
+        // input drives the attached rudders and the nozzles still able to vector.
+        // Keep the pilot's own yaw and throttle available to the engine mixer.
+        float correction = __state * YawTightness(fbw) * fbw.GetRemapFactor();
+        __0.yaw = Mathf.Clamp(__0.yaw + Mathf.Clamp(correction, -.45f, .45f), -1f, 1f);
     }
 }
