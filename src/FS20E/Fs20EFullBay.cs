@@ -8,6 +8,19 @@ using Object = UnityEngine.Object;
 
 internal static class Fs20EFullBay
 {
+    internal const string GroupName = "Full internal bay";
+    private const string MountPrefix = "JP_FS20E_FULL_";
+
+    internal static bool IsCombinedMount(WeaponMount mount) =>
+        mount && mount.jsonKey != null && mount.jsonKey.StartsWith(MountPrefix, StringComparison.Ordinal);
+
+    internal static bool IsDedicatedGroup(HardpointSet group)
+    {
+        if (group?.name != GroupName || group.hardpoints?.Count != 1) return false;
+        var anchor = group.hardpoints[0]?.transform;
+        return anchor && anchor.TryGetComponent<Fs20EFullBayStation>(out _);
+    }
+
     sealed class Layout
     {
         public string label, donor;
@@ -25,6 +38,8 @@ internal static class Fs20EFullBay
         if (bays.Length != 2) throw new InvalidDataException("FS-20E bay groups missing");
         var reference = bays[0].hardpoints[0];
         var anchor = new GameObject("FS-20E full bay inventory").transform;
+        // The native preview can reparent parts while keeping the hardpoint's anchor.
+        anchor.gameObject.AddComponent<Fs20EFullBayStation>();
         anchor.SetParent(reference.part.transform, false);
         anchor.SetPositionAndRotation(plane.transform.position, plane.transform.rotation);
         var point = new Hardpoint {
@@ -37,7 +52,7 @@ internal static class Fs20EFullBay
         var pylons = HarmonyLib.AccessTools.Field(typeof(Hardpoint), "pylonOptions");
         pylons.SetValue(point, Array.CreateInstance(pylons.FieldType.GetElementType(), 0));
         var group = new HardpointSet {
-            name = "Full internal bay", hardpoints = new List<Hardpoint> { point },
+            name = GroupName, hardpoints = new List<Hardpoint> { point },
             weaponOptions = new List<WeaponMount> { null },
             precludingHardpointSets = bays.Select(s => (byte)Array.IndexOf(sets,s)).ToList()
         };
@@ -54,7 +69,7 @@ internal static class Fs20EFullBay
 
     static WeaponMount Register(Encyclopedia encyclopedia, Layout layout)
     {
-        string key = "JP_FS20E_FULL_" + layout.donor;
+        string key = MountPrefix + layout.donor;
         if (Encyclopedia.WeaponLookup.TryGetValue(key,out var existing)) return existing;
         if (!Encyclopedia.WeaponLookup.TryGetValue(layout.donor, out var donor))
             donor = Resources.FindObjectsOfTypeAll<WeaponMount>().FirstOrDefault(w => w.jsonKey == layout.donor);
@@ -101,6 +116,7 @@ internal static class Fs20EFullBay
     }
 }
 
+public sealed class Fs20EFullBayStation : MonoBehaviour { }
 
 public sealed class Fs20EFullBayRound : MonoBehaviour
 {

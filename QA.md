@@ -12,6 +12,8 @@ The integrated wing baseline confirmed about 10.32 m on all three FS-20E visual 
 
 The integrated FS-20E MFD reproduces the DLL tested offline in the pilot seat. The checks covered EO and IR in the tactical viewport, radar restoration, left and right bay counts, and metric and imperial readouts. The internal instrument atlas is 2172 × 1629 pixels and the tactical output is 1024 × 512 pixels.
 
+The preset correction was tested offline with LoadoutPresets 1.0.0 and the F-22E Strike Raptor 1.0.5. The previous DLL allowed FS-20E combined packages to enter other stations through preset import. The corrected DLL rejected them on the F-22E and in the FS-20E's standard inner bay. In the native spawn test the F-22E stayed empty at the incompatible station, and the FS-20E mounted the same package in Full internal bay.
+
 # FS-20 Vortex Family 0.7.6.4
 
 - **FS-20E flight controls.** Pitch blends from a rate command at low speed into a mass-adjusted G command as dynamic pressure rises. Matched filtering helps settle sustained pulls. Roll and sideslip measurements feed the yaw assistance, and pedal input takes priority immediately.

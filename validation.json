@@ -1,7 +1,7 @@
 {
   "version": "0.7.6.5",
   "runtime": "Nuclear Option 0.34.6, offline",
-  "dllSha256": "0cf2d588c90a773b3faa4e2b648cf6ab55f67526a65c85e97a2b27486962c3fb",
+  "dllSha256": "4adb044f3afed8471f723d44a88919b7ef027294743e281dec9c1663717c9a26",
   "fq20a": {
     "observations": [
       {
@@ -293,6 +293,103 @@
       512
     ],
     "storesView": "Front silhouette with separate bay counts",
-    "nativeFq20AndPricingMethodsPreserved": 133
+    "nativeFq20AndPricingMethodsPreserved": 133,
+    "testedDllSha256": "0cf2d588c90a773b3faa4e2b648cf6ab55f67526a65c85e97a2b27486962c3fb"
+  },
+  "combinedBayPresetScope": {
+    "loadoutPresets": "1.0.0",
+    "f22e": "1.0.5",
+    "baseline": [
+      {
+        "aircraft": "F-22E Strike Raptor",
+        "slot": "Heater Bays",
+        "mount": "MMR-S3 x10",
+        "catalogueContainsMount": true,
+        "selected": true,
+        "allowed": false,
+        "fixedBuild": false
+      },
+      {
+        "aircraft": "F-22E Strike Raptor",
+        "slot": "Internal Gun",
+        "mount": "Tusko-B (HE) x2",
+        "catalogueContainsMount": true,
+        "selected": true,
+        "allowed": false,
+        "fixedBuild": false
+      },
+      {
+        "aircraft": "FS-20E Strike Vortex",
+        "slot": "Weapon Bays (inner)",
+        "mount": "MMR-S3 x10",
+        "catalogueContainsMount": true,
+        "selected": true,
+        "allowed": false,
+        "fixedBuild": false
+      },
+      {
+        "aircraft": "FS-20E Strike Vortex",
+        "slot": "Full internal bay",
+        "mount": "MMR-S3 x10",
+        "catalogueContainsMount": true,
+        "selected": true,
+        "allowed": true,
+        "fixedBuild": false
+      }
+    ],
+    "corrected": [
+      {
+        "aircraft": "F-22E Strike Raptor",
+        "slot": "Heater Bays",
+        "mount": "MMR-S3 x10",
+        "catalogueContainsMount": false,
+        "selected": false,
+        "allowed": false,
+        "fixedBuild": true
+      },
+      {
+        "aircraft": "F-22E Strike Raptor",
+        "slot": "Internal Gun",
+        "mount": "Tusko-B (HE) x2",
+        "catalogueContainsMount": false,
+        "selected": false,
+        "allowed": false,
+        "fixedBuild": true
+      },
+      {
+        "aircraft": "FS-20E Strike Vortex",
+        "slot": "Weapon Bays (inner)",
+        "mount": "MMR-S3 x10",
+        "catalogueContainsMount": false,
+        "selected": false,
+        "allowed": false,
+        "fixedBuild": true
+      },
+      {
+        "aircraft": "FS-20E Strike Vortex",
+        "slot": "Full internal bay",
+        "mount": "MMR-S3 x10",
+        "catalogueContainsMount": true,
+        "selected": true,
+        "allowed": true,
+        "fixedBuild": true
+      }
+    ],
+    "nativeMount": [
+      {
+        "aircraft": "F-22E Strike Raptor",
+        "slot": "Heater Bays",
+        "mount": "MMR-S3 x10",
+        "mounted": false,
+        "allowed": false
+      },
+      {
+        "aircraft": "FS-20E Strike Vortex",
+        "slot": "Full internal bay",
+        "mount": "MMR-S3 x10",
+        "mounted": true,
+        "allowed": true
+      }
+    ]
   }
 }

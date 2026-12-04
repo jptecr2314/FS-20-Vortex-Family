@@ -53,11 +53,78 @@ internal static class Fs20ELoadouts
     // Seed each supplied preset once, preserving edits, deletions, and the active preset.
     internal static void Install(Harmony harmony)
     {
+        harmony.PatchAll(typeof(ScopeOptions));
+        harmony.PatchAll(typeof(ScopePresetSelection));
+        harmony.PatchAll(typeof(ScopeSavedLoadout));
+        harmony.PatchAll(typeof(ScopeHangarRequest));
+        harmony.PatchAll(typeof(ScopeMountedLoadout));
         harmony.Patch(AccessTools.Method(typeof(Hardpoint),nameof(Hardpoint.SpawnMount)),
             prefix:new HarmonyMethod(typeof(Fs20ELoadouts),nameof(FitEModel)) {priority=Priority.Last});
         var io = AccessTools.TypeByName("LoadoutPresets.PresetIO");
         if (io == null) return;
         harmony.Patch(AccessTools.Method(io,"ListPresets"), prefix:new HarmonyMethod(typeof(Fs20ELoadouts),nameof(SeedMenu)));
+    }
+
+    private static void ExcludeCombinedOptions(HardpointSet group)
+    {
+        var options = group?.weaponOptions;
+        if (options != null && options.Exists(Fs20EFullBay.IsCombinedMount) && !Fs20EFullBay.IsDedicatedGroup(group))
+            group.weaponOptions = options.FindAll(mount => !Fs20EFullBay.IsCombinedMount(mount));
+    }
+
+    private static void ScopeCombinedLoadout(WeaponManager manager, Loadout loadout)
+    {
+        var groups = manager ? manager.hardpointSets : null;
+        var weapons = loadout?.weapons;
+        if (groups == null || weapons == null) return;
+
+        for (int i = 0; i < weapons.Count; i++)
+            if (Fs20EFullBay.IsCombinedMount(weapons[i]) &&
+                (i >= groups.Length || !Fs20EFullBay.IsDedicatedGroup(groups[i])))
+                weapons[i] = null;
+    }
+
+    [HarmonyPatch(typeof(WeaponSelector), "PopulateOptions")]
+    private static class ScopeOptions
+    {
+        [HarmonyPriority(Priority.Last)]
+        private static void Prefix(HardpointSet __2) => ExcludeCombinedOptions(__2);
+    }
+
+    [HarmonyPatch(typeof(WeaponSelector), nameof(WeaponSelector.SetValue))]
+    private static class ScopePresetSelection
+    {
+        [HarmonyPriority(Priority.First)]
+        private static void Prefix(HardpointSet ___hardpointSet, ref WeaponMount __0)
+        {
+            // Preset importers can append globally resolved mounts without rebuilding the dropdown first.
+            if (!Fs20EFullBay.IsCombinedMount(__0) || Fs20EFullBay.IsDedicatedGroup(___hardpointSet)) return;
+            ExcludeCombinedOptions(___hardpointSet);
+            __0 = null;
+        }
+    }
+
+    [HarmonyPatch(typeof(SavedLoadout), nameof(SavedLoadout.CreateLoadout), new[] { typeof(WeaponManager) })]
+    private static class ScopeSavedLoadout
+    {
+        private static void Postfix(WeaponManager __0, Loadout __result) => ScopeCombinedLoadout(__0, __result);
+    }
+
+    [HarmonyPatch(typeof(Airbase), nameof(Airbase.TrySpawnAircraft))]
+    private static class ScopeHangarRequest
+    {
+        private static void Prefix(AircraftDefinition __1, Loadout __3)
+        {
+            var manager = __1 && __1.unitPrefab ? __1.unitPrefab.GetComponent<Aircraft>()?.weaponManager : null;
+            ScopeCombinedLoadout(manager, __3);
+        }
+    }
+
+    [HarmonyPatch(typeof(WeaponManager), nameof(WeaponManager.SpawnWeapons))]
+    private static class ScopeMountedLoadout
+    {
+        private static void Prefix(WeaponManager __instance, Aircraft ___aircraft) =>
+            ScopeCombinedLoadout(__instance, ___aircraft ? ___aircraft.loadout : null);
     }
 
     // The family resolves left and right prefabs in its prefix. Place those
