@@ -13,9 +13,9 @@ namespace Japensou.NuclearOption.VortexConventional
     {
         private static ConfigEntry<bool>[] entries;
         private static Action changed;
-        private static byte localMask = Fs20VariantPolicy.All;
-        internal static byte LocalMask => localMask;
-        internal static byte EffectiveMask => Fs20Multiplayer.VariantMask;
+        private static ushort localMask = Fs20VariantPolicy.All;
+        internal static ushort LocalMask => localMask;
+        internal static ushort EffectiveMask => Fs20Multiplayer.VariantMask;
         internal static bool Enabled(AircraftDefinition definition) => Fs20VariantPolicy.Enabled(EffectiveMask, definition == null ? null : definition.jsonKey);
         internal static bool Selectable(AircraftDefinition definition, Player player) => Enabled(definition) || Owns(player, definition);
         private static bool Owns(Player player, AircraftDefinition definition) => player != null && definition != null && player.OwnsAirframe(definition, true);
@@ -33,7 +33,7 @@ namespace Japensou.NuclearOption.VortexConventional
         }
         private static void ReadMask()
         {
-            byte mask=0;for(int i=0;i<entries.Length;i++)if(entries[i].Value)mask|=(byte)(1<<i);
+            ushort mask=0;for(int i=0;i<entries.Length;i++)if(entries[i].Value)mask|=(ushort)(1<<i);
             localMask=mask;
         }
         private static void OnChanged(object sender, EventArgs args) { ReadMask();changed?.Invoke(); }

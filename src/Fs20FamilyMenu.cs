@@ -61,13 +61,11 @@ namespace Japensou.NuclearOption.VortexConventional
 
             foreach (string key in new[]
             {
-                "JP_FS20_A", "JP_FS20_AHS",
+                "JP_FS20_A", "JP_FS20_AHS", Fq20Airframe.Key,
                 "SmallFighter1",
                 "JP_FS20_CTOL", "JP_FS20_CHS",
                 Fs20EPlugin.Key, "JP_FS20_T", "JP_FS20_NA"
-            }
-
-            )
+            })
             {
                 var model = buttons.FirstOrDefault(b => b.definition?.jsonKey == key);
                 if (model != null && Fs20VariantAvailability.Selectable(model.definition,localPlayer))

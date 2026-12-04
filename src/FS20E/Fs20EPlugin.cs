@@ -84,6 +84,7 @@ public static class Fs20EPlugin
                 maxSpeed = info.maxSpeed, stallSpeed = info.stallSpeed, maneuverability = info.maneuverability
             };
             ((Unit)aircraft).definition = definition;
+            definition.aircraftInfo.emptyWeight += FitCompactWing(aircraft);
             Fs20EVisual.Apply(prefab);
             Fs20ECrew.ConfigureCrew(aircraft);
             Fs20EPilotPanel.Configure(aircraft);
@@ -119,5 +120,55 @@ public static class Fs20EPlugin
             Object.Destroy(holder);
             throw;
         }
+    }
+
+    static float FitCompactWing(Aircraft aircraft)
+    {
+        const float rootStation = 2.8f;
+        const float halfSpan = 4.6574888f;
+        const float extension = .5f;
+        const float innerStation = 2.9f;
+        const float outerStation = 4.1f;
+        const float tipStation = 5.2f;
+        var root = aircraft.transform;
+        var positions = new[] {
+            (name: "Inner wing pylons", x: innerStation),
+            (name: "Outer wing pylons", x: outerStation),
+            (name: "Wingtip rails", x: tipStation)
+        }.SelectMany(station => aircraft.weaponManager.hardpointSets.Single(s => s.name == station.name)
+            .hardpoints.Select(point => {
+                var position = root.InverseTransformPoint(point.transform.position);
+                position.x = Mathf.Sign(position.x) * station.x;
+                return (point.transform, position);
+            })).ToArray();
+
+        Vector3 Widen(Vector3 point)
+        {
+            point.x += Mathf.Sign(point.x) * Mathf.Max(0f, Mathf.Abs(point.x) - rootStation)
+                * extension / (halfSpan - rootStation);
+            return point;
+        }
+
+        Vector3 RigidOffset(Transform node, Vector3 point)
+        {
+            float span = node.name.StartsWith("navLight", StringComparison.Ordinal) ? extension :
+                node.name == "pylon_LL" || node.name == "pylon_RR" ? outerStation - 4.066f : innerStation - 2.56683f;
+            return new Vector3(Mathf.Sign(point.x) * span, 0f, 0f);
+        }
+
+        float before = root.GetComponentsInChildren<UnitPart>(true).Sum(part => part.mass);
+        // The authoring resource supplies the three display LODs. This pass
+        // brings the donor's pivots, native aerodynamic parts and collision
+        // meshes into the same coordinate system before binding that resource.
+        foreach (string side in new[] { "L", "R" })
+            foreach (string path in new[] { "wing1a_" + side, "engine/wing1b_" + side })
+            {
+                var branch = root.Find(path);
+                if (!branch) throw new InvalidOperationException("Incomplete FS-20E wing rig: " + path);
+                Fs20Geometry.Deform(root, branch, Widen, true, RigidOffset, scaleWingMass: true);
+            }
+        foreach (var station in positions)
+            station.transform.position = root.TransformPoint(station.position);
+        return root.GetComponentsInChildren<UnitPart>(true).Sum(part => part.mass) - before;
     }
 }

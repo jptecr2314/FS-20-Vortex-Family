@@ -18,9 +18,9 @@ namespace Japensou.NuclearOption.VortexConventional
             var encyclopedia = Encyclopedia.i;
             if (encyclopedia == null || Encyclopedia.Lookup == null || Encyclopedia.WeaponLookup == null || encyclopedia.IndexLookup == null ||
                 !Encyclopedia.Lookup.ContainsKey("JP_FS20_CHS") || !Encyclopedia.Lookup.ContainsKey("JP_FS20_CTOL") || !Encyclopedia.Lookup.ContainsKey(Fs20AHSAirframe.Key) || !Encyclopedia.Lookup.ContainsKey(Fs20AirframeA.Key) || !Encyclopedia.Lookup.ContainsKey(Fs20TAirframe.Key) || !Encyclopedia.Lookup.ContainsKey(Fs20NAAirframe.Key) ||
-                !Encyclopedia.WeaponLookup.ContainsKey(Fs20AugerMount.Key))
+                !Encyclopedia.Lookup.ContainsKey(Fq20Airframe.Key) || !Encyclopedia.WeaponLookup.ContainsKey(Fs20AugerMount.Key))
                 throw new InvalidOperationException("FS-20 aircraft and weapon definitions are not ready.");
-            var text = new StringBuilder("FS20/network/4/0.7.6.4/A AHS B C CHS T NA E\n");
+            var text = new StringBuilder("FS20/network/5/0.7.6.5/A AHS B C CHS T NA E FQ-20A\n");
             text.Append("paint-catalog:").Append(Fs20PreparedLiveries.Signature()).Append("\n");
             using (var hash = SHA256.Create())
             {
@@ -45,7 +45,7 @@ namespace Japensou.NuclearOption.VortexConventional
                     {
                         var identity = unit.unitPrefab.GetComponent<NetworkIdentity>();
                         if (identity != null) text.Append(':').Append(identity.PrefabHash);
-                        if (unit.jsonKey == "JP_FS20_CTOL" || unit.jsonKey == "JP_FS20_CHS" || unit.jsonKey == Fs20AirframeA.Key || unit.jsonKey == Fs20AHSAirframe.Key || unit.jsonKey == Fs20TAirframe.Key || unit.jsonKey == Fs20NAAirframe.Key)
+                        if (unit.jsonKey == "JP_FS20_CTOL" || unit.jsonKey == "JP_FS20_CHS" || unit.jsonKey == Fs20AirframeA.Key || unit.jsonKey == Fs20AHSAirframe.Key || unit.jsonKey == Fs20TAirframe.Key || unit.jsonKey == Fs20NAAirframe.Key || unit.jsonKey == Fq20Airframe.Key)
                         {
                             var parts = unit.unitPrefab.GetComponentsInChildren<UnitPart>(true);
                             if (parts.Length > 255) throw new InvalidOperationException("FS-20 exceeds the native byte part-index limit.");

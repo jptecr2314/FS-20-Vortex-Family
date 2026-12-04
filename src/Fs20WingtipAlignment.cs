@@ -32,7 +32,7 @@ namespace Japensou.NuclearOption.VortexConventional
             string key = aircraft.definition == null ? null : aircraft.definition.jsonKey;
             // The native call supplies the authoritative aircraft and point. Physics
             // can reparent the wing owner; do not infer ownership from its ancestors.
-            if ((key != "JP_FS20_A" && key != "JP_FS20_AHS" && key != "JP_FS20_CTOL" && key != "JP_FS20_CHS") || aircraft.GetComponent<Fs20ExtraWingStations>() == null || group == null || group.name != "Wingtip rails" || !missile.transform.IsChildOf(point.transform)) return false;
+            if ((key != "JP_FS20_A" && key != "JP_FS20_AHS" && key != Fq20Airframe.Key && key != "JP_FS20_CTOL" && key != "JP_FS20_CHS") || aircraft.GetComponent<Fs20ExtraWingStations>() == null || group == null || group.name != "Wingtip rails" || !missile.transform.IsChildOf(point.transform)) return false;
             Bounds before;
             if (!TryBounds(missile.transform, point.transform, out before)) return false;
             var position = missile.transform.position; var rotation = missile.transform.rotation;

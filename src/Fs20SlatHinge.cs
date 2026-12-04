@@ -10,10 +10,11 @@ namespace Japensou.NuclearOption.VortexConventional
         [SerializeField] internal Vector3 Axis;
         [SerializeField] internal Quaternion ClosedRotation;
 
-        internal static Vector3 MappedAxis(Vector3 pivot, Vector3 axis, float start, float end)
+        internal static Vector3 MappedAxis(Vector3 pivot, Vector3 axis, float start, float end,
+            Func<Vector3, Vector3> map)
         {
-            Vector3 a = Fs20Geometry.Widen(pivot + axis * start);
-            Vector3 b = Fs20Geometry.Widen(pivot + axis * end);
+            Vector3 a = map(pivot + axis * start);
+            Vector3 b = map(pivot + axis * end);
             if ((b - a).sqrMagnitude < 0.000001f)
                 throw new InvalidOperationException("FS-20C slat hinge has no span.");
             return (b - a).normalized;

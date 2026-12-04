@@ -53,11 +53,12 @@ namespace Japensou.NuclearOption.VortexConventional
         private static bool serverOnline, serverStock;
         private static readonly HashSet<INetworkPlayer> serverAdmissions = new HashSet<INetworkPlayer>();
         private static readonly HashSet<INetworkPlayer> clientAdmissions = new HashSet<INetworkPlayer>();
-        private static byte serverFlaps, serverVariants = Fs20VariantPolicy.All;
+        private static byte serverFlaps;
+        private static ushort serverVariants = Fs20VariantPolicy.All;
         private static string notice;
         internal static bool SessionActive => serverOnline || clientPolicy.Active;
         internal static bool ClientAccepted => clientPolicy.Active;
-        internal static byte VariantMask => serverOnline ? serverVariants : clientPolicy.Active ? clientPolicy.Variants : Fs20VariantAvailability.LocalMask;
+        internal static ushort VariantMask => serverOnline ? serverVariants : clientPolicy.Active ? clientPolicy.Variants : Fs20VariantAvailability.LocalMask;
         internal static bool Accepted(INetworkPlayer player) => player.IsHost || (serverOnline && peers.TryGetValue(player, out var p) && p.Accepted);
 
         internal static void Install(Harmony harmony, ManualLogSource log)

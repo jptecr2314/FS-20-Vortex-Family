@@ -1,6 +1,6 @@
 # Multiplayer regression tests
 
-The local variant-options revision uses protocol 4 and 53-byte compatibility packets. Compile the policy tests with `Fs20VariantPolicy.cs` as well as `Fs20NetworkPolicy.cs`. `../variant-options/TestVariantPolicy.cs` covers the eight-bit host policy, all subsets and changed-mask acknowledgements. Real configuration/native command/UI/in-memory Mirage tests were performed in a separate private fixture; none of these tests proves a two-PC Steam session.
+The FQ-20A candidate uses protocol 5 and 54-byte compatibility packets. Compile the policy tests with `Fs20VariantPolicy.cs` as well as `Fs20NetworkPolicy.cs`. `../variant-options/TestVariantPolicy.cs` covers all 512 nine-variant host selections and changed-mask acknowledgements. A separate native Steam session is needed to exercise discovery, admission and simulation together.
 
 `TestAssemblyFingerprint.cs` compiles alongside the production
 `src/Multiplayer/Fs20AssemblyFingerprint.cs`. Supply two different managed DLLs

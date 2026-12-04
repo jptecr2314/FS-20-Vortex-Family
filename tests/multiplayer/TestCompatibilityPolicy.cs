@@ -74,7 +74,7 @@ internal static class Fs20MultiplayerPolicyTests
             Check(copy.Encode().SequenceEqual(message.Encode()), "Packet did not round-trip.");
             for (int size = 0; size < Fs20CompatibilityMessage.Length; size++) Invalid(() => Fs20CompatibilityMessage.Decode(new byte[size]));
             Invalid(() => Fs20CompatibilityMessage.Decode(new byte[Fs20CompatibilityMessage.Length+1]));
-            foreach (int position in new[] { 1, 2, 3, 52 }) { var bytes = message.Encode();bytes[position] = 255;Invalid(() => Fs20CompatibilityMessage.Decode(bytes)); }
+            foreach (int position in new[] { 1, 2, 3, 53 }) { var bytes = message.Encode();bytes[position] = 255;Invalid(() => Fs20CompatibilityMessage.Decode(bytes)); }
             var before = new Fs20NetworkPolicy.Peer(Digest);
             Check(before.Hello(Fs20NetworkPolicy.Protocol, Digest) && !before.Offer(Nonce, true, 0), "Offer bypassed native authentication.");
             Check(!before.Acknowledge(Fs20NetworkPolicy.Protocol, Digest, Nonce, true, 0) && !before.Accepted, "ACK bypassed native authentication.");

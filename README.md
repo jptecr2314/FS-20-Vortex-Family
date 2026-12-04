@@ -1,16 +1,18 @@
-# FS-20 Vortex Family 0.7.6.4
+# FS-20 Vortex Family 0.7.6.5
 
-Open the FS-20 tile in the aircraft selector to choose from eight variants. The FS-20E Strike Vortex joins the family as a twin-engine, two-seat runway aircraft with canards and an internal bay. All eight variants come in the same download.
+Open the FS-20 tile in the aircraft selector to choose from nine variants. The FQ-20A is an uncrewed FS-20A with the original canopy and ejection seat. A compact articulated camera mounts to the seat's headrest and tracks the local view. Pitch uses a rate command independent of G load. The airframe remains subject to native damage and part separation.
+
+Use the game's Eject command to leave the FQ-20A and return to the map, including during a control-link interruption. The canopy and camera stay attached. In offline play or when flying as the host, the game's AI keeps an intact FQ-20A airborne after you leave. An aircraft with damage is abandoned in flight. A parked aircraft at a nearby friendly airbase returns to inventory.
 
 The E includes 25 complete internal-bay loadouts in addition to its four existing presets. Mission restrictions still apply. If upgrading from the private standalone E, disable that separate plugin before loading the integrated family.
 
-**Fuel efficiency.** Open F1 > FS-20 Vortex Family > Fuel to adjust all mod variants together or tune the A, AHS, C, CHS, T, NA and E individually. Each control defaults to 100% and ranges from 25% to 200%. The two efficiencies multiply. With the general setting at 100%, setting the C to 50% doubles its fuel burn, including afterburner. The stock B keeps its original rates. Multiplayer players should match settings manually.
+**Fuel efficiency.** Open F1 > FS-20 Vortex Family > Fuel to adjust all mod variants together or tune each one individually. Each control defaults to 100% and ranges from 25% to 200%. The two efficiencies multiply. With the general setting at 100%, setting the C to 50% doubles its fuel burn, including afterburner. The stock B keeps its original rates. Multiplayer players should match settings manually.
 
 **Carrier hook.** Fixed sparks and scraping audio on stationary hook contact for the C, CHS and NA. The effect still plays when the hook slides across a solid surface.
 
 ## Selectable variants
 
-With BepInEx Configuration Manager, open **F1 > FS-20 Vortex Family > Variants** to choose which aircraft are available for new purchases, reservations and AI selection. All eight start enabled. You can still fly or sell aircraft you already own.
+With BepInEx Configuration Manager, open **F1 > FS-20 Vortex Family > Variants** to choose which aircraft are available for new purchases, reservations and AI selection. All nine start enabled. You can still fly or sell aircraft you already own.
 
 Offline changes update the selector immediately. Multiplayer uses the host's selection when the session starts. Host and clients need the same family version. Each client keeps its own settings for later offline games and hosted sessions.
 
@@ -18,6 +20,7 @@ Offline changes update the selector immediately. Multiplayer uses the host's sel
 |---|---|---:|
 | A | Runway aircraft, original wings and extra internal fuel | 75 million |
 | AHS | A-derived runway aircraft with all-moving horizontal stabilators | 77 million |
+| FQ-20A | Uncrewed A with an articulated camera on the original seat | 80 million |
 | B | Original native VTOL aircraft | 90 million |
 | C | Wider-wing conventional aircraft with arresting hook | 105 million |
 | CHS | C-derived carrier-capable aircraft with horizontal stabilators | 107 million |

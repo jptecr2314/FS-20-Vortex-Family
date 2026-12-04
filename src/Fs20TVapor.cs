@@ -193,6 +193,8 @@ namespace Japensou.NuclearOption.VortexConventional
             AddTrailingCoverage(root,result,material,donors[0].particles);
             ShareVaporFields(result);
             FitWingChords(root,result);
+            if (familyKey == Fs20EPlugin.Key)
+                AddCanardVapor(root, result, material, donors[0].particles);
             foreach(var layer in result)foreach(var shape in layer.SheetShapes)shape.VolumeSkin.Apply(false,true);
             var controller=root.gameObject.AddComponent<Fs20TVapor>();controller.family=familyKey;
             controller.layers=result.ToArray();controller.aircraft=root.GetComponent<Aircraft>();
@@ -255,6 +257,38 @@ namespace Japensou.NuclearOption.VortexConventional
                     Fs20VaporSheet.Join(layer,main,root,false);
                     layers.Add(layer);
                 }finally{Release(mesh);}
+            }
+        }
+
+        private static void AddCanardVapor(Transform root, List<Layer> layers, Material material, ParticleSystem donor)
+        {
+            var canards = root.GetComponentsInChildren<Fs20ENativeCanard>(true);
+            if (canards.Length != 2)
+                throw new InvalidOperationException("FS-20E vapor needs both native canards.");
+
+            foreach (var canard in canards)
+            {
+                var part = canard.GetComponent<AeroPart>();
+                var frame = part.GetLiftTransform();
+                var skin = frame.GetComponentsInChildren<MeshFilter>(true)
+                    .SingleOrDefault(filter => filter.sharedMesh &&
+                        filter.sharedMesh.name.StartsWith("FS-20E ", StringComparison.Ordinal) &&
+                        !filter.sharedMesh.name.Contains(" LOD"));
+                if (!skin) throw new InvalidOperationException("Missing vapor skin for " + part.name);
+
+                var surface = Skin(skin.sharedMesh.vertices, skin.sharedMesh.triangles,
+                    skin.transform.localToWorldMatrix, frame, root);
+                string side = part.name.EndsWith(" L", StringComparison.Ordinal) ? "L" : "R";
+                var layer = Create(root, part, donor, material, "canard_" + side,
+                    new[] { surface }, new[] { 1f }, 0f, 0f, 0f, frame);
+                layer.Role = "canard";
+                // Keep local canard loads separate from the wingtip vortices.
+                layer.Auxiliary = true;
+                layer.NativeSlat = null;
+                layer.SlatChain = Array.Empty<UnitPart>();
+                // A shallower volume keeps the mist close to the smaller panel.
+                layer.SheetShapes[0].VolumeMax.y -= .55f;
+                layers.Add(layer);
             }
         }
 
@@ -553,6 +587,18 @@ namespace Japensou.NuclearOption.VortexConventional
                 layer.PointFlow=pointFlow;
                 bool fresh=alive && stage<Fs20TDamagePolicy.Lost && layer.LoadCount>0 && Time.fixedTime-layer.LoadTime<=.15f;
                 float pressureJump=fresh && layer.Area>.001f && Fs20TVaporEnvelope.Finite(layer.Lift) ? Mathf.Max(0f,layer.Lift)/layer.Area : 0f;
+                if (fresh && layer.Role == "canard" && Mathf.Abs(layer.Lift) < .1f)
+                {
+                    // This rig can animate without a useful local lift sample.
+                    // Estimate upper-surface suction from the actual panel pose and local airflow.
+                    float speedSquared = pointFlow.sqrMagnitude;
+                    if (speedSquared > 1f && Fs20TVaporEnvelope.Finite(speedSquared))
+                    {
+                        float incidence = -Vector3.Dot(pointFlow, layer.Frame.up) / Mathf.Sqrt(speedSquared);
+                        float liftCoefficient = Mathf.Clamp(4.5f * incidence, 0f, 1.15f);
+                        pressureJump = .5f * density * speedSquared * liftCoefficient;
+                    }
+                }
                 // Body-shoulder suction is a wing-root-correlated approximation,
                 // not a second copy of lift or a solved fuselage pressure field.
                 if(layer.Role=="body")pressureJump*=.65f;

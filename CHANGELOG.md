@@ -1,3 +1,12 @@
+# FS-20 Vortex Family 0.7.6.5
+
+- Adds the uncrewed FQ-20A. It uses the FS-20A airframe and a compact articulated camera on the original ejection seat.
+- Adds an independent FQ-20A variant option. The matching-build multiplayer policy transmits nine availability flags in protocol 5.
+- Restores the Eject command as a remote disconnect on the FQ-20A, including under jamming. Sets its catalog price to 80 million.
+- Hands the intact airborne FQ-20A to the game's AI after the local server player leaves it.
+- Hands control to the native combat AI under strong jamming and restores manual control when the signal recovers.
+- Adds one metre of wingspan to the FS-20E with corresponding pylon clearance and canard vapor updates.
+
 # FS-20 Vortex Family 0.7.6.4
 
 - **FS-20E flight controls.** Pitch blends from a rate command at low speed into a mass-adjusted G command as dynamic pressure rises. Matched filtering helps settle sustained pulls. Roll and sideslip measurements feed the yaw assistance, and pedal input takes priority immediately.

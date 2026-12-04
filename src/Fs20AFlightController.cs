@@ -24,7 +24,7 @@ namespace Japensou.NuclearOption.VortexConventional
 
         internal void PrepareControls(ControlsFilter filter, ControlInputs inputs, Rigidbody body, bool assisted)
         {
-            if (aircraft == null || body == null)
+            if (aircraft == null || body == null || Fq20FlightControl.IsDrone(aircraft))
                 return;
             var velocity = Quaternion.Inverse(body.rotation) * (body.velocity - (Vector3)Wind.GetValue(aircraft));
             float alpha = -Mathf.Atan2(velocity.y, Mathf.Max(1f, velocity.z)) * Mathf.Rad2Deg;

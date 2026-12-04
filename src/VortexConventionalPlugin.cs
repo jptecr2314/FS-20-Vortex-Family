@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace Japensou.NuclearOption.VortexConventional
 {
-    [BepInPlugin(PluginId, "FS-20 Vortex Family", "0.7.6.4")]
+    [BepInPlugin(PluginId, "FS-20 Vortex Family", "0.7.6.5")]
     [BepInDependency("com.nikkorap.blueprinter")]
     [BepInDependency("com.nikkorap.spiny.loadoutpresets", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.offiry.qol", BepInDependency.DependencyFlags.SoftDependency)]
@@ -37,6 +37,8 @@ namespace Japensou.NuclearOption.VortexConventional
         private AircraftDefinition variantCHS;
         private AircraftDefinition variantAHS;
         private AircraftDefinition variantE;
+        private AircraftDefinition variantFq;
+        private bool fqControlsReady;
         private Harmony harmony;
         private ConfigEntry<Fs20FlapMode> flapMode;
         private ConfigEntry<bool> sharedStock;
@@ -115,6 +117,12 @@ namespace Japensou.NuclearOption.VortexConventional
             }
 
             Fs20VariantAvailability.Install(harmony);
+            try
+            {
+                Fq20FlightControl.Install(harmony);
+                fqControlsReady = true;
+            }
+            catch (Exception error) { Logger.LogError("FQ-20A flight control unavailable: " + error); }
             harmony.Patch(apply, postfix: new HarmonyMethod(typeof(VortexConventionalPlugin), nameof(AfterBlueprinter)) { priority = Priority.Last });
             harmony.Patch(hangarAwake, postfix: new HarmonyMethod(typeof(VortexConventionalPlugin), nameof(AfterHangarAwake)));
             harmony.PatchAll(typeof(Fs20FlightController.FlightSample));
@@ -254,6 +262,16 @@ namespace Japensou.NuclearOption.VortexConventional
                 foreach (var hangar in Resources.FindObjectsOfTypeAll<Hangar>()) instance.AddToHangar(hangar);
             }
             catch (Exception error) { instance.Logger.LogError("FS-20E registration failed: " + error); }
+            try
+            {
+                if (instance.fqControlsReady && instance.variantFq == null && instance.variantA)
+                {
+                    instance.variantFq = Fq20Airframe.Register(__0, instance.variantA);
+                    foreach (var hangar in Resources.FindObjectsOfTypeAll<Hangar>()) instance.AddToHangar(hangar);
+                    instance.Logger.LogInfo("Registered FQ-20A from the current FS-20A, with a compact cockpit camera and rate-command FBW.");
+                }
+            }
+            catch (Exception error) { instance.Logger.LogError("FQ-20A registration failed: " + error); }
         }
 
         private void RegisterNA(Encyclopedia encyclopedia)
@@ -521,6 +539,9 @@ namespace Japensou.NuclearOption.VortexConventional
             if (hasStock && variantA != null && !updated.Contains(variantA) && !(hangar.attachedUnit is Ship) && hangar.GetComponentInParent<Ship>() == null)
                 updated.Add(variantA);
             if (hasStock && variantAHS != null && !updated.Contains(variantAHS) && !(hangar.attachedUnit is Ship) && hangar.GetComponentInParent<Ship>() == null) updated.Add(variantAHS);
+            if (variantFq && variantA && updated.Contains(variantA) && !updated.Contains(variantFq) &&
+                !(hangar.attachedUnit is Ship) && hangar.GetComponentInParent<Ship>() == null)
+                updated.Add(variantFq);
             if (hasRunway && !updated.Contains(variantE)) updated.Add(variantE);
             if (updated.Count != available.Length)
                 HangarTypes.SetValue(hangar, updated.ToArray());

@@ -1,3 +1,16 @@
+# FS-20 Vortex Family 0.7.6.5
+
+- **FQ-20A.** Uncrewed FS-20A with the original canopy and ejection seat. A 9.8 cm articulated optical housing sits on a short bracket fitted to the seat headrest.
+- **Remote operation.** Positive and negative G leave the FQ-20A operator at full input authority and the cockpit view stays stable through load changes. Use the Eject command to disconnect and return to the map. It works during jamming and leaves the seat and canopy attached.
+- **Jammed control link.** While airborne, strong radar jamming hands control to the game's native combat AI, including its normal target selection and weapon use. The operator keeps the cockpit view through the interrupted feed. Manual control returns after the interference subsides.
+- **Leaving the aircraft.** Offline and host players can leave an intact FQ-20A in flight and let the native AI continue flying the same aircraft. A damaged aircraft is abandoned in flight.
+- **Flight and damage.** Pitch uses a rate command independent of G load. Native airframe damage and part separation remain active. The FQ-20A costs 80 million and has its own F1 variant switch.
+- **FS-20E wing update.** The Strike Vortex gains 0.50 m per side for a wingspan of about 10.32 m. The enlarged wings have matching aerodynamic surfaces, hinges and colliders. The inner pylons move outboard for landing gear clearance, and wing vapor follows the new tips, moving surfaces and canards.
+
+The final DLL passed the offline FQ-20A checks for leaving in a hangar, leaving intact while jammed, and leaving with a damaged wing. The in-flight handoff was tested offline. Experimental multiplayer requires the same package on all peers. The FS-20E's heavy-load AI landing issue carries forward from 0.7.6.4.
+
+Use Nuclear Option 0.34.6 with BepInEx 5 and Blueprinter 2.1.1 or newer. Install the complete ZIP with the game closed. See QA.md for the tested conditions.
+
 # FS-20 Vortex Family 0.7.6.4
 
 - **FS-20E flight controls.** Pitch blends from a rate command at low speed into a mass-adjusted G command as dynamic pressure rises. Matched filtering helps settle sustained pulls. Roll and sideslip measurements feed the yaw assistance, and pedal input takes priority immediately.

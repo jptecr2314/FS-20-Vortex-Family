@@ -117,24 +117,32 @@ namespace Japensou.NuclearOption.VortexConventional
             return copy;
         }
 
-        private static void Deform(Transform root, Transform branch, Func<Vector3, Vector3> map, bool wing)
+        internal static void Deform(Transform root, Transform branch, Func<Vector3, Vector3> map,
+            bool wing, Func<Transform, Vector3, Vector3> rigidOffset = null, bool scaleWingMass = false)
         {
             var transforms = branch.GetComponentsInChildren<Transform>(true).Where(t => wing || !HasAncestorPrefix(t, branch, "rudder_")).ToArray();
             var originals = transforms.ToDictionary(t => t, t => root.worldToLocalMatrix * t.localToWorldMatrix);
             var states = new List<MeshState>();
             var areaRatios = new Dictionary<AeroPart, float>();
+            var translations = new Dictionary<Transform, Vector3>();
+            if (wing)
+                foreach (var transform in transforms)
+                {
+                    var rigid = FindAncestorPrefix(transform, branch, "pylon_");
+                    if (!rigid && rigidOffset != null)
+                        rigid = FindAncestorPrefix(transform, branch, "navLight");
+                    if (!rigid) continue;
+                    var position = originals[rigid].MultiplyPoint3x4(Vector3.zero);
+                    translations[transform] = rigidOffset == null
+                        ? map(position) - position : rigidOffset(rigid, position);
+                }
             foreach (Transform transform in transforms)
             {
                 Matrix4x4 matrix = originals[transform];
                 // Pylons remain rigid, and attached weapons inherit a unit scale.
-                Transform pylon = FindAncestorPrefix(transform, branch, "pylon_");
                 Func<Vector3, Vector3> localMap = map;
-                if (wing && pylon != null)
-                {
-                    Vector3 native = root.InverseTransformPoint(pylon.position);
-                    Vector3 displacement = map(native) - native;
+                if (translations.TryGetValue(transform, out var displacement))
                     localMap = p => p + displacement;
-                }
 
                 var filter = transform.GetComponent<MeshFilter>();
                 var collider = transform.GetComponent<MeshCollider>();
@@ -158,13 +166,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 foreach (Transform transform in transforms)
                 {
                     Vector3 native = originals[transform].MultiplyPoint3x4(Vector3.zero);
-                    Transform pylon = FindAncestorPrefix(transform, branch, "pylon_");
-                    Vector3 position = map(native);
-                    if (pylon != null)
-                    {
-                        Vector3 pylonNative = originals[pylon].MultiplyPoint3x4(Vector3.zero);
-                        position = native + map(pylonNative) - pylonNative;
-                    }
+                    Vector3 position = translations.TryGetValue(transform, out var offset) ? native + offset : map(native);
 
                     transform.position = root.TransformPoint(position);
                 }
@@ -189,7 +191,7 @@ namespace Japensou.NuclearOption.VortexConventional
 
                     if (float.IsInfinity(start) || float.IsInfinity(end))
                         throw new InvalidOperationException("FS-20C slat mesh missing: " + hinge.name);
-                    Vector3 mappedAxis = Fs20SlatHinge.MappedAxis(pivot, axis, start, end);
+                    Vector3 mappedAxis = Fs20SlatHinge.MappedAxis(pivot, axis, start, end, map);
                     var marker = hinge.gameObject.AddComponent<Fs20SlatHinge>();
                     marker.Axis = hinge.parent.InverseTransformDirection(root.TransformDirection(mappedAxis)).normalized;
                     marker.ClosedRotation = hinge.localRotation;
@@ -199,7 +201,7 @@ namespace Japensou.NuclearOption.VortexConventional
             foreach (MeshState state in states)
             {
                 Mesh mesh = state.Source;
-                mesh.name = state.Source.name + "_FS20C";
+                mesh.name = state.Source.name + (scaleWingMass ? "_FS20E" : "_FS20C");
                 Vector3[] vertices = mesh.vertices;
                 Matrix4x4 aircraftToLocal = state.Transform.worldToLocalMatrix * root.localToWorldMatrix;
                 for (int i = 0; i < vertices.Length; i++)
@@ -221,6 +223,7 @@ namespace Japensou.NuclearOption.VortexConventional
             {
                 pair.Key.SetWingArea(pair.Key.GetWingArea() * pair.Value);
                 pair.Key.dragArea *= pair.Value;
+                if (scaleWingMass) pair.Key.mass *= pair.Value;
                 var device = pair.Key.GetComponent<HighLiftDevice>();
                 if (device != null)
                     Fs20FlightController.ScaleHighLiftArea(device, pair.Value);

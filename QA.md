@@ -1,3 +1,15 @@
+# FS-20 Vortex Family 0.7.6.5 validation
+
+The native Nuclear Option 0.34.6 offline bench selected the FQ-20A and FS-20A separately, spawned the drone in a reinforced hangar on all three wheels, and checked the independent variant switch. At the tested common fuel and loadout, both aircraft measured 10,285 kg and had 34 native parts. The turbine housing, wing and cockpit meshes, canopy, seat and seat finish matched the donor checks.
+
+The 9.8 cm optical housing follows the local view and reached the two yaw/tilt stops and neutral in the game. Captures show the original seat and mount with the canopy open and closed. A separate Blender geometry check sampled 660 combinations against the donor seat and canopy. The native left wing took a 5 HP hit and separated, and the camera stayed attached to the seat when the cockpit separated.
+
+Native pitch-rate demand remained at -0.82 rad/s across the three test settings (1, 11 and 50 G). The original A changed demand across those same settings. The local view returned the same blackout state at 1 and 18 G. On the final DLL, a 2.4-second pull from 345 m/s reached a transient 19.01 G. All 512 nine-variant masks round-tripped through protocol 5 in the loaded game assembly.
+
+Jamming transferred the controls to the game's combat AI and retained the cockpit view. Signal recovery restored Flight Assist, weapon selection and the original player state. With strong jamming active, the Eject command returned the operator to the map and the native AI kept flying the same intact airframe. The selector reopened after the exit. Ejecting with a damaged, attached wing abandoned the aircraft. Ground exit returned to the map. The rig and canopy stayed in place during all three exits and the catalog used the 80-million price.
+
+The integrated wing baseline confirmed about 10.32 m on all three FS-20E visual LODs, checked the pylons and showed canard vapor in flight. This wing evidence comes from the geometry-integrated build before the FQ-20A exit and price changes. The final FQ-20A results are in validation.json. Steam host/client acceptance for this release remains pending.
+
 # FS-20 Vortex Family 0.7.6.4
 
 - **FS-20E flight controls.** Pitch blends from a rate command at low speed into a mass-adjusted G command as dynamic pressure rises. Matched filtering helps settle sustained pulls. Roll and sideslip measurements feed the yaw assistance, and pedal input takes priority immediately.
