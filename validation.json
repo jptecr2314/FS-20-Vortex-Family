@@ -1,7 +1,7 @@
 {
   "version": "0.7.6.5",
   "runtime": "Nuclear Option 0.34.6, offline",
-  "dllSha256": "61612a5549034c070b168f005d214e6860737ea0662e0be0c452f9487c31e5e2",
+  "dllSha256": "0cf2d588c90a773b3faa4e2b648cf6ab55f67526a65c85e97a2b27486962c3fb",
   "fq20a": {
     "observations": [
       {
@@ -165,7 +165,75 @@
       }
     ],
     "completed": true,
-    "exitHandoffSustainedSeconds": 1
+    "exitHandoffSustainedSeconds": 1,
+    "integratedMfdVerification": [
+      {
+        "stage": "fq-hangar",
+        "evidence": {
+          "playerAssigned": true,
+          "hangar": "shelter1",
+          "contacts": 3,
+          "value": 80.0
+        }
+      },
+      {
+        "stage": "fq-remote-exit-ground",
+        "evidence": {
+          "returnedToMap": true,
+          "intactSeat": true,
+          "physicalEjection": false,
+          "pilotAlive": true,
+          "hudCleared": true,
+          "glitchCleared": true,
+          "priceMillions": 80.0,
+          "aiContinued": false,
+          "sameAircraft": true,
+          "disabled": true
+        }
+      },
+      {
+        "stage": "fq-jamming-recovered",
+        "evidence": {
+          "authority": "player",
+          "playerAlive": true,
+          "overlayVisible": false,
+          "flightAssistRestored": true,
+          "originalPilotState": true,
+          "weaponSelectionRestored": true,
+          "nativeCombatCallbacksRemoved": true
+        }
+      },
+      {
+        "stage": "fq-remote-exit-jammed",
+        "evidence": {
+          "returnedToMap": true,
+          "intactSeat": true,
+          "physicalEjection": false,
+          "pilotAlive": true,
+          "hudCleared": true,
+          "glitchCleared": true,
+          "priceMillions": 80.0,
+          "aiContinued": true,
+          "sameAircraft": true,
+          "disabled": false
+        }
+      },
+      {
+        "stage": "fq-remote-exit-damaged",
+        "evidence": {
+          "returnedToMap": true,
+          "intactSeat": true,
+          "physicalEjection": false,
+          "pilotAlive": true,
+          "hudCleared": true,
+          "glitchCleared": true,
+          "priceMillions": 80.0,
+          "aiContinued": false,
+          "sameAircraft": true,
+          "disabled": true
+        }
+      }
+    ]
   },
   "fs20eGeometryBaseline": {
     "dllSha256": "53f7a0669bf03db2b6e116761afe8fd8c54b56dbd709860e2e35f67918314e72",
@@ -204,5 +272,27 @@
     "addedSpanM": 1
   },
   "matchingInstallSteamSessionTested": false,
-  "historicalValidationTag": "fs20-v0.7.6.4"
+  "historicalValidationTag": "fs20-v0.7.6.4",
+  "fs20eMfd": {
+    "completed": true,
+    "nativeStageNames": [
+      "tsd-camera-standby-eo",
+      "tsd-camera-standby-ir",
+      "tsd-camera-radar-ir",
+      "tsd-radar-return",
+      "fs20e-stores-per-bay",
+      "mfd-text-metric",
+      "mfd-text-imperial"
+    ],
+    "instrumentAtlasPx": [
+      2172,
+      1629
+    ],
+    "tacticalOutputPx": [
+      1024,
+      512
+    ],
+    "storesView": "Front silhouette with separate bay counts",
+    "nativeFq20AndPricingMethodsPreserved": 133
+  }
 }

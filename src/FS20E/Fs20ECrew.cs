@@ -23,6 +23,8 @@ public sealed class Fs20ECrew : MonoBehaviour
     {
         harmony.Patch(AccessTools.Method(typeof(TacScreen), "Initialize"),
             postfix: new HarmonyMethod(typeof(Fs20ECrew), nameof(OnNativeDisplay)));
+        harmony.Patch(AccessTools.Method(typeof(TacScreen), "TacScreen_OnCamToggle"),
+            postfix: new HarmonyMethod(typeof(Fs20EPilotPanel), nameof(Fs20EPilotPanel.FrameTargetCamera)));
     }
 
     internal static void ConfigureCrew(Aircraft craft)

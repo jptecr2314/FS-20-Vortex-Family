@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
@@ -17,6 +19,7 @@ namespace Japensou.NuclearOption.VortexConventional
         private readonly List<Entry> entries = new List<Entry>();
         private float refreshAt;
         private WeaponStation displayedStation;
+        private int? fullBayHardpoint;
         private static readonly FieldInfo Station = AccessTools.Field(typeof(Weapon), "weaponStation");
         private sealed class Ink
         {
@@ -30,7 +33,64 @@ namespace Japensou.NuclearOption.VortexConventional
             internal Ink[] Ink;
             internal Image Marker;
             internal bool Gun;
+            internal int BaySide;
         }
+
+        private sealed class FrontProfile
+        {
+            private static FrontProfile cached;
+            internal readonly Sprite Sprite;
+            private readonly float worldWidth, centerHeight;
+
+            private FrontProfile(Sprite sprite, float worldWidth, float centerHeight)
+            {
+                Sprite = sprite;
+                this.worldWidth = worldWidth;
+                this.centerHeight = centerHeight;
+            }
+
+            internal static FrontProfile Get()
+            {
+                if (cached != null) return cached;
+                using (var stream = typeof(Fs20StoresMfd).Assembly.GetManifestResourceStream("Fs20EStoresFront.bin"))
+                using (var zip = new GZipStream(stream ?? throw new InvalidDataException("Missing FS-20E stores profile"), CompressionMode.Decompress))
+                using (var reader = new BinaryReader(zip))
+                {
+                    if (reader.ReadUInt32() != 0x31465345)
+                        throw new InvalidDataException("Invalid FS-20E stores profile");
+                    int width = reader.ReadUInt16(), height = reader.ReadUInt16();
+                    float worldWidth = reader.ReadSingle(), centerHeight = reader.ReadSingle();
+                    if (width == 0 || width > 2048 || height == 0 || height > 2048 ||
+                        !float.IsFinite(worldWidth) || worldWidth <= 0 || !float.IsFinite(centerHeight))
+                        throw new InvalidDataException("Invalid FS-20E stores profile dimensions");
+                    var alpha = reader.ReadBytes(width * height);
+                    if (alpha.Length != width * height) throw new EndOfStreamException("FS-20E stores profile");
+                    var pixels = alpha.Select(value => new Color32(255, 255, 255, value)).ToArray();
+                    const string name = "FS-20E actual front profile";
+                    var texture = new Texture2D(width, height, TextureFormat.RGBA32, true)
+                    {
+                        name = name,
+                        wrapMode = TextureWrapMode.Clamp,
+                        filterMode = FilterMode.Bilinear
+                    };
+                    texture.SetPixels32(pixels);
+                    texture.Apply(true, true);
+                    var sprite = Sprite.Create(texture, new Rect(0, 0, width, height), Vector2.one * .5f,
+                        100f, 0, SpriteMeshType.FullRect);
+                    sprite.name = name;
+                    cached = new FrontProfile(sprite, worldWidth, centerHeight);
+                    return cached;
+                }
+            }
+
+            internal Vector2 Position(Rect rect, Vector3 localStation)
+            {
+                float fittedWidth = Mathf.Min(rect.width, rect.height * Sprite.rect.width / Sprite.rect.height);
+                float scale = fittedWidth / worldWidth;
+                return new Vector2(-localStation.x, localStation.y - centerHeight) * scale;
+            }
+        }
+
         internal static bool IsVariant(Aircraft a)
         {
             if (!a || !a.definition) return false;
@@ -77,11 +137,19 @@ namespace Japensou.NuclearOption.VortexConventional
             var markerTemplate = profile.Find("hardpoint_PylonR");
             if (!markerTemplate || !markerTemplate.GetComponent<Image>()) throw new InvalidOperationException("Native station marker missing");
 
-            // All native profile/material/rectangle settings stay intact. Deform only the wing
-            // extent for the enlarged wing, and clip the retired fins from the NA diagram.
+            bool fs20E = local.definition.jsonKey == Fs20EPlugin.Key;
+            var front = fs20E ? FrontProfile.Get() : null;
             float ratio = Fs20NativeMfdProfile.SpanRatio(local.definition.jsonKey);
-            var projection = profile.gameObject.AddComponent<Fs20NativeMfdProfile>();
-            projection.Configure(ratio, local.definition.jsonKey == "JP_FS20_NA");
+            if (front != null)
+            {
+                image.sprite = front.Sprite;
+                image.preserveAspect = true;
+            }
+            else
+            {
+                var projection = profile.gameObject.AddComponent<Fs20NativeMfdProfile>();
+                projection.Configure(ratio, local.definition.jsonKey == "JP_FS20_NA");
+            }
             var points = new Dictionary<int, KeyValuePair<string, Hardpoint>>();
             foreach (var group in local.weaponManager.hardpointSets)
             {
@@ -98,6 +166,12 @@ namespace Japensou.NuclearOption.VortexConventional
                 .OrderByDescending(p => local.transform.InverseTransformPoint(p.Value.transform.position).x > 0f)
                 .ThenBy(p => Mathf.Abs(local.transform.InverseTransformPoint(p.Value.transform.position).x))
                 .ThenBy(p => p.Value.HardpointIndex).ToList();
+            var fullBay = fs20E ? stores.FirstOrDefault(p => p.Key == "Full internal bay") : default;
+            if (fullBay.Value != null)
+            {
+                fullBayHardpoint = fullBay.Value.HardpointIndex;
+                stores.Remove(fullBay);
+            }
             var originals = new List<GameObject>();
             foreach (Transform child in lower) originals.Add(child.gameObject);
             var layout = lower.GetComponent<HorizontalLayoutGroup>();
@@ -124,7 +198,8 @@ namespace Japensou.NuclearOption.VortexConventional
                     rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, .5f);
                     rect.localScale = Vector3.one; rect.localRotation = Quaternion.identity;
                     rect.sizeDelta = new Vector2(width, height);
-                    rect.anchoredPosition = new Vector2((i % columns - (columns - 1) * .5f) * (width + spacing), (i < columns ? 1 : -1) * (height + spacing) * .5f);
+                    rect.anchoredPosition = new Vector2((i % columns - (columns - 1) * .5f) * (width + spacing),
+                        (i < columns ? 1 : -1) * (height + spacing) * .5f);
                     foreach (var text in rect.GetComponentsInChildren<TextMeshProUGUI>(true))
                     {
                         // Keep the donor's 40 pt font, face, material and weight. Only
@@ -143,25 +218,37 @@ namespace Japensou.NuclearOption.VortexConventional
                 marker.name = "FS20 station marker " + pair.Value.HardpointIndex;
                 marker.gameObject.SetActive(true);
                 var p = local.transform.InverseTransformPoint(pair.Value.transform.position);
-                float y = pair.Key.IndexOf("Bay", StringComparison.OrdinalIgnoreCase) >= 0 ? -32.6f : -15.7f;
-                ((RectTransform)marker).anchoredPosition = new Vector2(-p.x * profile.rect.width / (2f * Fs20NativeMfdProfile.NativeHalfSpan) / ratio, y / ratio);
-                Bind(cards[i], marker, pair.Value, Label(pair.Key, p.x), false);
+                bool bay = pair.Key.IndexOf("Bay", StringComparison.OrdinalIgnoreCase) >= 0;
+                float y = bay ? -32.6f : -15.7f;
+                float x = -p.x * profile.rect.width / (2f * Fs20NativeMfdProfile.NativeHalfSpan) / ratio;
+                ((RectTransform)marker).anchoredPosition = front != null
+                    ? front.Position(profile.rect, p)
+                    : new Vector2(x, y / ratio);
+                Bind(cards[i], marker, pair.Value, Label(pair.Key, p.x), false, fs20E && bay ? Math.Sign(p.x) : 0);
             }
             var cannon = points.Values.FirstOrDefault(p => p.Key == "Internal Cannon");
             if (cannon.Value != null)
             {
                 var marker = profile.Find("hardpoint_Gun"); marker.gameObject.SetActive(true);
-                ((RectTransform)marker).anchoredPosition /= ratio;
+                var position = local.transform.InverseTransformPoint(cannon.Value.transform.position);
+                var rect = (RectTransform)marker;
+                rect.anchoredPosition = front != null ? front.Position(profile.rect, position) : rect.anchoredPosition / ratio;
                 Bind(gunBox, marker, cannon.Value, null, true);
             }
             Refresh();
         }
-        private void Bind(Transform box, Transform marker, Hardpoint point, string label, bool gun)
+        private void Bind(Transform box, Transform marker, Hardpoint point, string label, bool gun, int baySide = 0)
         {
             var title = box.Find("Title").GetComponent<TextMeshProUGUI>();
             if (label != null) title.text = label;
             var weapon = gun ? null : box.Find("WPN").GetComponent<TextMeshProUGUI>();
             var status = box.Find("Value").GetComponent<TextMeshProUGUI>();
+            if (aircraft.definition.jsonKey == Fs20EPlugin.Key)
+            {
+                PrepareLabel(title);
+                if (weapon) PrepareLabel(weapon, 1.2f);
+                PrepareLabel(status, gun ? 1f : 1.15f);
+            }
             var graphics = box.GetComponentsInChildren<Graphic>(true);
             var inks = new List<Ink>();
             foreach (var graphic in graphics)
@@ -169,7 +256,52 @@ namespace Japensou.NuclearOption.VortexConventional
                 float h, s, v; Color.RGBToHSV(graphic.color, out h, out s, out v);
                 inks.Add(new Ink { Graphic = graphic, Alpha = graphic.color.a, Saturation = s });
             }
-            entries.Add(new Entry { Point = point, Title = title, Weapon = weapon, Status = status, Ink = inks.ToArray(), Marker = marker.GetComponent<Image>(), Gun = gun });
+            entries.Add(new Entry { Point = point, Title = title, Weapon = weapon, Status = status, Ink = inks.ToArray(), Marker = marker.GetComponent<Image>(), Gun = gun, BaySide = baySide });
+        }
+        private static void PrepareLabel(TMP_Text text, float fontScale = 1f)
+        {
+            var rect = text.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * .5f;
+            text.margin = Vector4.zero;
+            text.enableWordWrapping = false;
+            text.fontSizeMin = text.fontSize * .65f;
+            text.fontSizeMax = text.fontSize * fontScale;
+            text.enableAutoSizing = true;
+            text.overflowMode = TextOverflowModes.Ellipsis;
+        }
+        private static void PlaceLabel(TMP_Text text, float x, float y, float width, float height,
+            TextAlignmentOptions alignment = TextAlignmentOptions.Midline)
+        {
+            var rect = text.rectTransform;
+            rect.anchoredPosition = new Vector2(x, y);
+            rect.sizeDelta = new Vector2(width / rect.localScale.x, height / rect.localScale.y);
+            text.alignment = alignment;
+        }
+        private static void AlignLabels(Entry entry)
+        {
+            var card = ((RectTransform)entry.Title.transform.parent).rect;
+            float width = card.width - 8f, height = card.height - 4f;
+            if (entry.Gun)
+            {
+                float labelWidth = width * .34f;
+                const float gap = 3f;
+                float valueWidth = width - labelWidth - gap;
+                PlaceLabel(entry.Title, (labelWidth - width) * .5f, 0, labelWidth, height, TextAlignmentOptions.MidlineLeft);
+                PlaceLabel(entry.Status, (width - valueWidth) * .5f, 0, valueWidth, height, TextAlignmentOptions.MidlineRight);
+                return;
+            }
+
+            bool hasWeapon = !string.IsNullOrEmpty(entry.Weapon.text);
+            bool hasStatus = !string.IsNullOrEmpty(entry.Status.text);
+            float rowHeight = height / (1 + (hasWeapon ? 1 : 0) + (hasStatus ? 1 : 0));
+            float y = (height - rowHeight) * .5f;
+            PlaceLabel(entry.Title, 0, y, width, rowHeight);
+            if (hasWeapon)
+            {
+                y -= rowHeight;
+                PlaceLabel(entry.Weapon, 0, y, width, rowHeight);
+            }
+            if (hasStatus) PlaceLabel(entry.Status, 0, y - rowHeight, width, rowHeight);
         }
         internal static string Label(string group, float x)
         {
@@ -192,16 +324,24 @@ namespace Japensou.NuclearOption.VortexConventional
         {
             if (!aircraft || !aircraft.weaponManager) return;
             var colors = ThemeManager.Active.ColorTheme;
+            bool fs20E = aircraft.definition.jsonKey == Fs20EPlugin.Key;
             var selectedStation = aircraft.weaponManager.currentWeaponStation;
             displayedStation = selectedStation;
+            List<Weapon> fullBayWeapons = null;
+            if (fullBayHardpoint.HasValue)
+                aircraft.weaponManager.HardpointsIndexes.TryGetValue(fullBayHardpoint.Value, out fullBayWeapons);
             foreach (var entry in entries)
             {
                 List<Weapon> weapons;
                 aircraft.weaponManager.HardpointsIndexes.TryGetValue(entry.Point.HardpointIndex, out weapons);
+                bool useFullBay = entry.BaySide != 0 && fullBayWeapons != null && (weapons == null || !weapons.Any(weapon => weapon));
+                if (useFullBay) weapons = fullBayWeapons;
                 int ammo = 0; bool loaded = false, safe = true, selected = false; string name = "";
                 if (weapons != null) foreach (var weapon in weapons)
                 {
-                    if (!weapon) continue; loaded = true; ammo += Math.Max(0, weapon.ammo);
+                    if (!weapon || (useFullBay && (!weapon.TryGetComponent<Fs20EFullBayRound>(out var round) || round.Side != entry.BaySide)))
+                        continue;
+                    loaded = true; ammo += Math.Max(0, weapon.ammo);
                     if (weapon.info && name.Length == 0) name = weapon.info.shortName;
                     var station = Station.GetValue(weapon) as WeaponStation;
                     if (selectedStation != null && ReferenceEquals(station, selectedStation) && weapon.ammo > 0) selected = true;
@@ -211,16 +351,31 @@ namespace Japensou.NuclearOption.VortexConventional
                 string status = Status(detached, loaded, ammo, safe);
                 Color color = detached || (loaded && ammo == 0) ? colors.Alert : !loaded || safe ? Color.gray : colors.AllClear;
                 string statusText = !entry.Gun && (status == "ARMED" || status == "SAFE") ? ammo + " " + status : status;
+                if (fs20E && !entry.Gun && status == "EMPTY")
+                    statusText = "";
                 if (entry.Weapon)
                 {
                     string weaponText = detached ? "" : loaded ? name : "EMPTY";
                     if (entry.Weapon.text != weaponText) entry.Weapon.text = weaponText;
                 }
                 if (entry.Status.text != statusText) entry.Status.text = statusText;
+                if (fs20E) AlignLabels(entry);
                 float h, s, v; Color.RGBToHSV(color, out h, out s, out v);
                 foreach (var ink in entry.Ink)
                 {
-                    var tint = Color.HSVToRGB(h, s * ink.Saturation, v, true); tint.a = ink.Alpha;
+                    float brightness = fs20E && color == Color.gray && ink.Graphic is TMP_Text ? .73f : v;
+                    float saturation = s * ink.Saturation;
+                    if (fs20E && !entry.Gun && !detached && loaded && ammo > 0)
+                    {
+                        if (ink.Graphic == entry.Weapon || ink.Graphic == entry.Status)
+                        {
+                            brightness = Mathf.Max(.94f, brightness);
+                            saturation *= .48f;
+                        }
+                        else if (ink.Graphic.name == "Border") brightness *= .66f;
+                    }
+                    var tint = Color.HSVToRGB(h, saturation, brightness, true);
+                    tint.a = ink.Alpha;
                     ink.Graphic.color = tint;
                 }
                 // Keep attached station locations visible at low intensity, with the

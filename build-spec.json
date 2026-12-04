@@ -266,6 +266,10 @@
     {
       "name": "Fs20EPilotPanel.bin",
       "path": "assets/fs20e/Fs20EPilotPanel.bin"
+    },
+    {
+      "name": "Fs20EStoresFront.bin",
+      "path": "assets/fs20e/Fs20EStoresFront.bin"
     }
   ]
 }

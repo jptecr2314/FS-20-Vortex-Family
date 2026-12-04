@@ -6,6 +6,7 @@
 - Hands the intact airborne FQ-20A to the game's AI after the local server player leaves it.
 - Hands control to the native combat AI under strong jamming and restores manual control when the signal recovers.
 - Adds one metre of wingspan to the FS-20E with corresponding pylon clearance and canard vapor updates.
+- Revises the FS-20E pilot displays with a larger EO/IR target view, separate bay indicators, and clearer NAV and engine readouts.
 
 # FS-20 Vortex Family 0.7.6.4
 

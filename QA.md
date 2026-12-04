@@ -10,6 +10,8 @@ Jamming transferred the controls to the game's combat AI and retained the cockpi
 
 The integrated wing baseline confirmed about 10.32 m on all three FS-20E visual LODs, checked the pylons and showed canard vapor in flight. This wing evidence comes from the geometry-integrated build before the FQ-20A exit and price changes. The final FQ-20A results are in validation.json. Steam host/client acceptance for this release remains pending.
 
+The integrated FS-20E MFD reproduces the DLL tested offline in the pilot seat. The checks covered EO and IR in the tactical viewport, radar restoration, left and right bay counts, and metric and imperial readouts. The internal instrument atlas is 2172 × 1629 pixels and the tactical output is 1024 × 512 pixels.
+
 # FS-20 Vortex Family 0.7.6.4
 
 - **FS-20E flight controls.** Pitch blends from a rate command at low speed into a mass-adjusted G command as dynamic pressure rises. Matched filtering helps settle sustained pulls. Roll and sideslip measurements feed the yaw assistance, and pedal input takes priority immediately.

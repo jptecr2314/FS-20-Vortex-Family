@@ -14,6 +14,8 @@ internal sealed class Fs20EPilotPages : IDisposable
     readonly Fs20EPilotMap map;
     readonly float[] rpm=new float[2],thrust=new float[2],flow=new float[2],condition=new float[2];
     readonly bool[] operable=new bool[2],fire=new bool[2];
+    const float FeetPerMeter = 3.28084f;
+    static readonly Color32 EngineValue = new Color32(244, 255, 240, 255);
     static readonly CultureInfo Format=CultureInfo.InvariantCulture;
     static readonly AccessTools.FieldRef<Turbojet,bool> Operable=AccessTools.FieldRefAccess<Turbojet,bool>("operable");
     static readonly AccessTools.FieldRef<Turbojet,float> Condition=AccessTools.FieldRefAccess<Turbojet,float>("condition"),
@@ -86,70 +88,118 @@ internal sealed class Fs20EPilotPages : IDisposable
         bool down=Array.TrueForAll(folds,f=>f<=.002f),up=Array.TrueForAll(folds,f=>f>=.998f);
         gearState=Array.Exists(folds,float.IsNaN)?"CHECK":down?"DOWN":up?"UP":"TRANS";
     }
-    void Framed(int x,int y,int w,int h,string text,int size=18,Color32? color=null)
-    {c.Box(x,y,w,h,color??Dim);c.Text(x+7,y+3,text,size,color??Green);}
-
-    void Tape(bool speed,float value,bool metric)
+    void Framed(int x, int y, int width, int height, string text, int size, Color32? color = null)
     {
-        int l=speed?179:1218,r=speed?270:1281,axis=speed?259:1220,dir=speed?-1:1;
-        int step=speed?(metric?50:20):(metric?200:500);const int mid=393;
-        c.Clip(l,278,r-l+1,198);c.Text(speed?184:1230,279,speed?"SPD":"ALT",22,Green);
-        c.Text(speed?184:1230,302,speed?(metric?"KM/H":"KT"):(metric?"M MSL":"FT MSL"),14,Dim);
-        c.Clip(l,326,r-l+1,150);c.Line(axis,326,axis,474,Dim);
-        int first=Mathf.FloorToInt(value/step)-3;
-        for(int n=first;n<=first+6;n++)
-        {
-            int v=n*step;if(speed&&v<0)continue;int y=mid-Mathf.RoundToInt((v-value)*27f/step);
-            c.Line(axis,y,axis+dir*16,y,Dim);c.Line(axis,y-13.5f,axis+dir*7,y-13.5f,Rule);
-            c.Text(speed?axis-22:axis+20,y-8,v.ToString(),18,Dim,speed?2:0);
-        }
-        c.Fill(l,mid-13,r-l,28,Black);c.Box(l,mid-13,r-l,28,Green);
-        c.Text((l+r)/2,mid-10,Num(value),27,White,1);c.Clip();
+        c.Box(x, y, width, height, color ?? Dim);
+        c.Text(x + 4, y + 1, width - 8, height - 2, text, size, color ?? Green, TextSide.Center);
     }
-    void Tactical(Aircraft craft,string clock)
+
+    void Readout(int x, int y, int width, int height, int labelWidth, string label, string value,
+        int size, Color32 labelColor, Color32 valueColor, int? valueSize = null)
+    {
+        const int inset = 7, gap = 3;
+        c.Text(x + inset, y, labelWidth - inset - gap, height, label, size, labelColor);
+        c.Text(x + labelWidth + gap, y, width - labelWidth - gap - inset, height, value, valueSize ?? size, valueColor, TextSide.Right);
+    }
+
+    void Tape(bool speed, float value, bool metric)
+    {
+        int left = speed ? 179 : 1218, right = speed ? 270 : 1281;
+        int axis = speed ? 259 : 1220, direction = speed ? -1 : 1;
+        int step = speed ? (metric ? 50 : 20) : (metric ? 200 : 500);
+        const int top = 326, bottom = 476, mid = 393;
+        const int valueHeight = 28, valueTop = mid - valueHeight / 2, tickLabelHeight = 24;
+        int headerWidth = (speed ? 232 : right - 4) - (left + 4);
+        c.Clip(left, 278, right - left + 1, 198);
+        c.Text(left + 4, 278, headerWidth, 24, speed ? "SPD" : "ALT", 22, Green, TextSide.Center);
+        c.Text(left + 4, 302, headerWidth, 21, speed ? (metric ? "KM/H" : "KT") : (metric ? "M MSL" : "FT MSL"),
+            14, Dim, TextSide.Center);
+
+        c.Clip(left, top, right - left + 1, bottom - top);
+        c.Line(axis, top, axis, bottom - 2, Dim);
+        int labelLeft = speed ? left + 2 : axis + 20;
+        int labelRight = speed ? axis - 22 : right - 2;
+        int first = Mathf.FloorToInt(value / step) - 3;
+        for (int n = first; n <= first + 6; n++)
+        {
+            int tickValue = n * step;
+            if (speed && tickValue < 0) continue;
+            int y = mid - Mathf.RoundToInt((tickValue - value) * 27f / step);
+            c.Line(axis, y, axis + direction * 16, y, Dim);
+            c.Line(axis, y - 13.5f, axis + direction * 7, y - 13.5f, Rule);
+
+            int labelTop = y - tickLabelHeight / 2, labelBottom = labelTop + tickLabelHeight;
+            bool outside = labelTop < top || labelBottom > bottom;
+            bool crossesValue = labelTop <= valueTop + valueHeight && labelBottom >= valueTop;
+            if (outside || crossesValue) continue;
+            c.Text(labelLeft, labelTop, labelRight - labelLeft, tickLabelHeight, tickValue.ToString(), 18, Dim,
+                speed ? TextSide.Right : TextSide.Left);
+        }
+        c.Fill(left, valueTop, right - left, valueHeight, Black);
+        c.Box(left, valueTop, right - left, valueHeight, Green);
+        c.Text(left + 3, valueTop, right - left - 6, valueHeight, Num(value), 27, White, TextSide.Center);
+        c.Clip();
+    }
+    void Tactical(Aircraft craft, string clock, string targetMode, bool metric)
     {
         c.Clip(166,157,1118,319);
         string[] labels={"TAC","RADAR","STORES","SYS"};
         for(int i=0;i<4;i++)Framed(238,165+i*35,73,26,labels[i],17,i==1&&!radarOn?Amber:Green);
-        c.Box(321,157,329,319,Rule);c.Text(334,162,"TSD / "+(radarOn?"RADAR":"STBY"),16,Green);
-        c.Text(640,162,Deg(heading),16,Dim,2);
+        c.Box(321,157,329,319,Rule);
+        c.Text(334, 157, 245, 21, "TSD / " + (targetMode ?? (radarOn ? "RADAR" : "STBY")), 16, Green);
+        c.Text(589, 157, 51, 21, Deg(heading), 16, Dim, TextSide.Right);
         c.Clip(659,157,132,319);
-        c.Text(725,162,string.IsNullOrWhiteSpace(clock)?"--:--:--":clock.Trim(),22,Green,1);
+        c.Text(660, 157, 129, 32, string.IsNullOrWhiteSpace(clock) ? "--:--:--" : clock.Trim(), 22, Green, TextSide.Center);
         Framed(660,189,129,32,safe?"SMS SAFE":"SMS ARMED",18,safe?Dim:Green);
-        Framed(660,233,129,53,"RA "+Num(craft.radarAlt)+" M",17);
-        c.Text(667,263,"M "+Num(craft.speed/LevelInfo.GetSpeedOfSound(craft.GlobalPosition().y),"0.00"),17,Dim);
+        c.Box(660,233,129,53,Dim);
+        float radarAltitude = craft.radarAlt * (metric ? 1f : FeetPerMeter);
+        Readout(660, 234, 129, 25, 36, "RA", Num(radarAltitude) + (metric ? " M" : " FT"), 17, Green, Green);
+        Readout(660, 260, 129, 25, 36, "M", Num(craft.speed / LevelInfo.GetSpeedOfSound(craft.GlobalPosition().y), "0.00"),
+            17, Dim, Dim);
         var names=new[]{"ACFT","FCS","RDR","PWR","ENG"};
         var state=new[]{damaged?"CHECK":"OK",fcs?(assisted?"AUTO":"MAN"):"FAIL",radarOn?"ON":radarFitted?"OFF":"N/A",Num(charge*100)+"%",fire.Any(f=>f)?"FIRE":operable.All(v=>v)?"OK":"FAIL"};
         for(int i=0;i<5;i++)
         {
-            int y=296+i*31;c.Box(660,y,129,31,Rule);c.Text(667,y+5,names[i],18,Green);
-            c.Text(781,y+5,state[i],18,state[i]=="FAIL"||state[i]=="FIRE"?Red:state[i]=="CHECK"?Amber:Green,2);
+            int y = 296 + i * 31;
+            c.Box(660, y, 129, 31, Rule);
+            var color = state[i] == "FAIL" || state[i] == "FIRE" ? Red : state[i] == "CHECK" ? Amber : Green;
+            Readout(660, y, 129, 31, 61, names[i], state[i], 18, Green, color);
         }
-        c.Clip(800,158,411,318);c.Text(807,161,"STORES",20,Green);
+        c.Clip(800,158,411,318);
+        c.Text(819, 158, 373, 19, "STORES", 20, Green);
+        c.Box(819,177,373,178,Rule);
+        c.Line(819,275,1192,275,Rule);
         c.Line(800,358,1210,358,Dim);c.Line(905,358,905,474,Rule);c.Line(1053,358,1053,474,Rule);c.Line(1112,358,1112,474,Rule);
-        c.Text(810,366,"FUEL KG",17,Green);
-        c.Text(810,397,"INT",14,Dim);c.Text(898,397,Num(Mathf.Max(0,fuel-external)),16,White,2);
-        c.Text(810,421,"EXT",14,Dim);c.Text(898,421,Num(external),16,White,2);
-        c.Text(810,446,"TOT",14,Green);c.Text(898,446,Num(fuel),16,White,2);
-        c.Text(916,366,"ENG / RPM",17,Green);
+        c.Text(804, 359, 97, 22, "FUEL KG", 17, Green, TextSide.Center);
+        Readout(803, 389, 102, 24, 42, "INT", Num(Mathf.Max(0, fuel - external)), 15, Dim, White);
+        Readout(803, 413, 102, 24, 42, "EXT", Num(external), 15, Dim, White);
+        Readout(803, 437, 102, 24, 42, "TOT", Num(fuel), 15, Green, White);
+        c.Text(908, 359, 142, 22, "ENG / RPM", 17, Green, TextSide.Center);
         for(int i=0;i<2;i++)Gauge(943+72*i,428,27,rpm[i],19,i==0?"L":"R");
-        c.Text(1082,366,"THR",16,Green,1);
+        c.Text(1053, 359, 59, 22, "THR", 16, Green, TextSide.Center);
         for(int i=0;i<2;i++)
         {
             int x=1065+24*i;c.Box(x,390,12,63,Dim);c.Fill(x+2,451-Mathf.RoundToInt(Mathf.Clamp01(jetsRatio[i])*59),8,Mathf.RoundToInt(Mathf.Clamp01(jetsRatio[i])*59),Green);
-            c.Text(x+6,456,i==0?"L":"R",14,Dim,1);
+            c.Text(x - 3, 454, 18, 19, i == 0 ? "L" : "R", 14, Dim, TextSide.Center);
         }
         Framed(1119,367,88,27,"CAUT "+caution,16,caution>0?Amber:Dim);
         Framed(1119,402,88,27,"ADV "+advisory,16,advisory>0?Amber:Dim);
-        c.Text(1122,449,"CM "+Num(cm*100)+"%",15,Green);c.Clip();
+        c.Text(1119, 441, 88, 28, "CM " + Num(cm * 100) + "%", 15, Green, TextSide.Center);
+        c.Clip();
     }
     readonly float[] jetsRatio=new float[2];
     void Gauge(int x,int y,int radius,float ratio,int size,string title)
     {
-        c.Text(x,y-radius-24,title,17,Green,1);c.Arc(x,y,radius,-130,130,Rule,5);
+        bool large = radius > 40;
+        int labelHeight = large ? 24 : 16;
+        c.Text(x - radius, y - radius - labelHeight - 3, 2 * radius, labelHeight, title,
+            large ? 17 : 15, Green, TextSide.Center);
+        c.Arc(x,y,radius,-130,130,Rule,5);
         if(float.IsFinite(ratio))c.Arc(x,y,radius,-130,-130+260*Mathf.Clamp01(ratio),Green,5);
-        if(radius>40)c.Text(x,y-29,"RPM",16,Dim,1);
-        c.Text(x,y-(radius>40?6:12),Num(ratio*100)+"%",size,White,1);
+        if (large)
+            c.Text(x - radius + 5, y - 32, 2 * radius - 10, 22, "RPM", 16, Dim, TextSide.Center);
+        c.Text(x - radius + 5, y - (large ? 10 : 13), 2 * radius - 10, large ? 34 : 26,
+            Num(ratio * 100) + "%", size, White, TextSide.Center);
     }
     void Ownship(float x,float y,float heading,Color32 ink,float scale=1)
     {
@@ -160,7 +210,9 @@ internal sealed class Fs20EPilotPages : IDisposable
     void Nav(Aircraft craft,Airbase field,Airbase[] fields,bool metric)
     {
         c.Clip(215,558,482,380);
-        c.Text(232,566,"NAV",29,Green);c.Text(680,573,"HSI / MAP",19,Dim,2);c.Line(226,592,687,592,Dim);
+        c.Text(232, 558, 193, 34, "NAV", 29, Green);
+        c.Text(430, 558, 250, 34, "HSI / MAP", 19, Dim, TextSide.Right);
+        c.Line(226,592,687,592,Dim);
         Framed(223,605,99,25,"HDG "+Deg(heading),17);Framed(394,605,89,25,"CRS "+(float.IsFinite(course)?Deg(course):"---"),16);
         const int cx=352,cy=748,r=104;c.Arc(cx,cy,r,0,360,Dim);
         for(int deg=0;deg<360;deg+=10)
@@ -170,7 +222,8 @@ internal sealed class Fs20EPilotPages : IDisposable
             if(deg%30==0)
             {
                 var label=Polar(cx,cy,r-22,deg-heading);
-                c.Text((int)label.x,(int)label.y-9,deg%90==0?Cardinal(deg):(deg/10).ToString("00"),19,deg%90==0?White:Dim,1);
+                c.Text(label.x - 16, label.y - 11, 32, 22, deg % 90 == 0 ? Cardinal(deg) : (deg / 10).ToString("00"),
+                    19, deg % 90 == 0 ? White : Dim, TextSide.Center);
             }
         }
         c.Line(cx-7,cy-r-12,cx,cy-r,White,2);c.Line(cx,cy-r,cx+7,cy-r-12,White,2);
@@ -188,12 +241,12 @@ internal sealed class Fs20EPilotPages : IDisposable
         c.Clip(215,558,482,380);c.Line(225,879,687,879,Dim);
         float range=distance/(metric?1000:1852),ete=distance/Mathf.Max(1,groundSpeed);
         string time=!float.IsFinite(ete)||groundSpeed<1?"--:--":ete>5999?">99M":((int)ete/60).ToString("00")+":"+((int)ete%60).ToString("00");
-        c.Text(227,888,"BRG "+(float.IsFinite(bearing)?Deg(bearing):"---"),17,Green);
-        c.Text(380,888,Num(range,"0.0")+(metric?" KM":" NM"),17,White);
-        c.Text(684,888,"ETE "+time,17,Green,2);
+        c.Text(227, 880, 144, 28, "BRG " + (float.IsFinite(bearing) ? Deg(bearing) : "---"), 17, Green);
+        c.Text(371, 880, 169, 28, Num(range, "0.0") + (metric ? " KM" : " NM"), 17, White, TextSide.Center);
+        c.Text(540, 880, 144, 28, "ETE " + time, 17, Green, TextSide.Right);
         string name=(field?.SavedAirbase?.DisplayName??"NO FRIENDLY AIRFIELD").ToUpperInvariant();
-        int size=17;while(size>12&&c.Width(name,size)>455)size--;
-        c.Text(227,915,name,size,Dim);c.Clip();
+        c.Text(227, 908, 455, 25, name, 17, Dim);
+        c.Clip();
     }
     void DrawMap(Aircraft craft,Airbase field,Airbase[] fields,bool metric)
     {
@@ -202,29 +255,36 @@ internal sealed class Fs20EPilotPages : IDisposable
         if(map.Texture)
         {
             var uv=new Rect((position.x-range)/map.Size.x+.5f,(position.z-range*h/w)/map.Size.y+.5f,2*range/map.Size.x,2*range*h/w/map.Size.y);
-            c.Picture(map.Texture,uv,x,y,w,h,Green);
+            c.Picture(map.Texture, uv, x, y, w, h, Color32.Lerp(Black, Green, .54f));
         }
-        else c.Text(x+w/2,y+h/2,"MAP N/A",17,Dim,1);
+        else c.Text(x, y, w, h, "MAP N/A", 17, Dim, TextSide.Center);
         for(int n=1;n<4;n++){c.Line(x+n*w/4f,y,x+n*w/4f,y+h,Rule,.5f);c.Line(x,y+n*h/4f,x+w,y+n*h/4f,Rule,.5f);}
         Vector2 Project(Vector3 p){var d=p-craft.transform.position;return new Vector2(x+w/2f+d.x*w/(2*range),y+h/2f-d.z*w/(2*range));}
         var runway=field?field.GetLandingRunway():null;
         if(runway?.Start)
         {
-            var target=Project(runway.Start.position);c.Line(x+w/2f,y+h/2f,target.x,target.y,Magenta,1.5f);
-            c.Line(target.x-5,target.y,target.x,target.y-6,Magenta);c.Line(target.x,target.y-6,target.x+5,target.y,Magenta);
-            c.Line(target.x+5,target.y,target.x,target.y+6,Magenta);c.Line(target.x,target.y+6,target.x-5,target.y,Magenta);
+            var target = Project(runway.Start.position);
+            c.Line(x + w / 2f, y + h / 2f, target.x, target.y, Magenta, 2.25f);
+            c.Line(target.x - 5, target.y, target.x, target.y - 6, White, 1.7f);
+            c.Line(target.x, target.y - 6, target.x + 5, target.y, White, 1.7f);
+            c.Line(target.x + 5, target.y, target.x, target.y + 6, White, 1.7f);
+            c.Line(target.x, target.y + 6, target.x - 5, target.y, White, 1.7f);
         }
         foreach(var f in fields)
         {
             if(!f||f.disabled||f.CurrentHQ!=craft.NetworkHQ)continue;var rw=f.GetLandingRunway();if(rw?.Start==null)continue;
             var p=Project(rw.Start.position);c.Line(p.x-3,p.y+4,p.x,p.y-4,Dim);c.Line(p.x,p.y-4,p.x+3,p.y+4,Dim);c.Line(p.x-3,p.y+4,p.x+3,p.y+4,Dim);
         }
-        Ownship(x+w/2f,y+h/2f,heading,Green,.8f);c.Fill(x+w-58,y+5,54,22,Black);c.Text(x+w-6,y+7,metric?"10 KM":"5 NM",16,White,2);
-        c.Text(x+7,y+7,"N",17,Dim);
+        Ownship(x + w / 2f, y + h / 2f, heading, White, .8f);
+        c.Fill(x+w-58,y+5,54,22,Black);
+        c.Text(x + w - 58, y + 5, 54, 22, metric ? "10 KM" : "5 NM", 16, White, TextSide.Center);
+        c.Text(x + 4, y + 5, 22, 22, "N", 17, Dim, TextSide.Center);
     }
     void Engine(Aircraft craft)
     {
-        c.Clip(747,558,490,380);c.Text(760,566,"ENGINE / SYSTEMS",27,Green);c.Text(1226,574,"LIVE",17,Dim,2);
+        c.Clip(747,558,490,380);
+        c.Text(760, 558, 356, 34, "ENGINE / SYSTEMS", 27, Green);
+        c.Text(1116, 558, 110, 34, "LIVE", 17, Dim, TextSide.Right);
         c.Line(758,592,1227,592,Dim);c.Line(1030,599,1030,819,Rule);c.Line(894,599,894,819,Rule);
         for(int i=0;i<2;i++)
         {
@@ -232,47 +292,60 @@ internal sealed class Fs20EPilotPages : IDisposable
             var labels=new[]{"THR","FF","COND"};var values=new[]{Num(thrust[i],"0.0")+" KN",Num(flow[i])+" KG/H",Num(condition[i]*100,"0.0")+"%"};
             for(int row=0;row<3;row++)
             {
-                int y=733+row*24;c.Line(x-60,y-5,x+60,y-5,Rule);c.Text(x-61,y,labels[row],16,Green);c.Text(x+60,y,values[row],16,White,2);
+                int y = 728 + row * 24;
+                c.Line(x - 60, y, x + 60, y, Rule);
+                Readout(x - 65, y + 1, 130, 23, 45, labels[row], values[row], 15, Green, EngineValue, 17);
             }
-            c.Text(x,806,fire[i]?"FIRE":!operable[i]?"FAILED":condition[i]<.99f?"DEGRADED":craft.Ignition?"NOMINAL":"OFF",16,fire[i]?Red:!operable[i]||condition[i]<.99f?Amber:Dim,1);
+            string state = fire[i] ? "FIRE" : !operable[i] ? "FAILED" : condition[i] < .99f ? "DEGRADED" : craft.Ignition ? "NOMINAL" : "OFF";
+            c.Text(x - 61, 800, 122, 22, state, 16,
+                fire[i] ? Red : !operable[i] || condition[i] < .99f ? Amber : Dim, TextSide.Center);
         }
-        c.Text(1042,607,"SYSTEM STATUS",19,Green);
+        c.Text(1040, 599, 188, 35, "SYSTEM STATUS", 19, Green, TextSide.Center);
         string[] name={"CAP","LOAD","RADAR","FCS","GEAR","BAY","CM"};
         string[] value={Num(charge*100)+"%",Num(load*100)+"%",radarOn?"ON":radarFitted?"OFF":"N/A",fcs?(assisted?"ASSIST":"MAN"):"FAIL",gearState,bay>.01f?Num(bay*100)+"%":"SHUT",Num(cm*100)+"%"};
         for(int i=0;i<name.Length;i++)
         {
-            int y=637+i*24;c.Box(1040,y-2,188,24,Rule);c.Text(1045,y,name[i],17,Green);
-            c.Text(1223,y,value[i],17,value[i]=="FAIL"||value[i]=="CHECK"?Amber:White,2);
+            int y = 635 + i * 24;
+            c.Box(1040, y, 188, 24, Rule);
+            Readout(1040, y, 188, 24, 96, name[i], value[i], 17, Green,
+                value[i] == "FAIL" || value[i] == "CHECK" ? Amber : White);
         }
-        c.Line(759,835,1227,835,Dim);c.Text(761,844,"FUEL KG",22,Green);
-        c.Text(761,874,"INT "+Num(Mathf.Max(0,fuel-external)),17,White);c.Text(761,900,"EXT "+Num(external),17,Dim);
-        c.Text(925,848,"FF "+Num(flow.Sum())+" KG/H",18,Green);
-        c.Text(1225,848,Num(craft.GetFuelLevel()*100)+"%",18,White,2);
-        c.Text(925,874,"TOT "+Num(fuel)+" KG",21,White);
+        c.Line(759,835,1227,835,Dim);
+        c.Text(761, 837, 145, 30, "FUEL KG", 22, Green);
+        Readout(754, 867, 152, 26, 56, "INT", Num(Mathf.Max(0, fuel - external)), 17, White, White);
+        Readout(754, 893, 152, 26, 56, "EXT", Num(external), 17, Dim, Dim);
+        c.Text(925, 837, 230, 30, "FF " + Num(flow.Sum()) + " KG/H", 18, Green);
+        c.Text(1160, 837, 65, 30, Num(craft.GetFuelLevel() * 100) + "%", 18, White, TextSide.Right);
+        Readout(918, 867, 314, 36, 80, "TOT", Num(fuel) + " KG", 21, White, White);
         c.Box(924,907,302,15,Dim);int fill=Mathf.RoundToInt(298*Mathf.Clamp01(craft.GetFuelLevel()));
         c.Fill(926,909,fill,11,Green);for(int n=1;n<12;n++)c.Line(925+n*25,909,925+n*25,919,Rule,.7f);c.Clip();
     }
     void Configuration(float[] fold,float brake)
     {
         c.Clip(166,476,1117,36);bool down=gearState=="DOWN",up=gearState=="UP";
-        c.Text(327,478,"GEAR",15,Dim);c.Text(327,495,gearState,14,down?Green:up?White:Amber);
+        c.Text(327, 476, 74, 16, "GEAR", 15, Dim);
+        c.Text(327, 492, 74, 18, gearState, 14, down ? Green : up ? White : Amber);
         for(int i=0;i<3;i++)
         {
             float f=fold[i];bool safe=f<=.002f,stowed=f>=.998f;Color32 ink=float.IsNaN(f)||(!safe&&!stowed)?Amber:safe?Green:Dim;
             int x=411+62*i;c.Box(x,479,46,24,ink);if(safe)c.Fill(x+2,481,42,20,Green);
-            c.Text(x+23,482,float.IsNaN(f)?"-":i==0?"L":i==1?"N":"R",20,safe?Black:ink,1);
+            c.Text(x + 2, 480, 42, 22, float.IsNaN(f) ? "-" : i == 0 ? "L" : i == 1 ? "N" : "R",
+                20, safe ? Black : ink, TextSide.Center);
             if(!safe&&!stowed&&!float.IsNaN(f))c.Line(x+2,501,x+43,481,Amber);
         }
-        c.Text(830,482,"AIR BRK",21,Dim);Color32 color=brake>.005f?Amber:Green;
+        c.Text(830, 476, 125, 28, "AIR BRK", 21, Dim);
+        Color32 color=brake>.005f?Amber:Green;
         for(int i=0;i<5;i++)if(i+.5f<=brake*5)c.Fill(969+15*i,486,8,8,color);else c.Box(969+15*i,486,8,8,Rule);
-        c.Text(1152,479,float.IsNaN(brake)?"--":brake<.005f?"IN":brake>.995f?"OUT":Num(brake*100)+"%",27,color,2);c.Clip();
+        c.Text(1064, 476, 88, 28, float.IsNaN(brake) ? "--" : brake < .005f ? "IN" : brake > .995f ? "OUT" : Num(brake * 100) + "%",
+            27, color, TextSide.Right);
+        c.Clip();
     }
-    internal void Draw(Aircraft craft,Turbojet[] jets,Airbase field,Airbase[] fields,float[] folds,float brake,string clock)
+    internal void Draw(Aircraft craft,Turbojet[] jets,Airbase field,Airbase[] fields,float[] folds,float brake,string clock,string targetMode)
     {
         Sample(craft,jets,field,folds,brake);for(int i=0;i<2;i++)jetsRatio[i]=jets[i]?jets[i].GetThrustRatio():0;
         bool metric=PlayerSettings.unitSystem==PlayerSettings.UnitSystem.Metric;
-        c.Begin();c.Fill(0,0,W,H,Black);Tactical(craft,clock);
-        Tape(true,craft.speed*(metric?3.6f:1.94384f),metric);Tape(false,craft.GlobalPosition().y*(metric?1:3.28084f),metric);
+        c.Begin();c.Fill(0,0,W,H,Black);Tactical(craft,clock,targetMode,metric);
+        Tape(true,craft.speed*(metric?3.6f:1.94384f),metric);Tape(false,craft.GlobalPosition().y*(metric?1:FeetPerMeter),metric);
         Nav(craft,field,fields,metric);Engine(craft);Configuration(folds,brake);c.Commit();
     }
     public void Dispose()=>map.Dispose();

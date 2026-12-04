@@ -7,6 +7,7 @@ using HarmonyLib;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.UI;
 
 // Fixed front instruments. Shared native tactical graphics keep their own
 // live data source; the local atlas supplies two permanent lower MFDs.
@@ -15,6 +16,20 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
     static readonly AccessTools.FieldRef<LandingGear,float> GearFold=AccessTools.FieldRefAccess<LandingGear,float>("foldAmount");
     static readonly AccessTools.FieldRef<LandingGear,AeroPart> GearSupport=AccessTools.FieldRefAccess<LandingGear,AeroPart>("attachedPart");
     static readonly AccessTools.FieldRef<Airbrake,float> BrakeTravel=AccessTools.FieldRefAccess<Airbrake,float>("openAmount");
+    // UV bounds of the tactical tile in the front glass, within the stock screen texture.
+    static readonly Rect TacticalTile = new Rect(91f / 1024f, 154f / 512f, 360f / 1024f, 358f / 512f);
+    static readonly AccessTools.FieldRef<TacScreen, GameObject> TargetDisplay =
+        AccessTools.FieldRefAccess<TacScreen, GameObject>("targetCamDisplay");
+    static readonly AccessTools.FieldRef<TacScreen, Camera> DisplayCamera =
+        AccessTools.FieldRefAccess<TacScreen, Camera>("cam");
+    static readonly AccessTools.FieldRef<Aircraft, TargetCam> TargetSensor =
+        AccessTools.FieldRefAccess<Aircraft, TargetCam>("targetCam");
+    static readonly AccessTools.FieldRef<TargetCam, Camera> SensorCamera =
+        AccessTools.FieldRefAccess<TargetCam, Camera>("cam");
+    static readonly AccessTools.FieldRef<TargetCam, Camera> SensorOverlay =
+        AccessTools.FieldRefAccess<TargetCam, Camera>("UICam");
+    RenderTexture targetViewport;
+    TargetViewportBinding targetBinding;
     [SerializeField] MeshRenderer lens;
     [SerializeField] Material dark;
     Aircraft craft;
@@ -83,6 +98,28 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
         for(int i=0;i<groups.Count;i++)mesh.SetTriangles(groups[i],i,false);
         mesh.RecalculateTangents();mesh.RecalculateBounds();return mesh;
     }
+    static void AlignStoresArtwork(Geometry glass)
+    {
+        // The FPG2 tile contains the native silhouette, selection squares and gun status.
+        // Sample its interior and draw its border with the same width as the stores grid.
+        var source = new Rect(590f / 1024f, 380f / 512f, 434f / 1024f, 132f / 512f);
+        var content = new Rect(596f / 1024f, 388f / 512f, 419f / 1024f, 112f / 512f);
+        var art = Enumerable.Range(0, glass.uv.Length).Where(i =>
+            glass.uv[i].x >= source.xMin && glass.uv[i].y >= source.yMin).ToArray();
+        if (art.Length != 4)
+            throw new InvalidDataException("FS-20E stores artwork tile");
+        float center = (art.Min(i => glass.vertices[i].x) + art.Max(i => glass.vertices[i].x)) * .5f;
+        float widthScale = (content.width / content.height) / (source.width / source.height);
+        foreach (int i in art)
+        {
+            var uv = glass.uv[i];
+            var vertex = glass.vertices[i];
+            vertex.x = center + (vertex.x - center) * widthScale;
+            glass.vertices[i] = vertex;
+            glass.uv[i] = content.min + Vector2.Scale(new Vector2((uv.x - source.xMin) / source.width, (uv.y - source.yMin) / source.height), content.size);
+        }
+    }
+
     internal static void Configure(Aircraft plane)
     {
         var meshes=plane.GetComponentsInChildren<MeshFilter>(true);
@@ -111,6 +148,7 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
             var deck=Build("FS-20E pilot panel and controls / reference geometry",source.transform.worldToLocalMatrix*plane.transform.localToWorldMatrix,groups);
             foreach(var f in decks){f.sharedMesh=deck;f.GetComponent<MeshRenderer>().sharedMaterials=materials.ToArray();}
             var nativeLens=new Geometry(reader);var telemetryLens=new Geometry(reader);
+            AlignStoresArtwork(nativeLens);
             front.sharedMesh=Build("FS-20E pilot glass / fixed displays",front.transform.worldToLocalMatrix*plane.transform.localToWorldMatrix,new[]{nativeLens,telemetryLens});
             if(stream.Position!=stream.Length)throw new InvalidDataException("Trailing FS-20E display data");
         }
@@ -132,6 +170,126 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
             return;
         self.StartPages(plane, label.font, feed);
         self.clock=label;
+    }
+
+    sealed class TargetViewportBinding
+    {
+        readonly Camera optics, overlay;
+        readonly RawImage image;
+        readonly RenderTexture stock;
+        readonly float stockAspect;
+        readonly Vector3 stockScale, stockPosition;
+        readonly bool sharedOverlayTarget;
+
+        internal TargetViewportBinding(Camera optics, Camera overlay, RawImage image, RenderTexture stock)
+        {
+            this.optics = optics;
+            this.overlay = overlay;
+            this.image = image;
+            this.stock = stock;
+            stockAspect = optics.aspect;
+            stockScale = image.rectTransform.localScale;
+            stockPosition = image.rectTransform.localPosition;
+            sharedOverlayTarget = overlay && overlay.targetTexture == stock;
+        }
+
+        internal void Show(RenderTexture viewport, Vector3 center, Vector2 scale)
+        {
+            optics.targetTexture = viewport;
+            optics.aspect = (float)viewport.width / viewport.height;
+            if (sharedOverlayTarget)
+                overlay.targetTexture = viewport;
+
+            image.texture = viewport;
+            var frame = image.rectTransform;
+            frame.localScale = Vector3.Scale(stockScale, new Vector3(scale.x, scale.y, 1f));
+            frame.position += center - frame.TransformPoint(frame.rect.center);
+        }
+
+        internal void Restore()
+        {
+            if (optics)
+            {
+                optics.targetTexture = stock;
+                optics.aspect = stockAspect;
+            }
+            if (overlay && sharedOverlayTarget)
+                overlay.targetTexture = stock;
+            if (image)
+            {
+                image.texture = stock;
+                image.rectTransform.localScale = stockScale;
+                image.rectTransform.localPosition = stockPosition;
+            }
+        }
+    }
+
+    internal static void FrameTargetCamera(TacScreen __instance, Aircraft ___aircraft, TargetCam.OnCamToggle __0)
+    {
+        var panel = ___aircraft ? ___aircraft.GetComponent<Fs20EPilotPanel>() : null;
+        if (!panel || panel.craft != ___aircraft)
+            return;
+
+        if (__0.enabled && __0.camMode != TargetCam.CamMode.landingMode)
+            panel.ShowTargetViewport(__instance, TargetSensor(___aircraft));
+        else
+            panel.CloseTargetViewport();
+        panel.nextDraw = 0;
+    }
+
+    void ShowTargetViewport(TacScreen screen, TargetCam sensor)
+    {
+        if (targetBinding != null || !sensor)
+            return;
+
+        var displayCamera = DisplayCamera(screen);
+        var display = TargetDisplay(screen);
+        var image = display ? display.GetComponent<RawImage>() : null;
+        var optics = SensorCamera(sensor);
+        var stock = optics ? optics.targetTexture : null;
+        if (!displayCamera || !displayCamera.targetTexture || !image || !stock || image.texture != stock)
+            return;
+
+        var frame = image.rectTransform;
+        var corners = new Vector3[4];
+        frame.GetWorldCorners(corners);
+        var lower = displayCamera.WorldToViewportPoint(corners[0]);
+        var upper = displayCamera.WorldToViewportPoint(corners[2]);
+        var size = (Vector2)(upper - lower);
+        if (size.x <= 0 || size.y <= 0 || lower.z <= 0)
+            return;
+
+        if (!targetViewport)
+        {
+            var descriptor = stock.descriptor;
+            descriptor.width = Mathf.RoundToInt(TacticalTile.width * displayCamera.targetTexture.width);
+            descriptor.height = Mathf.RoundToInt(TacticalTile.height * displayCamera.targetTexture.height);
+            targetViewport = new RenderTexture(descriptor)
+            {
+                name = "FS-20E target camera for TSD",
+                filterMode = stock.filterMode,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            if (!targetViewport.Create())
+            {
+                Destroy(targetViewport);
+                targetViewport = null;
+                return;
+            }
+        }
+
+        var depth = displayCamera.WorldToViewportPoint(frame.TransformPoint(frame.rect.center)).z;
+        var slot = TacticalTile.center;
+        var center = displayCamera.ViewportToWorldPoint(new Vector3(slot.x, slot.y, depth));
+        var scale = new Vector2(TacticalTile.width / size.x, TacticalTile.height / size.y);
+        targetBinding = new TargetViewportBinding(optics, SensorOverlay(sensor), image, stock);
+        targetBinding.Show(targetViewport, center, scale);
+    }
+
+    void CloseTargetViewport()
+    {
+        targetBinding?.Restore();
+        targetBinding = null;
     }
 
     void StartPages(Aircraft owner, TMP_FontAsset font, RenderTexture feed)
@@ -249,7 +407,9 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
 
         for (int i = 0; i < gear.Length; i++)
             folds[i] = ReadLeg(gear[i], craft.gearState);
-        pages.Draw(craft, jets, field, fields, folds, brake && brake.isActiveAndEnabled ? BrakeTravel(brake) : float.NaN,clock?clock.text:null);
+        var sensor = targetBinding != null ? TargetSensor(craft) : null;
+        string targetMode = sensor ? (sensor.UsingIR() ? "IR" : "EO") : null;
+        pages.Draw(craft, jets, field, fields, folds, brake && brake.isActiveAndEnabled ? BrakeTravel(brake) : float.NaN,clock?clock.text:null, targetMode);
         Frames++;
     }
 
@@ -272,6 +432,14 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
     void StopPages()
     {
         enabled = false;
+        CloseTargetViewport();
+        if (targetViewport)
+        {
+            targetViewport.Release();
+            Destroy(targetViewport);
+            targetViewport = null;
+        }
+
         if (craft)
         {
             craft.onDisableUnit -= Disabled;

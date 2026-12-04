@@ -93,33 +93,38 @@ internal sealed class Fs20EPilotCanvas : IDisposable
             r.gameObject.AddComponent<RectMask2D>();group=new Group{bounds=bounds,root=r};groups.Add(bounds,group);
         }
     }
-    internal int Width(string value,int size)=>Mathf.CeilToInt(font.faceInfo.pointSize>0?
-        Preferred(value,size):value.Length*size*.6f);
-    float Preferred(string value,int size)
+    internal enum TextSide { Left, Center, Right }
+
+    internal void Text(float x, float y, float width, float height, string value, int size, Color32 color,
+        TextSide side = TextSide.Left)
     {
-        float width=0,scale=size/font.faceInfo.pointSize;
-        foreach(char ch in value)if(font.characterLookupTable.TryGetValue(ch,out var c))width+=c.glyph.metrics.horizontalAdvance*scale;
-        return width;
-    }
-    internal void Text(int x,int y,string value,int size,Color32 color,int align=0)
-    {
-        int index=group.nt++;TMP_Text t;
-        if(index<group.text.Count)t=group.text[index];
+        int index = group.nt++;
+        TMP_Text text;
+        if (index < group.text.Count)
+            text = group.text[index];
         else
         {
-            var r=Rect("Native instrument label",group.root);r.gameObject.AddComponent<CanvasRenderer>();
-            t=r.gameObject.AddComponent<TextMeshProUGUI>();t.font=font;t.enableWordWrapping=false;
-            t.overflowMode=TextOverflowModes.Overflow;t.raycastTarget=false;t.enableKerning=false;
-            group.text.Add(t);
+            var rect = Rect("Native instrument label", group.root);
+            rect.gameObject.AddComponent<CanvasRenderer>();
+            text = rect.gameObject.AddComponent<TextMeshProUGUI>();
+            text.font = font;
+            text.enableWordWrapping = false;
+            text.enableAutoSizing = true;
+            text.overflowMode = TextOverflowModes.Ellipsis;
+            text.raycastTarget = false;
+            text.enableKerning = false;
+            group.text.Add(text);
         }
-        // Let TMP apply the actual font's spacing/scale. Font metrics alone are
-        // insufficient for the game's imported face and clipped right-aligned text.
-        const float width=600;
-        Place(t.rectTransform,x-(align==1?width/2:align==2?width:0),y-3,width,size*1.7f);
-        t.alignment=align==1?TextAlignmentOptions.Top:align==2?TextAlignmentOptions.TopRight:TextAlignmentOptions.TopLeft;
-        t.fontSize=size;t.color=color;
-        if(t.text!=value)t.text=value;
+
+        Place(text.rectTransform, x, y, width, height);
+        text.alignment = side == TextSide.Center ? TextAlignmentOptions.Midline :
+            side == TextSide.Right ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.MidlineLeft;
+        text.fontSizeMin = size * .65f;
+        text.fontSizeMax = size;
+        text.color = color;
+        if (text.text != value) text.text = value;
     }
+
     internal void Fill(int x,int y,int w,int h,Color32 color)
     {
         int index=group.nb++;Image image;

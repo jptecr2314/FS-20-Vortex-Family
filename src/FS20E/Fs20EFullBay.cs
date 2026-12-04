@@ -73,6 +73,7 @@ internal static class Fs20EFullBay
             copy.localPosition = Point(position) + offset;
             copy.localRotation = rotation;
             copy.localScale = model.transform.lossyScale;
+            copy.gameObject.AddComponent<Fs20EFullBayRound>().Side = position[0] > 0 ? 1 : -1;
             // These are inventory visuals. RailLaunch spawns a separate native
             // projectile with its own colliders when a round leaves the bay.
             foreach (var shape in copy.GetComponentsInChildren<Collider>(true))
@@ -100,6 +101,11 @@ internal static class Fs20EFullBay
     }
 }
 
+
+public sealed class Fs20EFullBayRound : MonoBehaviour
+{
+    [SerializeField] internal int Side;
+}
 
 public sealed class Fs20EBaySignature : MonoBehaviour
 {
