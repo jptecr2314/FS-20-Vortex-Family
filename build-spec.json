@@ -164,7 +164,8 @@
     "src/FS20E/Fs20EVisual.cs",
     "src/FS20E/Fs20EPilotCanvas.cs",
     "src/FS20E/Fs20EPilotPages.cs",
-    "src/FS20E/Fs20EPilotPanel.cs"
+    "src/FS20E/Fs20EPilotPanel.cs",
+    "src/FS20E/Fs20ETacticalAtlas.cs"
   ],
   "resources": [
     {

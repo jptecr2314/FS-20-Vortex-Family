@@ -135,6 +135,8 @@ internal sealed class Fs20EPilotPages : IDisposable
             c.Text(labelLeft, labelTop, labelRight - labelLeft, tickLabelHeight, tickValue.ToString(), 18, Dim,
                 speed ? TextSide.Right : TextSide.Left);
         }
+        // Give the live value a stable layer above the pooled tick labels.
+        c.Clip(left, valueTop, right - left + 1, valueHeight);
         c.Fill(left, valueTop, right - left, valueHeight, Black);
         c.Box(left, valueTop, right - left, valueHeight, Green);
         c.Text(left + 3, valueTop, right - left - 6, valueHeight, Num(value), 27, White, TextSide.Center);

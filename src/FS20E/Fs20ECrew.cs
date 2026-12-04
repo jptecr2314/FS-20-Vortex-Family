@@ -22,6 +22,7 @@ public sealed class Fs20ECrew : MonoBehaviour
     internal static void Install(Harmony harmony)
     {
         harmony.Patch(AccessTools.Method(typeof(TacScreen), "Initialize"),
+            prefix: new HarmonyMethod(typeof(Fs20EPilotPanel), nameof(Fs20EPilotPanel.ReleaseDisplay)),
             postfix: new HarmonyMethod(typeof(Fs20ECrew), nameof(OnNativeDisplay)));
         harmony.Patch(AccessTools.Method(typeof(TacScreen), "TacScreen_OnCamToggle"),
             postfix: new HarmonyMethod(typeof(Fs20EPilotPanel), nameof(Fs20EPilotPanel.FrameTargetCamera)));

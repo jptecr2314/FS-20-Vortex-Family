@@ -1,7 +1,7 @@
 {
   "version": "0.7.6.5",
   "runtime": "Nuclear Option 0.34.6, offline",
-  "dllSha256": "4adb044f3afed8471f723d44a88919b7ef027294743e281dec9c1663717c9a26",
+  "dllSha256": "8767a7fa7b816aa7321e0493942cadc0c25322b49f594c73461ffa255c809b87",
   "fq20a": {
     "observations": [
       {
@@ -389,6 +389,149 @@
         "mount": "MMR-S3 x10",
         "mounted": true,
         "allowed": true
+      }
+    ]
+  },
+  "previousPresetScopeDllSha256": "4adb044f3afed8471f723d44a88919b7ef027294743e281dec9c1663717c9a26",
+  "fs20eUnifiedMfd": {
+    "testedDllSha256": "8767a7fa7b816aa7321e0493942cadc0c25322b49f594c73461ffa255c809b87",
+    "cockpit": {
+      "atlasPx": [
+        2172,
+        1629
+      ],
+      "radarContact": {
+        "nativeBlip": "tacScreenIcon(Clone)",
+        "contact": "ammunitionBunker",
+        "x": 0.334417462,
+        "y": 0.6983681,
+        "changedPixels": 87,
+        "cull": false
+      },
+      "weaponCounts": {
+        "R.BAY": 28,
+        "L.BAY": 28
+      },
+      "eo": true,
+      "ir": true,
+      "radarReturn": true,
+      "exteriorAndPilotSwitch": {
+        "restored": true,
+        "rebound": true
+      },
+      "nativeReadouts": [
+        {
+          "fieldOfView": 50.0,
+          "radarAltitudeM": 4483.768,
+          "radarAltitudeText": "4484 M"
+        },
+        {
+          "fieldOfView": 50.0,
+          "radarAltitudeM": 4479.04248,
+          "radarAltitudeText": "14695 FT"
+        }
+      ]
+    },
+    "timing": {
+      "gpuTiming": true,
+      "samePausedScene": true,
+      "dual": {
+        "frame": {
+          "count": 2168,
+          "medianMs": 2.912400057539344,
+          "p95Ms": 6.217199843376875
+        },
+        "gpu": {
+          "count": 2110,
+          "medianMs": 2.5954,
+          "p95Ms": 2.99227
+        },
+        "Seconds": 7.001928599999992,
+        "TacticalRenders": 2168,
+        "InstrumentRenders": 70,
+        "totalRendersPerSecond": 319.62622412345115
+      },
+      "single": {
+        "frame": {
+          "count": 2141,
+          "medianMs": 2.9770000837743282,
+          "p95Ms": 6.219000089913607
+        },
+        "gpu": {
+          "count": 2100,
+          "medianMs": 2.60527,
+          "p95Ms": 2.91724
+        },
+        "Seconds": 7.004665099999997,
+        "TacticalRenders": 0,
+        "InstrumentRenders": 68,
+        "totalRendersPerSecond": 9.707816009647631
+      }
+    },
+    "combinedBaySpawns": [
+      {
+        "aircraft": "F-22E Strike Raptor",
+        "slot": "Heater Bays",
+        "mount": "MMR-S3 x10",
+        "mounted": false,
+        "allowed": false
+      },
+      {
+        "aircraft": "FS-20E Strike Vortex",
+        "slot": "Full internal bay",
+        "mount": "MMR-S3 x10",
+        "mounted": true,
+        "allowed": true
+      }
+    ],
+    "fq20aExit": [
+      {
+        "stage": "fq-remote-exit-ground",
+        "time": 57.60071,
+        "evidence": {
+          "returnedToMap": true,
+          "intactSeat": true,
+          "physicalEjection": false,
+          "pilotAlive": true,
+          "hudCleared": true,
+          "glitchCleared": true,
+          "priceMillions": 80.0,
+          "aiContinued": false,
+          "sameAircraft": true,
+          "disabled": true
+        }
+      },
+      {
+        "stage": "fq-remote-exit-jammed",
+        "time": 73.26473,
+        "evidence": {
+          "returnedToMap": true,
+          "intactSeat": true,
+          "physicalEjection": false,
+          "pilotAlive": true,
+          "hudCleared": true,
+          "glitchCleared": true,
+          "priceMillions": 80.0,
+          "aiContinued": true,
+          "sameAircraft": true,
+          "disabled": false
+        }
+      },
+      {
+        "stage": "fq-remote-exit-damaged",
+        "time": 78.24696,
+        "evidence": {
+          "returnedToMap": true,
+          "intactSeat": true,
+          "physicalEjection": false,
+          "pilotAlive": true,
+          "hudCleared": true,
+          "glitchCleared": true,
+          "priceMillions": 80.0,
+          "aiContinued": false,
+          "sameAircraft": true,
+          "disabled": true
+        }
       }
     ]
   }

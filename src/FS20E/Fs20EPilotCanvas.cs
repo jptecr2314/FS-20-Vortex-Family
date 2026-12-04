@@ -21,6 +21,8 @@ internal sealed class Fs20EPilotCanvas : IDisposable
     readonly GameObject rig;
     readonly Camera camera;
     readonly RectTransform root;
+    RectTransform tacticalOverlay;
+    internal Camera RenderCamera => camera;
     readonly Dictionary<RectInt,Group> groups=new Dictionary<RectInt,Group>();
     Group group;
     static int slot;
@@ -156,9 +158,29 @@ internal sealed class Fs20EPilotCanvas : IDisposable
     {float a=angle*Mathf.Deg2Rad;return new Vector2(x+Mathf.Sin(a)*r,y-Mathf.Cos(a)*r);}
     internal void Box(int x,int y,int w,int h,Color32 color)
     {Fill(x,y,w,1,color);Fill(x,y+h-1,w,1,color);Fill(x,y,1,h,color);Fill(x+w-1,y,1,h,color);}
+    internal RectTransform AddTacticalOverlay(int layer)
+    {
+        tacticalOverlay = Rect("Native tactical graphics", root);
+        tacticalOverlay.sizeDelta = root.sizeDelta;
+        camera.cullingMask |= 1 << layer;
+        return tacticalOverlay;
+    }
+
+    internal void RemoveTacticalOverlay()
+    {
+        if (tacticalOverlay)
+        {
+            tacticalOverlay.gameObject.SetActive(false);
+            UnityEngine.Object.Destroy(tacticalOverlay.gameObject);
+            tacticalOverlay = null;
+        }
+        camera.cullingMask = 1 << 30;
+    }
+
     internal void Commit()
     {
         foreach(var g in groups.Values)g.End();
+        if (tacticalOverlay) tacticalOverlay.SetAsLastSibling();
         // The Monarch renders each instrument target explicitly. The offscreen
         // camera must also draw when a hidden/minimized game skips its normal
         // presentation pass. This remains GPU-only and runs at the panel's 10 Hz.

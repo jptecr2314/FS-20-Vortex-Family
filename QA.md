@@ -10,7 +10,7 @@ Jamming transferred the controls to the game's combat AI and retained the cockpi
 
 The integrated wing baseline confirmed about 10.32 m on all three FS-20E visual LODs, checked the pylons and showed canard vapor in flight. This wing evidence comes from the geometry-integrated build before the FQ-20A exit and price changes. The final FQ-20A results are in validation.json. Steam host/client acceptance for this release remains pending.
 
-The integrated FS-20E MFD reproduces the DLL tested offline in the pilot seat. The checks covered EO and IR in the tactical viewport, radar restoration, left and right bay counts, and metric and imperial readouts. The internal instrument atlas is 2172 × 1629 pixels and the tactical output is 1024 × 512 pixels.
+The FS-20E pilot panel now composites RADAR, STORES, NAV and ENGINE/SYSTEMS in a single 2172 × 1629 pixel render. EO/IR keeps the live sensor feed, and the rear station retains the native 1024 × 512 output. The previous display revision was checked offline for EO/IR, radar restoration, left and right bay counts, and metric and imperial readouts.
 
 The preset correction was tested offline with LoadoutPresets 1.0.0 and the F-22E Strike Raptor 1.0.5. The previous DLL allowed FS-20E combined packages to enter other stations through preset import. The corrected DLL rejected them on the F-22E and in the FS-20E's standard inner bay. In the native spawn test the F-22E stayed empty at the incompatible station, and the FS-20E mounted the same package in Full internal bay.
 

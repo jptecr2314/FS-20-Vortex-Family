@@ -20,14 +20,24 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
     static readonly Rect TacticalTile = new Rect(91f / 1024f, 154f / 512f, 360f / 1024f, 358f / 512f);
     static readonly AccessTools.FieldRef<TacScreen, GameObject> TargetDisplay =
         AccessTools.FieldRefAccess<TacScreen, GameObject>("targetCamDisplay");
+    static readonly AccessTools.FieldRef<TacScreen, GameObject> LandingDisplay =
+        AccessTools.FieldRefAccess<TacScreen, GameObject>("landingCamDisplay");
     static readonly AccessTools.FieldRef<TacScreen, Camera> DisplayCamera =
         AccessTools.FieldRefAccess<TacScreen, Camera>("cam");
+    static readonly AccessTools.FieldRef<TacScreen, Canvas> DisplayCanvas =
+        AccessTools.FieldRefAccess<TacScreen, Canvas>("canvas");
     static readonly AccessTools.FieldRef<Aircraft, TargetCam> TargetSensor =
         AccessTools.FieldRefAccess<Aircraft, TargetCam>("targetCam");
     static readonly AccessTools.FieldRef<TargetCam, Camera> SensorCamera =
         AccessTools.FieldRefAccess<TargetCam, Camera>("cam");
     static readonly AccessTools.FieldRef<TargetCam, Camera> SensorOverlay =
         AccessTools.FieldRefAccess<TargetCam, Camera>("UICam");
+    static Fs20EPilotPanel activeDisplay;
+    TacScreen tacticalScreen;
+    Fs20ETacticalAtlas tacticalAtlas;
+    bool singleRenderRequested = true;
+    [SerializeField] Mesh stockLens, singleLens;
+    [SerializeField] Rect[] nativeTiles, atlasTiles;
     RenderTexture targetViewport;
     TargetViewportBinding targetBinding;
     [SerializeField] MeshRenderer lens;
@@ -120,6 +130,53 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
         }
     }
 
+    static float Cross(Vector2 a, Vector2 b) => a.x * b.y - a.y * b.x;
+
+    static Vector2 ProjectOntoAtlas(Vector3 point, Geometry atlas)
+    {
+        float nearest = float.PositiveInfinity;
+        Vector2 uv = default;
+        for (int i = 0; i < atlas.triangles.Length; i += 3)
+        {
+            int a = atlas.triangles[i], b = atlas.triangles[i + 1], c = atlas.triangles[i + 2];
+            Vector3 origin = atlas.vertices[a], ab = atlas.vertices[b] - origin, ac = atlas.vertices[c] - origin;
+            float det = Cross(ab, ac);
+            if (Mathf.Abs(det) < 1e-10f) continue;
+            var offset = point - origin;
+            float v = Cross(offset, ac) / det, w = Cross(ab, offset) / det, u = 1f - v - w;
+            if (Mathf.Min(u, Mathf.Min(v, w)) < -1e-4f) continue;
+            float depth = Mathf.Abs(origin.z + v * ab.z + w * ac.z - point.z);
+            if (depth >= nearest) continue;
+            nearest = depth;
+            uv = u * atlas.uv[a] + v * atlas.uv[b] + w * atlas.uv[c];
+        }
+        if (!float.IsFinite(nearest)) throw new InvalidDataException("Native display tile misses the instrument glass");
+        return uv;
+    }
+
+    static Rect UvBounds(IEnumerable<Vector2> corners)
+    {
+        var points = corners.ToArray();
+        return Rect.MinMaxRect(points.Min(p => p.x), points.Min(p => p.y),
+            points.Max(p => p.x), points.Max(p => p.y));
+    }
+
+    static void RemapNativeTiles(Geometry native, Geometry atlas, out Rect[] stock, out Rect[] merged)
+    {
+        // The three existing quads are TSD, stores artwork and stores cards.
+        if (native.triangles.Length != 18 || native.vertices.Length != 12)
+            throw new InvalidDataException("Unexpected FS-20E tactical glass");
+        stock = new Rect[3];
+        merged = new Rect[3];
+        for (int i = 0; i < stock.Length; i++)
+        {
+            var indices = native.triangles.Skip(i * 6).Take(6).Distinct().ToArray();
+            stock[i] = UvBounds(indices.Select(index => native.uv[index]));
+            foreach (int index in indices) native.uv[index] = ProjectOntoAtlas(native.vertices[index], atlas);
+            merged[i] = UvBounds(indices.Select(index => native.uv[index]));
+        }
+    }
+
     internal static void Configure(Aircraft plane)
     {
         var meshes=plane.GetComponentsInChildren<MeshFilter>(true);
@@ -128,6 +185,8 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
         if(decks.Length!=2)throw new InvalidDataException("Missing FS-20E front cockpit layers");
         var source=decks.Single(f=>!f.name.StartsWith("FS-20E cockpit camera ",StringComparison.Ordinal));
         var original=source.GetComponent<MeshRenderer>().sharedMaterial;
+        Mesh singleGlass;
+        Rect[] stockTiles, singleTiles;
         using(var stream=typeof(Fs20EPilotPanel).Assembly.GetManifestResourceStream("Fs20EPilotPanel.bin"))
         using(var reader=new BinaryReader(stream??throw new InvalidDataException("Missing FS-20E fixed panel")))
         {
@@ -149,11 +208,18 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
             foreach(var f in decks){f.sharedMesh=deck;f.GetComponent<MeshRenderer>().sharedMaterials=materials.ToArray();}
             var nativeLens=new Geometry(reader);var telemetryLens=new Geometry(reader);
             AlignStoresArtwork(nativeLens);
-            front.sharedMesh=Build("FS-20E pilot glass / fixed displays",front.transform.worldToLocalMatrix*plane.transform.localToWorldMatrix,new[]{nativeLens,telemetryLens});
+            var map = front.transform.worldToLocalMatrix * plane.transform.localToWorldMatrix;
+            front.sharedMesh = Build("FS-20E pilot glass / fixed displays", map, new[]{nativeLens,telemetryLens});
+            RemapNativeTiles(nativeLens, telemetryLens, out stockTiles, out singleTiles);
+            singleGlass = Build("FS-20E pilot glass / single atlas", map, new[]{nativeLens,telemetryLens});
             if(stream.Position!=stream.Length)throw new InvalidDataException("Trailing FS-20E display data");
         }
         var controller=plane.gameObject.AddComponent<Fs20EPilotPanel>();controller.enabled=false;
         controller.lens=front.GetComponent<MeshRenderer>();
+        controller.stockLens = front.sharedMesh;
+        controller.singleLens = singleGlass;
+        controller.nativeTiles = stockTiles;
+        controller.atlasTiles = singleTiles;
         controller.dark=new Material(controller.lens.sharedMaterial){name="FS-20E pilot glass off"};
         controller.dark.SetColor("_BaseColor",Color.black);controller.dark.SetTexture("_BaseMap",Texture2D.blackTexture);
         controller.dark.SetTexture("_EmissionMap",Texture2D.blackTexture);controller.dark.SetColor("_EmissionColor",Color.black);
@@ -168,8 +234,50 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
         var label = AccessTools.Field(typeof(TacScreen), "timeDisplay").GetValue(screen) as TMP_Text;
         if (!feed || !label || !label.font)
             return;
-        self.StartPages(plane, label.font, feed);
+        self.StartPages(plane, label.font, screen, feed);
         self.clock=label;
+    }
+
+    internal static void ReleaseDisplay(TacScreen __instance)
+    {
+        if (activeDisplay && activeDisplay.tacticalScreen == __instance)
+            activeDisplay.StopPages();
+    }
+
+    void SetSingleRender(bool enabled)
+    {
+        if (enabled == (tacticalAtlas != null) || !tacticalScreen) return;
+        var target = TargetDisplay(tacticalScreen);
+        bool targetVisible = target && target.activeSelf;
+        CloseTargetViewport();
+        if (enabled)
+        {
+            var stockCamera = DisplayCamera(tacticalScreen);
+            var stockCanvas = DisplayCanvas(tacticalScreen);
+            if (stockCamera && stockCanvas)
+            {
+                try
+                {
+                    tacticalAtlas = Fs20ETacticalAtlas.TryMount(canvas, stockCamera, stockCanvas.rootCanvas,
+                        TargetDisplay(tacticalScreen), LandingDisplay(tacticalScreen), nativeTiles, atlasTiles);
+                }
+                catch (Exception e)
+                {
+                    singleRenderRequested = false;
+                    Japensou.NuclearOption.VortexConventional.VortexConventionalPlugin.ReportAssetState("FS-20E single render unavailable: " + e.Message);
+                }
+            }
+        }
+        else
+        {
+            tacticalAtlas.Dispose();
+            tacticalAtlas = null;
+        }
+
+        lens.GetComponent<MeshFilter>().sharedMesh = tacticalAtlas != null ? singleLens : stockLens;
+        SetMaterial();
+        if (targetVisible) ShowTargetViewport(tacticalScreen, TargetSensor(craft));
+        nextDraw = 0;
     }
 
     sealed class TargetViewportBinding
@@ -242,7 +350,9 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
         if (targetBinding != null || !sensor)
             return;
 
-        var displayCamera = DisplayCamera(screen);
+        var nativeCamera = DisplayCamera(screen);
+        var displayCamera = tacticalAtlas?.Camera ?? nativeCamera;
+        var slotBounds = tacticalAtlas?.RadarViewport ?? TacticalTile;
         var display = TargetDisplay(screen);
         var image = display ? display.GetComponent<RawImage>() : null;
         var optics = SensorCamera(sensor);
@@ -262,8 +372,10 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
         if (!targetViewport)
         {
             var descriptor = stock.descriptor;
-            descriptor.width = Mathf.RoundToInt(TacticalTile.width * displayCamera.targetTexture.width);
-            descriptor.height = Mathf.RoundToInt(TacticalTile.height * displayCamera.targetTexture.height);
+            // The video feed keeps its stock budget while the HUD text is supersampled.
+            var tacticalReference = nativeCamera.targetTexture;
+            descriptor.width = Mathf.RoundToInt(TacticalTile.width * tacticalReference.width);
+            descriptor.height = Mathf.RoundToInt(TacticalTile.height * tacticalReference.height);
             targetViewport = new RenderTexture(descriptor)
             {
                 name = "FS-20E target camera for TSD",
@@ -279,9 +391,9 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
         }
 
         var depth = displayCamera.WorldToViewportPoint(frame.TransformPoint(frame.rect.center)).z;
-        var slot = TacticalTile.center;
+        var slot = slotBounds.center;
         var center = displayCamera.ViewportToWorldPoint(new Vector3(slot.x, slot.y, depth));
-        var scale = new Vector2(TacticalTile.width / size.x, TacticalTile.height / size.y);
+        var scale = new Vector2(slotBounds.width / size.x, slotBounds.height / size.y);
         targetBinding = new TargetViewportBinding(optics, SensorOverlay(sensor), image, stock);
         targetBinding.Show(targetViewport, center, scale);
     }
@@ -292,7 +404,7 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
         targetBinding = null;
     }
 
-    void StartPages(Aircraft owner, TMP_FontAsset font, RenderTexture feed)
+    void StartPages(Aircraft owner, TMP_FontAsset font, TacScreen screen, RenderTexture feed)
     {
         StopPages();
         craft = owner;
@@ -311,6 +423,8 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
         {
             name = "FS-20E native tactical repeat"
         };
+        tacticalScreen = screen;
+        activeDisplay = this;
         native.SetTexture("_BaseMap", feed);
         native.SetTexture("_EmissionMap", feed);
         native.SetTextureScale("_BaseMap", Vector2.one);
@@ -371,7 +485,7 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
     {
         lens.sharedMaterials = powered ? new[]
         {
-            native,
+            tacticalAtlas != null ? custom : native,
             custom
         }
 
@@ -386,7 +500,10 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
     {
         canvas?.Idle();
         if (!craft || !craft.rb || !GameManager.IsLocalAircraft(craft) || !lens || !lens.enabled || !lens.gameObject.activeInHierarchy)
+        {
+            SetSingleRender(false);
             return;
+        }
         bool hasPower = craft.Ignition || (craft.GetPowerSupply()?.GetChargeKJ() ?? 0) > 1;
         if (hasPower != powered)
         {
@@ -396,8 +513,10 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
         }
 
         float now = Time.unscaledTime;
-        if (!powered || now < nextDraw)
+        if (now < nextDraw)
             return;
+        SetSingleRender(powered && singleRenderRequested);
+        if (!powered) return;
         nextDraw = now + .10f;
         if (now >= nextField)
         {
@@ -433,6 +552,11 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
     {
         enabled = false;
         CloseTargetViewport();
+        tacticalAtlas?.Dispose();
+        tacticalAtlas = null;
+        tacticalScreen = null;
+        if (lens && stockLens) lens.GetComponent<MeshFilter>().sharedMesh = stockLens;
+        if (activeDisplay == this) activeDisplay = null;
         if (targetViewport)
         {
             targetViewport.Release();

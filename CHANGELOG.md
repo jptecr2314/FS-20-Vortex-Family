@@ -7,6 +7,7 @@
 - Hands control to the native combat AI under strong jamming and restores manual control when the signal recovers.
 - Adds one metre of wingspan to the FS-20E with corresponding pylon clearance and canard vapor updates.
 - Revises the FS-20E pilot displays with a larger EO/IR target view, separate bay indicators, and clearer NAV and engine readouts.
+- Composites the FS-20E pilot MFD in a single pass, with the EO/IR sensor feed and rear-seat display still available.
 - Restricts FS-20E combined bay loadouts to the Full internal bay, including when older presets are applied to other aircraft.
 
 # FS-20 Vortex Family 0.7.6.4
