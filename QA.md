@@ -1,3 +1,7 @@
+# FS-20 Vortex Family 0.7.6.7 validation
+
+Offline A/B comparison: identical FS-20E internal load with original and paired mass routing, with and without Flight Assist. The current hotfix data is in [roll-mass.json](docs/qa/0.7.6.7/roll-mass.json). The following entries describe previous builds.
+
 # FS-20 Vortex Family 0.7.6.6 validation
 
 This release includes the unified FS-20E front display and the combined-bay preset fix from the integrated 0.7.6.5 candidate. The bench evidence is recorded in validation.json.

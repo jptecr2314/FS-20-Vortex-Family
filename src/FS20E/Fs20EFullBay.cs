@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
+using HarmonyLib;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -39,7 +40,13 @@ internal static class Fs20EFullBay
         var reference = bays[0].hardpoints[0];
         var anchor = new GameObject("FS-20E full bay inventory").transform;
         // The native preview can reparent parts while keeping the hardpoint's anchor.
-        anchor.gameObject.AddComponent<Fs20EFullBayStation>();
+        string side = reference.part.name;
+        string mirror = side == "weaponBay_L" ? "weaponBay_R" :
+            side == "weaponBay_R" ? "weaponBay_L" : null;
+        var opposite = bays.SelectMany(b => b.hardpoints).Select(h => h.part)
+            .FirstOrDefault(part => part && part.name == mirror);
+        if (!opposite) throw new InvalidDataException("FS-20E mirrored mass owner missing");
+        anchor.gameObject.AddComponent<Fs20EFullBayStation>().Bind(opposite);
         anchor.SetParent(reference.part.transform, false);
         anchor.SetPositionAndRotation(plane.transform.position, plane.transform.rotation);
         var point = new Hardpoint {
@@ -116,7 +123,38 @@ internal static class Fs20EFullBay
     }
 }
 
-public sealed class Fs20EFullBayStation : MonoBehaviour { }
+public sealed class Fs20EFullBayStation : MonoBehaviour
+{
+    [SerializeField] UnitPart oppositeBay;
+    internal void Bind(UnitPart owner) => oppositeBay = owner;
+
+    internal static void Install(Harmony harmony)
+    {
+        harmony.Patch(AccessTools.Method(typeof(Hardpoint), nameof(Hardpoint.ModifyMass), new[] { typeof(float) }),
+            prefix: new HarmonyMethod(typeof(Fs20EFullBayStation), nameof(RouteInventoryMass)));
+    }
+
+    static bool RouteInventoryMass(Hardpoint __instance, float __0)
+    {
+        if (!__instance.transform || !__instance.transform.TryGetComponent<Fs20EFullBayStation>(out var station))
+            return true;
+        // The inventory spans both bays. Preserve the native mount owner
+        // and doors, but distribute every native mass delta over the pair.
+        // This retains the fore/aft station and avoids assigning the entire
+        // load to one side's rigidbody.
+        var primary = __instance.part;
+        var opposite = station.oppositeBay;
+        if (!primary || !opposite || !primary.rb || !opposite.rb || primary.rb == opposite.rb)
+            return true;
+        if (__0 != 0f)
+        {
+            float half = .5f * __0;
+            primary.ModifyMass(half);
+            opposite.ModifyMass(__0 - half);
+        }
+        return false;
+    }
+}
 
 public sealed class Fs20EFullBayRound : MonoBehaviour
 {

@@ -1,0 +1,93 @@
+{
+  "baseVersion": "0.7.6.6",
+  "baseCommit": "c4778c79bdd0eb2648cedaf4c3e4456b4128b589",
+  "comparison": {
+    "assisted": {
+      "before": {
+        "totalMassKg": 20006.74,
+        "bodyCenterM": [
+          -0.169032,
+          -0.533883333,
+          -5.807626
+        ],
+        "bayBodyKg": {
+          "weaponBay_L": 7485.0,
+          "weaponBay_R": 484.999969
+        },
+        "peakEarlyBankDeg": 7.43616724,
+        "peakEarlyRollDegS": 11.5557737,
+        "lateMeanAbsoluteBankDeg": 8.362425994901962
+      },
+      "after": {
+        "totalMassKg": 20006.877,
+        "bodyCenterM": [
+          0.008990163,
+          -0.534204662,
+          -5.80858374
+        ],
+        "bayBodyKg": {
+          "weaponBay_L": 3985.0,
+          "weaponBay_R": 3985.0
+        },
+        "peakEarlyBankDeg": 0.186626315,
+        "peakEarlyRollDegS": 1.10652721,
+        "lateMeanAbsoluteBankDeg": 0.36708144593137254
+      }
+    },
+    "unassisted": {
+      "before": {
+        "totalMassKg": 20006.74,
+        "bodyCenterM": [
+          -0.169426486,
+          -0.535132766,
+          -5.80932856
+        ],
+        "bayBodyKg": {
+          "weaponBay_L": 7485.0,
+          "weaponBay_R": 484.999969
+        },
+        "peakEarlyBankDeg": 23.5824261,
+        "peakEarlyRollDegS": 25.20037,
+        "lateMeanAbsoluteBankDeg": 92.94621598235294
+      },
+      "after": {
+        "totalMassKg": 20006.74,
+        "bodyCenterM": [
+          0.007930135,
+          -0.5341497,
+          -5.80883
+        ],
+        "bayBodyKg": {
+          "weaponBay_L": 3985.0,
+          "weaponBay_R": 3985.0
+        },
+        "peakEarlyBankDeg": 1.15351832,
+        "peakEarlyRollDegS": 2.77288556,
+        "lateMeanAbsoluteBankDeg": 3.427579696960785
+      }
+    }
+  },
+  "nativeMassLifecycle": {
+    "primary": "weaponBay_L",
+    "opposite": "weaponBay_R",
+    "changed1": -50.0,
+    "changed2": -50.0,
+    "total": 20006.8789
+  },
+  "cases": [
+    "pull-dive-heavy",
+    "origin-fullfuel-clean",
+    "origin-lowfuel-heavy",
+    "origin-heavy-no-assist",
+    "origin-heavy-old",
+    "origin-heavy-no-assist-old",
+    "fine-roll-yaw",
+    "loaded-rolling-pull"
+  ],
+  "pilotAssistChanged": false,
+  "version": "0.7.6.7",
+  "runtime": "Nuclear Option 0.34.6, offline",
+  "testedCandidateDllSha256": "53759eb794e4c2fd91112585dbee6b962bd5571232c43167414921b9e9de0ec7",
+  "multiplayerTested": false,
+  "releaseDllSha256": "261da236d16d332f3a61f5ce0a04165fc2e5cffc5b5c22dbc1729ab837eb498f"
+}

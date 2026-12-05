@@ -1,5 +1,10 @@
 # FS-20 Vortex Family 0.7.6.6
 
+### 0.7.6.7 - FS-20E full bay mass balance
+
+The combined internal bay now distributes load mass equally across both sides instead of assigning the full load to the left bay. Total mass, fore-aft placement, and Flight Assist are unchanged. In offline A/B tests, the initial bank during the loaded pull with Flight Assist off fell from 23.6 to 1.2 degrees. Multiplayer was not tested.
+
+
 - Unifies RADAR, STORES, NAV and ENGINE/SYSTEMS on the FS-20E front display. The EO/IR feed remains live, and the rear display keeps its native output.
 - Keeps FS-20E combined-bay weapon packs in the Full internal bay. Older LoadoutPresets saves leave incompatible slots empty, including on other aircraft.
 

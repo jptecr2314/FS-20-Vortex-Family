@@ -24,6 +24,7 @@ public static class Fs20EPlugin
         Fs20EPresentation.Install(harmony);
         Fs20ECrew.Install(harmony);
         Fs20ELoadouts.Install(harmony);
+        Fs20EFullBayStation.Install(harmony);
     }
 
     public static AircraftDefinition Register(Encyclopedia encyclopedia)
