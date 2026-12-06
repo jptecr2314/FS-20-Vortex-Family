@@ -1,13 +1,13 @@
-### 0.7.6.8 Revision 2
-
-- The FS-20 variant selector now wraps into two rows and supports vertical navigation between them.
-
 # FS-20 Vortex Family 0.7.6.8
 
 ## FS-20EX
 
 - Adds the EX, a Strike Vortex derivative with 75% more nominal thrust per engine, independently vectoring nozzles, and split inner and outer flaperons.
 - The game's combat AI can recover energy with afterburner when a confirmed contact pulls away, and damp pitch corrections when settling the gun sight. It can also recover from a post-stall reversal and resume its normal combat behavior outside the demonstration mission.
+
+## Two-row variant selector
+
+The FS-20 tile now opens two rows of five. The grid rearranges itself as you hide variants in F1, and the arrow keys move between rows. Selecting a tile opens the aircraft's native preview.
 
 ## FS-20E Strike Vortex
 

@@ -1,4 +1,4 @@
-# FS-20 Vortex Family 0.7.6.8 Revision 2 validation
+# FS-20 Vortex Family 0.7.6.8 selector validation
 
 The native aircraft selector showed ten variants in two rows of five. The bench confirmed two-plus-one and single-tile layouts when variants were hidden, moved focus down and up, and opened the FS-20EX preview from row two.
 
