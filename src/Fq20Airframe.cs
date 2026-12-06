@@ -80,6 +80,7 @@ namespace Japensou.NuclearOption.VortexConventional
     // The native Pilot owns the controls and network seat until the AI exits.
     public sealed class Fq20Unmanned : MonoBehaviour
     {
+        internal readonly Fs20EPlayerLaw PitchIncidence = new Fs20EPlayerLaw();
         private Aircraft aircraft;
         private bool exitQueued;
         private bool released;

@@ -52,22 +52,49 @@ namespace Japensou.NuclearOption.VortexConventional
 
         private static float TargetRate(float native, Aircraft aircraft, ControlInputs inputs, ControlsFilter.FlyByWire fbw)
         {
-            if (!IsDrone(aircraft) || !aircraft.rb) return native;
-            var flow = aircraft.transform.InverseTransformDirection(aircraft.rb.velocity - aircraft.GetWindVelocity());
-            if (!float.IsFinite(flow.sqrMagnitude) || !float.IsFinite(inputs.pitch)) return 0f;
+            if (!aircraft || !aircraft.rb || !aircraft.TryGetComponent<Fq20Unmanned>(out var drone)) return native;
 
+            var body = aircraft.CockpitRB();
+            if (!body) body = aircraft.rb;
+            var inverse = Quaternion.Inverse(body.rotation);
+            var flow = inverse * (body.velocity - aircraft.GetWindVelocity());
+            var rates = inverse * body.angularVelocity;
+            var acceleration = inverse * (aircraft.accel * 9.81f);
+            if (!float.IsFinite(flow.sqrMagnitude) || !float.IsFinite(rates.sqrMagnitude) ||
+                !float.IsFinite(acceleration.sqrMagnitude) || !float.IsFinite(inputs.pitch))
+            {
+                drone.PitchIncidence.Reset();
+                return 0f;
+            }
             float demand = Mathf.Clamp(inputs.pitch, -1f, 1f);
-            float alpha = -Mathf.Atan2(flow.y, Mathf.Max(1f, flow.z)) * Mathf.Rad2Deg;
-            float excess = Mathf.Abs(alpha) - AlphaLimit(fbw);
-            if (excess > 0f && alpha * demand < 0f)
-                demand *= 1f - Mathf.SmoothStep(0f, 1f, excess / 10f);
-
-            // Preserve gentler rotation with the gear down. Both bounds are
-            // angular rates, independent of load factor and the native G setting.
             float maximum = MaximumPitchRate(fbw);
             if (aircraft.gearDeployed)
                 maximum *= Mathf.Lerp(.45f, 1f, Mathf.InverseLerp(65f, 135f, flow.z));
-            return demand * maximum;
+
+            float alpha = -Mathf.Atan2(flow.y, Mathf.Max(1f, flow.z)) * Mathf.Rad2Deg;
+            float limit = AlphaLimit(fbw);
+            if (flow.z <= 1f || flow.sqrMagnitude < 900f)
+            {
+                drone.PitchIncidence.Reset();
+                float excess = Mathf.Abs(alpha) - limit;
+                float reserve = alpha * demand < 0f ? 1f - Mathf.SmoothStep(0f, 1f, excess / 10f) : 1f;
+                return demand * maximum * reserve;
+            }
+
+            // Request body rate relative to the flight path near the incidence
+            // boundary. Braking before crossing it avoids a drop to zero
+            // followed by a renewed full-rate pull as the nose falls back.
+            float direction = demand > 0f ? -1f : 1f;
+            float ceiling = direction * drone.PitchIncidence.ObserveIncidence(
+                flow, acceleration, rates, alpha, direction * limit, Time.fixedDeltaTime);
+            if (demand == 0f) return 0f;
+
+            float signedAlpha = direction * alpha;
+            float weight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(limit - 12f, limit - 4f, signedAlpha));
+            float recovery = .20f * maximum * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(limit + 1f, limit + 8f, signedAlpha));
+            float request = Mathf.Abs(demand) * maximum;
+            float target = Mathf.Lerp(request, Mathf.Clamp(ceiling, -recovery, request), weight);
+            return -direction * target;
         }
 
         [HarmonyPatch(typeof(ControlsFilter.FlyByWire), "Filter")]

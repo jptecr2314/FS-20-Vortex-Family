@@ -174,7 +174,7 @@ internal sealed class Fs20EPilotCanvas : IDisposable
             UnityEngine.Object.Destroy(tacticalOverlay.gameObject);
             tacticalOverlay = null;
         }
-        camera.cullingMask = 1 << 30;
+        if (camera) camera.cullingMask = 1 << 30;
     }
 
     internal void Commit()

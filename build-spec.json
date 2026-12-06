@@ -1,5 +1,5 @@
 {
-  "version": "0.7.6.8",
+  "version": "0.7.6.9",
   "folder": "VortexConventional",
   "dll": "VortexConventional.dll",
   "parent": false,
@@ -167,7 +167,12 @@
     "src/FS20E/Fs20EPilotCanvas.cs",
     "src/FS20E/Fs20EPilotPages.cs",
     "src/FS20E/Fs20EPilotPanel.cs",
-    "src/FS20E/Fs20ETacticalAtlas.cs"
+    "src/FS20E/Fs20ETacticalAtlas.cs",
+    "src/EF20G/EscortPodPlugin.cs",
+    "src/EF20G/WingtipEcm.cs",
+    "src/EF20G/Ef20gTanks.cs",
+    "src/EF20G/Ef20gFuel.cs",
+    "src/EF20G/Ef20gTankRelease.cs"
   ],
   "resources": [
     {
@@ -273,6 +278,38 @@
     {
       "name": "Fs20EStoresFront.bin",
       "path": "assets/fs20e/Fs20EStoresFront.bin"
+    },
+    {
+      "path": "assets/ef20g/Fs20EEscortPod.bin",
+      "name": "Fs20EEscortPod.bin"
+    },
+    {
+      "path": "assets/ef20g/Fs20EEscortPodPaint.png",
+      "name": "Fs20EEscortPodPaint.png"
+    },
+    {
+      "path": "assets/ef20g/Fs20EWingtipEcm.bin",
+      "name": "Fs20EWingtipEcm.bin"
+    },
+    {
+      "path": "assets/ef20g/Ef20gTanks.bin",
+      "name": "Ef20gTanks.bin"
+    },
+    {
+      "path": "assets/ef20g/Ef20gTankPaint.png",
+      "name": "Ef20gTankPaint.png"
+    },
+    {
+      "path": "assets/ef20g/Ef20gTankNormal.png",
+      "name": "Ef20gTankNormal.png"
+    },
+    {
+      "path": "assets/ef20g/Ef20gTankSurface.png",
+      "name": "Ef20gTankSurface.png"
+    },
+    {
+      "path": "assets/ef20g/Ef20gTankIcon.png",
+      "name": "Ef20gTankIcon.png"
     }
   ]
 }

@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace Japensou.NuclearOption.VortexConventional
 {
-    [BepInPlugin(PluginId, "FS-20 Vortex Family", "0.7.6.8")]
+    [BepInPlugin(PluginId, "FS-20 Vortex Family", "0.7.6.9")]
     [BepInDependency("com.nikkorap.blueprinter")]
     [BepInDependency("com.nikkorap.spiny.loadoutpresets", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.offiry.qol", BepInDependency.DependencyFlags.SoftDependency)]
@@ -38,9 +38,11 @@ namespace Japensou.NuclearOption.VortexConventional
         private AircraftDefinition variantAHS;
         private AircraftDefinition variantE;
         private AircraftDefinition variantEx;
+        private AircraftDefinition variantG;
         private AircraftDefinition variantFq;
         private bool fqControlsReady;
         private Harmony harmony;
+        private Harmony ef20gHooks;
         private ConfigEntry<Fs20FlapMode> flapMode;
         private ConfigEntry<bool> sharedStock;
         private ConfigEntry<bool> tDiagnostics;
@@ -117,6 +119,17 @@ namespace Japensou.NuclearOption.VortexConventional
                 return;
             }
 
+            try
+            {
+                ef20gHooks = new Harmony("japensou.fs20e.escortpod");
+                Fs20EEscort.EscortPodPlugin.Install(ef20gHooks, Logger);
+            }
+            catch (Exception error)
+            {
+                ef20gHooks?.UnpatchSelf();
+                ef20gHooks = null;
+                Logger.LogError("E/F-20G equipment hooks unavailable: " + error);
+            }
             Fs20VariantAvailability.Install(harmony);
             try
             {
@@ -224,6 +237,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 sharedStock.SettingChanged -= OnStockSettingChanged;
             Fs20VariantAvailability.Shutdown();
             SharedAirframeStock.Disable();
+            ef20gHooks?.UnpatchSelf();
             harmony?.UnpatchSelf();
         }
 
@@ -283,6 +297,16 @@ namespace Japensou.NuclearOption.VortexConventional
                 }
             }
             catch (Exception error) { instance.Logger.LogError("FS-20EX registration failed: " + error); }
+            try
+            {
+                if (instance.ef20gHooks != null && instance.variantE && !instance.variantG)
+                {
+                    instance.variantG = Fs20EEscort.EscortPodPlugin.RegisterFamily(__0, instance.variantE);
+                    foreach (var hangar in Resources.FindObjectsOfTypeAll<Hangar>()) instance.AddToHangar(hangar);
+                    instance.Logger.LogInfo("Registered E/F-20G from the FS-20E with its original EW equipment and fuel options.");
+                }
+            }
+            catch (Exception error) { instance.Logger.LogError("E/F-20G registration failed: " + error); }
         }
 
         private void RegisterNA(Encyclopedia encyclopedia)
@@ -555,6 +579,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 updated.Add(variantFq);
             if (hasRunway && !updated.Contains(variantE)) updated.Add(variantE);
             if (hasRunway && variantEx && !updated.Contains(variantEx)) updated.Add(variantEx);
+            if (hasRunway && variantG && !updated.Contains(variantG)) updated.Add(variantG);
             if (updated.Count != available.Length)
                 HangarTypes.SetValue(hangar, updated.ToArray());
         }

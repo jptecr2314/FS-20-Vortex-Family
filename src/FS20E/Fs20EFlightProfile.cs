@@ -6,28 +6,38 @@ using UnityEngine;
 
 internal static class Fs20EFlightProfile
 {
-    // Gameplay tuning relative to the original combined E installation. Per-engine
-    // power and fuel demand still pass through the two independent native jets.
+    // Engine output, fuel demand and seeker-visible heat are tuned independently.
     const float DryRatio = 1.12f;
     const float BurnerRatio = 1.16f;
+    const float ExFuelRatio = 1.20f;
+    const float ExInfraredRatio = .80f;
     const float ManeuverLimit = 10f;
 
-    internal static void Apply(Aircraft aircraft, AircraftDefinition definition, AircraftDefinition donor, float thrustMultiplier)
+    internal static void Apply(Aircraft aircraft, AircraftDefinition definition, AircraftDefinition donor, bool ex)
     {
+        float thrustMultiplier = ex ? Fs20EPlugin.ExThrustMultiplier : 1f;
+        float fuelMultiplier = ex ? ExFuelRatio : 1f;
         foreach (var jet in aircraft.GetComponentsInChildren<Turbojet>(true))
         {
             jet.maxThrust *= DryRatio * thrustMultiplier;
             Set(jet, "maxSpeed", 535f);
-            Scale(jet, "fuelConsumptionMax", DryRatio * thrustMultiplier);
+            Scale(jet, "fuelConsumptionMin", fuelMultiplier);
+            Scale(jet, "fuelConsumptionMax", DryRatio * fuelMultiplier);
             var nozzles = (JetNozzle[])AccessTools.Field(typeof(Turbojet), "nozzles").GetValue(jet);
             foreach (var nozzle in nozzles)
             {
+                if (ex)
+                {
+                    Scale(nozzle, "IRMin", ExInfraredRatio);
+                    Scale(nozzle, "IRMax", ExInfraredRatio);
+                }
                 var stages = (Array)AccessTools.Field(typeof(JetNozzle), "afterburners").GetValue(nozzle);
                 for (int index = 0; index < stages.Length; index++)
                 {
                     var stage = stages.GetValue(index);
                     Scale(stage, "thrust", BurnerRatio * thrustMultiplier);
-                    Scale(stage, "fuelConsumption", BurnerRatio * thrustMultiplier);
+                    Scale(stage, "fuelConsumption", BurnerRatio * fuelMultiplier);
+                    if (ex) Scale(stage, "IRIntensity", ExInfraredRatio);
                     stages.SetValue(stage, index);
                 }
             }

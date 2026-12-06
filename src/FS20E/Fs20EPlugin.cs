@@ -32,7 +32,7 @@ public static class Fs20EPlugin
         Fs20EFullBayStation.Install(harmony);
     }
 
-    internal static bool IsEFamily(string key) => key == Key || key == ExKey;
+    internal static bool IsEFamily(string key) => key == Key || key == ExKey || key == Japensou.NuclearOption.Fs20EEscort.Ef20gTanks.AircraftKey;
 
     public static AircraftDefinition Register(Encyclopedia encyclopedia) => Register(encyclopedia, false);
 
@@ -106,7 +106,7 @@ public static class Fs20EPlugin
             Fs20ESystems.FitCockpitControls(aircraft);
             Fs20ESystems.FitCanopyCollider(prefab.transform);
             definition.aircraftInfo.emptyWeight += Fs20ENativeCanard.Bind(aircraft);
-            Fs20EFlightProfile.Apply(aircraft, definition, donor, ex ? ExThrustMultiplier : 1f);
+            Fs20EFlightProfile.Apply(aircraft, definition, donor, ex);
             Fs20EVapor.Apply(aircraft);
             if (ex) FitSplitFlaperons(prefab.transform);
             Fs20ENetwork.Configure(aircraft);

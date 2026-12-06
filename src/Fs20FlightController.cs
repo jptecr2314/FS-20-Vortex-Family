@@ -64,6 +64,27 @@ namespace Japensou.NuclearOption.VortexConventional
             Set(fbw, "alphaLimiter", Mathf.Lerp(baseAlpha, 18f, t));
         }
 
+        internal static readonly AccessTools.FieldRef<ControlsFilter.FlyByWire, float> PitchGain =
+            AccessTools.FieldRefAccess<ControlsFilter.FlyByWire, float>("pFactorFast");
+        internal static readonly AccessTools.FieldRef<ControlsFilter.FlyByWire, float> PitchDerivative =
+            AccessTools.FieldRefAccess<ControlsFilter.FlyByWire, float>("dFactorFast");
+
+        internal static void ScheduleStandardPitchServo(Aircraft aircraft, ControlsFilter.FlyByWire fbw,
+            float equivalentSpeed, float alpha, float basePitchGain, bool assisted)
+        {
+            string key = aircraft.definition?.jsonKey;
+            if (key != Fs20AirframeA.Key && key != "JP_FS20_CTOL") return;
+
+            // Fast forward flow makes the elevons more effective. Blend into
+            // the E/EX servo gains there, and retain the damping needed near
+            // the low-speed or high-incidence edge of the A/C envelope.
+            float speedBlend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(150f, 210f, equivalentSpeed));
+            float incidenceBlend = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(16f, 30f, Mathf.Abs(alpha)));
+            float blend = assisted ? speedBlend * incidenceBlend : 0f;
+            PitchGain(fbw) = Mathf.Lerp(basePitchGain, 6.8f, blend);
+            PitchDerivative(fbw) = Mathf.Lerp(1.6f, .4f, blend);
+        }
+
         internal const float EmptyMass = 9500f;
         internal const float DryThrust = 110000f;
         // Native afterburner thrust is additive: 110 + 55 = 165 kN total.
@@ -189,10 +210,13 @@ namespace Japensou.NuclearOption.VortexConventional
         private readonly Fs20FlightEnvelope envelope = new Fs20FlightEnvelope();
         private readonly Fs20LandingEnvelope landing = new Fs20LandingEnvelope();
         private float configuredG = Fs20FlightEnvelope.MaximumG, configuredAlpha = Fs20FlightEnvelope.MaximumAlpha;
+        private float basePitchGain;
         internal void CaptureSettings(ControlsFilter filter)
         {
-            configuredG = (float)GLimit.GetValue(filter.GetFlyByWire());
-            configuredAlpha = (float)Fs20Tuning.Field(typeof(ControlsFilter.FlyByWire), "alphaLimiter").GetValue(filter.GetFlyByWire());
+            var fbw = filter.GetFlyByWire();
+            configuredG = (float)GLimit.GetValue(fbw);
+            configuredAlpha = (float)Fs20Tuning.Field(typeof(ControlsFilter.FlyByWire), "alphaLimiter").GetValue(fbw);
+            basePitchGain = Fs20Tuning.PitchGain(fbw);
         }
         private static readonly FieldInfo GLimit = Fs20Tuning.Field(typeof(ControlsFilter.FlyByWire), "gLimitPositive");
         private static readonly FieldInfo Cockpit = Fs20Tuning.Field(typeof(Aircraft), "cockpit");
@@ -253,6 +277,7 @@ namespace Japensou.NuclearOption.VortexConventional
             Airspeed=airflow.magnitude;
             EquivalentAirspeed=Fs20FlightEnvelope.EquivalentSpeed(Airspeed,aircraft.airDensity);
             float alpha = -Mathf.Atan2(airflow.y, Mathf.Max(1f, airflow.z)) * Mathf.Rad2Deg;
+            Fs20Tuning.ScheduleStandardPitchServo(aircraft, filter.GetFlyByWire(), EquivalentAirspeed, alpha, basePitchGain, assisted);
             float normalG = Vector3.Dot(aircraft.accel-Physics.gravity/9.81f, body.rotation*Vector3.up);
             float ceiling = Mathf.Min(configuredG, Fs20FlightEnvelope.TargetLimit(Airspeed, aircraft.airDensity, aircraft.GetMass(), aircraft.gearDeployed));
             GLimit.SetValue(filter.GetFlyByWire(), ceiling);

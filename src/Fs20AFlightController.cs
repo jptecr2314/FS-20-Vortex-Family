@@ -11,10 +11,13 @@ namespace Japensou.NuclearOption.VortexConventional
         private static readonly FieldInfo G = Fs20Tuning.Field(typeof(ControlsFilter.FlyByWire), "gLimitPositive");
         private Aircraft aircraft;
         private float configuredG = Fs20AEnergyEnvelope.MaximumG, configuredAlpha = Fs20FlightEnvelope.MaximumAlpha;
+        private float basePitchGain;
         internal void CaptureSettings(ControlsFilter filter)
         {
-            configuredG = (float)G.GetValue(filter.GetFlyByWire());
-            configuredAlpha = (float)Fs20Tuning.Field(typeof(ControlsFilter.FlyByWire), "alphaLimiter").GetValue(filter.GetFlyByWire());
+            var fbw = filter.GetFlyByWire();
+            configuredG = (float)G.GetValue(fbw);
+            configuredAlpha = (float)Fs20Tuning.Field(typeof(ControlsFilter.FlyByWire), "alphaLimiter").GetValue(fbw);
+            basePitchGain = Fs20Tuning.PitchGain(fbw);
         }
         private void Awake()
         {
@@ -28,13 +31,16 @@ namespace Japensou.NuclearOption.VortexConventional
                 return;
             var velocity = Quaternion.Inverse(body.rotation) * (body.velocity - (Vector3)Wind.GetValue(aircraft));
             float alpha = -Mathf.Atan2(velocity.y, Mathf.Max(1f, velocity.z)) * Mathf.Rad2Deg;
+            float speed = velocity.magnitude;
+            float equivalentSpeed = Fs20FlightEnvelope.EquivalentSpeed(speed, aircraft.airDensity);
+            Fs20Tuning.ScheduleStandardPitchServo(aircraft, filter.GetFlyByWire(), equivalentSpeed, alpha, basePitchGain, assisted);
             GetComponent<Fs20AHSControls>()?.Schedule(filter, aircraft, alpha, assisted);
             var up = body.rotation * Vector3.up;
             float normalG = Vector3.Dot(aircraft.accel - Physics.gravity / 9.81f, up);
             float ceiling = Mathf.Min(configuredG, Fs20AEnergyEnvelope.MaximumG * Fs20AEnergyEnvelope.ReferenceMass / Mathf.Max(Fs20AEnergyEnvelope.ReferenceMass, aircraft.GetMass()));
             G.SetValue(filter.GetFlyByWire(), ceiling);
             envelope.Step(inputs.pitch, inputs.roll, aircraft.GetMass(), alpha, normalG, assisted, Time.fixedDeltaTime,
-                velocity.magnitude, Fs20Tuning.NativeRatePerG(filter, aircraft, ceiling),
+                speed, Fs20Tuning.NativeRatePerG(filter, aircraft, ceiling),
                 -Vector3.Dot(body.angularVelocity, body.rotation * Vector3.right),
                 Vector3.Dot(-Physics.gravity / 9.81f, up), 0f,
                 Vector3.Dot(aircraft.accel * 9.81f, body.rotation * velocity.normalized), configuredG, configuredAlpha);

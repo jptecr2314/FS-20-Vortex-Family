@@ -13,7 +13,15 @@ internal static class Fs20EFullBay
     private const string MountPrefix = "JP_FS20E_FULL_";
 
     internal static bool IsCombinedMount(WeaponMount mount) =>
-        mount && mount.jsonKey != null && mount.jsonKey.StartsWith(MountPrefix, StringComparison.Ordinal);
+        mount && mount.jsonKey != null && (mount.jsonKey.StartsWith(MountPrefix, StringComparison.Ordinal) ||
+            mount.jsonKey == Japensou.NuclearOption.Fs20EEscort.Ef20gTanks.AradFourKey);
+
+    internal static bool AllowsCombinedMount(HardpointSet group, WeaponMount mount)
+    {
+        if (!IsDedicatedGroup(group)) return false;
+        if (mount.jsonKey != Japensou.NuclearOption.Fs20EEscort.Ef20gTanks.AradFourKey) return true;
+        return group.hardpoints[0].transform.GetComponent<Fs20EFullBayStation>().AllowsAradFour;
+    }
 
     internal static bool IsDedicatedGroup(HardpointSet group)
     {
@@ -126,6 +134,9 @@ internal static class Fs20EFullBay
 public sealed class Fs20EFullBayStation : MonoBehaviour
 {
     [SerializeField] UnitPart oppositeBay;
+    [SerializeField] bool allowsAradFour;
+    internal bool AllowsAradFour => allowsAradFour;
+    internal void EnableAradFour() => allowsAradFour = true;
     internal void Bind(UnitPart owner) => oppositeBay = owner;
 
     internal static void Install(Harmony harmony)

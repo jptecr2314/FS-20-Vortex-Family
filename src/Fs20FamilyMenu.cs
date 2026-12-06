@@ -61,10 +61,10 @@ namespace Japensou.NuclearOption.VortexConventional
 
             foreach (string key in new[]
             {
-                "JP_FS20_A", "JP_FS20_AHS", Fq20Airframe.Key,
-                "SmallFighter1",
-                "JP_FS20_CTOL", "JP_FS20_CHS",
-                Fs20EPlugin.Key, Fs20EPlugin.ExKey, "JP_FS20_T", "JP_FS20_NA"
+                "JP_FS20_A", "JP_FS20_AHS", "SmallFighter1",
+                "JP_FS20_CTOL", "JP_FS20_CHS", "JP_FS20_T",
+                "JP_FS20_NA", Fs20EPlugin.Key, Fs20EPlugin.ExKey,
+                Fs20EEscort.Ef20gTanks.AircraftKey, Fq20Airframe.Key
             })
             {
                 var model = buttons.FirstOrDefault(b => b.definition?.jsonKey == key);

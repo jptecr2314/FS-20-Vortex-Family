@@ -22,6 +22,34 @@ namespace Japensou.NuclearOption.Fs20E
             harmony.Patch(AccessTools.Method(typeof(StatusDisplay), "Initialize"),
                 prefix: new HarmonyMethod(typeof(Fs20EPresentation), nameof(RetirePrevious)),
                 postfix: new HarmonyMethod(typeof(Fs20EPresentation), nameof(ApplyDiagram)));
+            var weight = new HarmonyMethod(typeof(Fs20EPresentation), nameof(ApplySelectorWeight));
+            harmony.Patch(AccessTools.Method(typeof(AircraftSelectionMenu), "SpawnPreview"), postfix: weight);
+            harmony.Patch(AccessTools.Method(typeof(AircraftSelectionMenu), "UpdateReadouts"), prefix: weight);
+        }
+
+        private static void ApplySelectorWeight(Aircraft ___previewAircraft, ref AircraftInfo ___aircraftInfo)
+        {
+            if (!___previewAircraft || !___previewAircraft.definition || ___aircraftInfo == null) return;
+            float maximum;
+            switch (___previewAircraft.definition.jsonKey)
+            {
+                case Fs20EPlugin.Key: maximum = 21000f; break;
+                case Fs20EPlugin.ExKey: maximum = 22000f; break;
+                case Fs20EEscort.Ef20gTanks.AircraftKey: maximum = 23000f; break;
+                default: return;
+            }
+            if (___aircraftInfo.maxWeight == maximum) return;
+
+            // Native landing and runway guidance also read definition.aircraftInfo.
+            // Give this preview its own readout data so the AI keeps its reference.
+            ___aircraftInfo = new AircraftInfo
+            {
+                emptyWeight = ___aircraftInfo.emptyWeight,
+                maxSpeed = ___aircraftInfo.maxSpeed,
+                stallSpeed = ___aircraftInfo.stallSpeed,
+                maneuverability = ___aircraftInfo.maneuverability,
+                maxWeight = maximum
+            };
         }
 
         internal static void Apply(AircraftDefinition definition)

@@ -69,8 +69,8 @@ internal static class Fs20ELoadouts
     private static void ExcludeCombinedOptions(HardpointSet group)
     {
         var options = group?.weaponOptions;
-        if (options != null && options.Exists(Fs20EFullBay.IsCombinedMount) && !Fs20EFullBay.IsDedicatedGroup(group))
-            group.weaponOptions = options.FindAll(mount => !Fs20EFullBay.IsCombinedMount(mount));
+        if (options != null && options.Exists(mount => Fs20EFullBay.IsCombinedMount(mount) && !Fs20EFullBay.AllowsCombinedMount(group, mount)))
+            group.weaponOptions = options.FindAll(mount => !Fs20EFullBay.IsCombinedMount(mount) || Fs20EFullBay.AllowsCombinedMount(group, mount));
     }
 
     private static void ScopeCombinedLoadout(WeaponManager manager, Loadout loadout)
@@ -81,7 +81,7 @@ internal static class Fs20ELoadouts
 
         for (int i = 0; i < weapons.Count; i++)
             if (Fs20EFullBay.IsCombinedMount(weapons[i]) &&
-                (i >= groups.Length || !Fs20EFullBay.IsDedicatedGroup(groups[i])))
+                (i >= groups.Length || !Fs20EFullBay.AllowsCombinedMount(groups[i], weapons[i])))
                 weapons[i] = null;
     }
 
@@ -99,7 +99,7 @@ internal static class Fs20ELoadouts
         private static void Prefix(HardpointSet ___hardpointSet, ref WeaponMount __0)
         {
             // Preset importers can append globally resolved mounts without rebuilding the dropdown first.
-            if (!Fs20EFullBay.IsCombinedMount(__0) || Fs20EFullBay.IsDedicatedGroup(___hardpointSet)) return;
+            if (!Fs20EFullBay.IsCombinedMount(__0) || Fs20EFullBay.AllowsCombinedMount(___hardpointSet, __0)) return;
             ExcludeCombinedOptions(___hardpointSet);
             __0 = null;
         }

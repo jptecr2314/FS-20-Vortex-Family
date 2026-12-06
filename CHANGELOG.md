@@ -1,3 +1,10 @@
+# FS-20 Vortex Family 0.7.6.9
+
+- Adds the integrated E/F-20G to the downloadable family with fixed wingtip ECM, paired MJP-67 escort jammers, external tanks and a dedicated full-bay option.
+- Reorders all eleven variants in the two-row selector and raises the EX price to 210 million.
+- Improves pitch damping on the A/C and high-incidence response on the FQ-20A. Retunes EX consumption and infrared output.
+
+
 # FS-20 Vortex Family 0.7.6.8
 
 ## FS-20EX

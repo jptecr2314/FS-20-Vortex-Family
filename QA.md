@@ -1,3 +1,8 @@
+# FS-20 Vortex Family 0.7.6.9 validation
+
+The native offline bench covers the eleven-tile selector, vertical focus movement, hidden-variant layouts, purchase and sale, legacy E/F-20G loadout migration, the MJP-67 pair, fixed ECM and navigation lights, and external tank operation. Separate offline tests of the carried-forward revisions cover A/C pitch damping, FQ-20A sustained pitch input without a G limiter, and EX thrust, fuel and IR ratios. There was no new two-installation Steam test.
+
+
 # FS-20 Vortex Family 0.7.6.8 selector validation
 
 The native aircraft selector showed ten variants in two rows of five. The bench confirmed two-plus-one and single-tile layouts when variants were hidden, moved focus down and up, and opened the FS-20EX preview from row two.
