@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace Japensou.NuclearOption.VortexConventional
 {
-    [BepInPlugin(PluginId, "FS-20 Vortex Family", "0.7.6.7")]
+    [BepInPlugin(PluginId, "FS-20 Vortex Family", "0.7.6.8")]
     [BepInDependency("com.nikkorap.blueprinter")]
     [BepInDependency("com.nikkorap.spiny.loadoutpresets", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.offiry.qol", BepInDependency.DependencyFlags.SoftDependency)]
@@ -37,6 +37,7 @@ namespace Japensou.NuclearOption.VortexConventional
         private AircraftDefinition variantCHS;
         private AircraftDefinition variantAHS;
         private AircraftDefinition variantE;
+        private AircraftDefinition variantEx;
         private AircraftDefinition variantFq;
         private bool fqControlsReady;
         private Harmony harmony;
@@ -161,6 +162,7 @@ namespace Japensou.NuclearOption.VortexConventional
             harmony.PatchAll(typeof(Fs20FlightController.ContinuousPitchDerivative));
             harmony.PatchAll(typeof(Fs20AiGuidance.GuidanceScope));
             harmony.PatchAll(typeof(Fs20AiGuidance.GunPoint));
+            harmony.PatchAll(typeof(Fs20AiGuidance.ExGunRelease));
             harmony.PatchAll(typeof(Fs20AiGuidance.AttitudeOutput));
             harmony.PatchAll(typeof(Fs20TakeoffPlanner.NativePreflight));
             harmony.PatchAll(typeof(Fs20FlightController.ElevonJob));
@@ -272,6 +274,15 @@ namespace Japensou.NuclearOption.VortexConventional
                 }
             }
             catch (Exception error) { instance.Logger.LogError("FQ-20A registration failed: " + error); }
+            try
+            {
+                if (instance.variantE && !instance.variantEx)
+                {
+                    instance.variantEx = Fs20EPlugin.RegisterEx(__0);
+                    foreach (var hangar in Resources.FindObjectsOfTypeAll<Hangar>()) instance.AddToHangar(hangar);
+                }
+            }
+            catch (Exception error) { instance.Logger.LogError("FS-20EX registration failed: " + error); }
         }
 
         private void RegisterNA(Encyclopedia encyclopedia)
@@ -543,6 +554,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 !(hangar.attachedUnit is Ship) && hangar.GetComponentInParent<Ship>() == null)
                 updated.Add(variantFq);
             if (hasRunway && !updated.Contains(variantE)) updated.Add(variantE);
+            if (hasRunway && variantEx && !updated.Contains(variantEx)) updated.Add(variantEx);
             if (updated.Count != available.Length)
                 HangarTypes.SetValue(hangar, updated.ToArray());
         }

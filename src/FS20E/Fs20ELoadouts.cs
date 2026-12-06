@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using BepInEx.Configuration;
 using Japensou.NuclearOption.VortexConventional;
 using HarmonyLib;
@@ -131,7 +132,7 @@ internal static class Fs20ELoadouts
     // game models at the two authored pivots in the E's straight central bay.
     static void FitEModel(Hardpoint __instance,Aircraft __0,WeaponMount __1)
     {
-        if (!__0 || !__0.definition || __0.definition.jsonKey!=Fs20EPlugin.Key || !__1) return;
+        if (!__0 || !__0.definition || !Fs20EPlugin.IsEFamily(__0.definition.jsonKey) || !__1) return;
         int side=__1.jsonKey=="JP_FS20_INTERNAL_AUGER_L" ? -1 : __1.jsonKey=="JP_FS20_INTERNAL_AUGER_R" ? 1 : 0;
         var pos=new Vector3(side*.26f,-1.05f,.0088312f);
         if (side==0)
@@ -145,10 +146,10 @@ internal static class Fs20ELoadouts
         __instance.transform.SetPositionAndRotation(__0.transform.TransformPoint(pos),__0.transform.rotation);
     }
 
-    static AircraftDefinition seeded;
+    static readonly HashSet<AircraftDefinition> seeded = new HashSet<AircraftDefinition>();
     static void SeedMenu(AircraftDefinition __0)
     {
-        if (!__0 || __0.jsonKey!=Fs20EPlugin.Key || __0==seeded) return;
+        if (!__0 || !Fs20EPlugin.IsEFamily(__0.jsonKey) || seeded.Contains(__0)) return;
         var cfg=(ConfigFile)AccessTools.Field(AccessTools.TypeByName("LoadoutPresets.Plugin"),"Cfg").GetValue(null);
         var io=AccessTools.TypeByName("LoadoutPresets.PresetIO");
         var section=AccessTools.Method(io,"PresetSection");
@@ -174,7 +175,7 @@ internal static class Fs20ELoadouts
                 installed.Value=3;
                 cfg.Save();
             }
-            seeded=__0;
+            seeded.Add(__0);
         }
         finally {cfg.SaveOnConfigSet=auto;}
     }

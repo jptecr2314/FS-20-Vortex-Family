@@ -275,7 +275,7 @@ public static class Fs20EVisual
     }
 
     static void ReadMesh(BinaryReader r, Transform root, string name, MeshFilter filter,
-                         MeshRenderer renderer, Dictionary<string,Material> materials)
+                         MeshRenderer renderer, Dictionary<string,Material> materials, Material finRootFinish)
     {
         Matrix4x4 map=filter.transform.worldToLocalMatrix*root.localToWorldMatrix;
         var normalMap=map.inverse.transpose;
@@ -291,7 +291,9 @@ public static class Fs20EVisual
         int sm=Count(r,64);mesh.subMeshCount=sm;var mats=new Material[sm];
         for(int j=0;j<sm;j++)
         {
-            mats[j]=materials[Label(r)];int ni=Count(r,3000000);var tri=new int[ni];
+            var label=Label(r);
+            mats[j]=finRootFinish && label=="honeycomb" ? finRootFinish : materials[label];
+            int ni=Count(r,3000000);var tri=new int[ni];
             for(int k=0;k<ni;k++)tri[k]=r.ReadInt32();
             mesh.SetTriangles(tri,j,false);
         }
@@ -334,6 +336,19 @@ public static class Fs20EVisual
         }
     }
 
+    static bool SharedVisibleRenderer(string name)
+    {
+        // The game switches these exact renderers for the hardpoints and MFD.
+        // Separate far meshes would ignore the current native visibility state.
+        string part = name.Substring(name.LastIndexOf('/') + 1);
+        return part == "pylon_L" || part == "pylon_R" || part == "pylon_LL" || part == "pylon_RR" ||
+            name.EndsWith(" | rear display faces", StringComparison.Ordinal) ||
+            name.StartsWith("FS-20E | apoio fixo trem principal", StringComparison.Ordinal) ||
+            name.StartsWith("FS-20E | eixo fixo trem principal", StringComparison.Ordinal) ||
+            name == "FS-20E | compartimento weapons bay" || name == "FS-20A | poco original do nariz" ||
+            name == "FS-20E | vedacao fixa tomada-baia";
+    }
+
     static bool TandemCabin(string name)
     {
         return name.Contains("tandem cockpit") || name.Contains("panel and controls") ||
@@ -359,6 +374,43 @@ public static class Fs20EVisual
         return cameraRenderer;
     }
 
+    static Material ShelteredIntakeFinish(Material source, string name, Color tint)
+    {
+        var material = new Material(source) { name = name };
+        // The sky reflection makes the recessed ducts look illuminated. Use
+        // dark oxide on the lining and keep the native normal and shadow maps.
+        material.SetColor("_BaseColor", tint);
+        material.SetColor("_Color", tint);
+        material.SetTexture("_MetallicGlossMap", null);
+        material.DisableKeyword("_METALLICSPECGLOSSMAP");
+        material.SetFloat("_Metallic", 0f);
+        material.SetFloat("_Smoothness", .05f);
+        material.SetFloat("_EnvironmentReflections", 0f);
+        material.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+        material.SetFloat("_SpecularHighlights", 0f);
+        material.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+        material.SetColor("_EmissionColor", Color.black);
+        material.DisableKeyword("_EMISSION");
+        material.SetFloat("_ReceiveShadows", 1f);
+        material.DisableKeyword("_RECEIVE_SHADOWS_OFF");
+        material.SetShaderPassEnabled("ShadowCaster", true);
+        return material;
+    }
+
+    static void BindIntakeShadows(string name, MeshRenderer renderer, Material ductFinish, Material returnFinish)
+    {
+        if (name == "FS-20E | duto integrado L" || name == "FS-20E | duto integrado R")
+            renderer.sharedMaterial = ductFinish;
+        else if (name == "FS-20E | retorno dos dutos da tomada")
+            renderer.sharedMaterial = returnFinish;
+        else if (name != "/liftFan/cockpit/intake" && name != "FS-20E | pele externa da tomada")
+            return;
+        // The lining and lip are single-surface meshes. Keep their visible
+        // winding and let both sides block light through the closed duct wall.
+        renderer.shadowCastingMode = ShadowCastingMode.TwoSided;
+        renderer.receiveShadows = true;
+    }
+
     public static void Apply(GameObject aircraft)
     {
         var root=aircraft.transform;
@@ -379,6 +431,23 @@ public static class Fs20EVisual
             if(Encoding.ASCII.GetString(r.ReadBytes(4))!="F20E" || r.ReadInt32()!=3 || Label(r)!=SourceHash)
                 throw new InvalidDataException("FS-20E visual revision");
             var materials=Materials(r,root);
+            var ductFinish = ShelteredIntakeFinish(materials["FS20E | revestimento interno dos dutos"], "FS-20E shaded internal duct", new Color(.27f, .23f, .18f, 1f));
+            materials["FS20E | revestimento interno dos dutos"] = ductFinish;
+            var returnFinish = ShelteredIntakeFinish(materials["FS20E | acabamento dutos | UV Native paint atlas"],
+                "FS-20E upper intake return", new Color(.42f, .4f, .34f, 1f));
+            // The cap at each fin root remains visible above the exhaust.
+            // Keep its native honeycomb detail without the glossy light patch.
+            var finRootFinish=new Material(materials["honeycomb"]) { name="FS20E | matte fin root" };
+            finRootFinish.SetFloat("_SmoothnessFactor",.12f);
+            finRootFinish.SetFloat("_MetallicFactor",.15f);
+            const string colorMultiplier="_ColorMult";
+            var multiplierType=finRootFinish.shader.GetPropertyType(finRootFinish.shader.FindPropertyIndex(colorMultiplier));
+            if(multiplierType==ShaderPropertyType.Color || multiplierType==ShaderPropertyType.Vector)
+            {
+                var color=finRootFinish.GetVector(colorMultiplier);
+                finRootFinish.SetVector(colorMultiplier,new Vector4(color.x*.38f,color.y*.38f,color.z*.38f,color.w));
+            }
+            else finRootFinish.SetFloat(colorMultiplier,finRootFinish.GetFloat(colorMultiplier)*.38f);
             int count=Count(r,512);
             for(int i=0;i<count;i++)
             {
@@ -402,6 +471,7 @@ public static class Fs20EVisual
                 if(levelCount<1)throw new InvalidDataException("Empty FS-20E LOD for "+name);
                 var damageOwner=owner.GetComponentInParent<UnitPart>(true);
                 var lodOwner=damageOwner ? damageOwner.transform : root;
+                bool finRoot=name=="/engine/tail_L/vstab_L" || name=="/engine/tail_R/vstab_R";
                 if(!draws.TryGetValue(lodOwner,out var levels))
                 {
                     levels=new[]{new List<Renderer>(),new List<Renderer>(),new List<Renderer>()};
@@ -414,7 +484,8 @@ public static class Fs20EVisual
                         renderer=Assign(owner,name+" LOD"+level,false,out filter);
                         applied.Add(filter);
                     }
-                    ReadMesh(r,root,name+(level==0?"":" LOD"+level),filter,renderer,materials);
+                    ReadMesh(r,root,name+(level==0?"":" LOD"+level),filter,renderer,materials,finRoot ? finRootFinish : null);
+                    BindIntakeShadows(name, renderer, ductFinish, returnFinish);
                     levels[level].Add(renderer);
                     // The native controller updates exactly one glow renderer
                     // per jet. Reuse that renderer at all three draw distances.
@@ -423,6 +494,11 @@ public static class Fs20EVisual
                         if(levelCount!=1) throw new InvalidDataException("Unexpected duplicate E glow geometry");
                         FitExhaustFlame(root,filter);
                         levels[1].Add(renderer);levels[2].Add(renderer);
+                    }
+                    if (levelCount == 1 && SharedVisibleRenderer(name))
+                    {
+                        levels[1].Add(renderer);
+                        levels[2].Add(renderer);
                     }
                     if (level == 0 && TandemCabin(name))
                     {

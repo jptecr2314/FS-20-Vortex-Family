@@ -12,13 +12,13 @@ internal static class Fs20EFlightProfile
     const float BurnerRatio = 1.16f;
     const float ManeuverLimit = 10f;
 
-    internal static void Apply(Aircraft aircraft, AircraftDefinition definition, AircraftDefinition donor)
+    internal static void Apply(Aircraft aircraft, AircraftDefinition definition, AircraftDefinition donor, float thrustMultiplier)
     {
         foreach (var jet in aircraft.GetComponentsInChildren<Turbojet>(true))
         {
-            jet.maxThrust *= DryRatio;
+            jet.maxThrust *= DryRatio * thrustMultiplier;
             Set(jet, "maxSpeed", 535f);
-            Scale(jet, "fuelConsumptionMax", DryRatio);
+            Scale(jet, "fuelConsumptionMax", DryRatio * thrustMultiplier);
             var nozzles = (JetNozzle[])AccessTools.Field(typeof(Turbojet), "nozzles").GetValue(jet);
             foreach (var nozzle in nozzles)
             {
@@ -26,8 +26,8 @@ internal static class Fs20EFlightProfile
                 for (int index = 0; index < stages.Length; index++)
                 {
                     var stage = stages.GetValue(index);
-                    Scale(stage, "thrust", BurnerRatio);
-                    Scale(stage, "fuelConsumption", BurnerRatio);
+                    Scale(stage, "thrust", BurnerRatio * thrustMultiplier);
+                    Scale(stage, "fuelConsumption", BurnerRatio * thrustMultiplier);
                     stages.SetValue(stage, index);
                 }
             }

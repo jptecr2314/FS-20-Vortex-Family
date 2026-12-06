@@ -134,45 +134,101 @@ namespace Japensou.NuclearOption.VortexConventional
             }
         }
 
-        private static void InstallSplit(Transform root, ControlSurface surface, float side)
+        internal static void InstallSplit(Transform root, ControlSurface surface, float side, string variant = "FS20NA", Material innerFinish = null)
         {
             // Reuse the native split-drag actuator and its damage owner. Each half
             // contains one side of the existing shell, not two overlapping full wings.
             var visible = (GameObject)Fs20Tuning.Field(typeof(ControlSurface), "visibleMesh").GetValue(surface);
             var filters = visible.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh != null).ToArray();
-            var upper = new GameObject("FS20NA split upper").transform; upper.SetParent(visible.transform, false);
-            var lower = new GameObject("FS20NA split lower").transform; lower.SetParent(visible.transform, false);
+            var groups = root.GetComponentsInChildren<LODGroup>(true);
+            var upper = new GameObject(variant + " split upper").transform; upper.SetParent(visible.transform, false);
+            var lower = new GameObject(variant + " split lower").transform; lower.SetParent(visible.transform, false);
+            bool authoredSplit = innerFinish;
+            var linerChart = Vector4.zero;
+            var linerAtlas = default(Rect);
+            if (authoredSplit)
+            {
+                // Use the authored close-range mesh, which may be a child of
+                // the native actuator rather than its own MeshFilter.
+                var basis = filters.Single(f => f.sharedMesh.name.StartsWith("FS-20E /",StringComparison.Ordinal) &&
+                    f.sharedMesh.name.EndsWith("_visible",StringComparison.Ordinal));
+                var projection = visible.transform.worldToLocalMatrix * basis.transform.localToWorldMatrix;
+                var corners = basis.sharedMesh.vertices.Select(projection.MultiplyPoint3x4).ToArray();
+                bool inner = surface.name.StartsWith("elevator_",StringComparison.Ordinal);
+                // Adjacent leaves take adjacent sections of the same worn
+                // braced sheet, clear of the turbine and cutout islands.
+                float u0 = (inner ? 32f : 554f)/2048f, u1 = (inner ? 554f : 1184f)/2048f;
+                linerAtlas = Rect.MinMaxRect(u0,768f/2048f,u1,1280f/2048f);
+                float inboard = side > 0 ? corners.Min(v=>v.x) : corners.Max(v=>v.x);
+                float outboard = side > 0 ? corners.Max(v=>v.x) : corners.Min(v=>v.x);
+                linerChart = new Vector4(inboard,outboard,corners.Min(v=>v.z),corners.Max(v=>v.z));
+            }
             foreach (var filter in filters) {
                 var old = filter.GetComponent<Renderer>(); if (old == null) continue;
                 // Native orphan LOD children are not members of the replacement
                 // delta's LODGroup. Do not turn them into always-visible halves.
-                bool listed=root.GetComponentsInChildren<LODGroup>(true).Any(g=>g.GetLODs().Any(l=>l.renderers.Contains(old)));
+                bool listed=groups.Any(g=>g.GetLODs().Any(l=>l.renderers.Contains(old)));
                 if(filter.gameObject!=visible && !listed){old.enabled=false;continue;}
                 var mesh = Fs20Geometry.ReadableCopy(filter.sharedMesh);
                 var matrix = visible.transform.worldToLocalMatrix * filter.transform.localToWorldMatrix;
                 var points = mesh.vertices.Select(matrix.MultiplyPoint3x4).ToArray();
                 float center = (points.Min(v => v.y) + points.Max(v => v.y)) * .5f;
+                var finish = old.sharedMaterials;
+                var authoredInner = Array.FindIndex(finish, material => material && material.name == "honeycomb");
+                if (authoredSplit)
+                {
+                    if (authoredInner < 0) throw new InvalidOperationException("Missing FS-20EX flaperon inner skin: " + filter.name);
+                    finish[authoredInner] = innerFinish;
+                }
+                bool BelongsToUpper(int sub, int a, int b, int c)
+                {
+                    if (authoredSplit)
+                    {
+                        var normal = Vector3.Cross(points[b]-points[a], points[c]-points[a]).normalized;
+                        if (Mathf.Abs(normal.y) > .22f)
+                            // The facing of the honeycomb is opposite the exterior skin of its own leaf.
+                            return (normal.y > 0f) != (sub == authoredInner);
+                    }
+                    return (points[a].y + points[b].y + points[c].y) / 3f >= center;
+                }
                 var halves = new Renderer[2];
                 for (int half = 0; half < 2; half++) {
                     var copy = UnityEngine.Object.Instantiate(mesh); copy.name = "FS20NA split skin"; copy.vertices = points;
                     for (int sub = 0; sub < mesh.subMeshCount; sub++) {
                         var indices = mesh.GetTriangles(sub); var kept = new List<int>();
                         for (int i = 0; i < indices.Length; i += 3) {
-                            float y = (points[indices[i]].y + points[indices[i+1]].y + points[indices[i+2]].y) / 3f;
-                            if ((y >= center) == (half == 0)) kept.AddRange(new[] { indices[i], indices[i+1], indices[i+2] });
+                            if (BelongsToUpper(sub, indices[i], indices[i+1], indices[i+2]) == (half == 0))
+                                kept.AddRange(new[] { indices[i], indices[i+1], indices[i+2] });
                         }
                         copy.SetTriangles(kept, sub);
                     }
-                    copy.RecalculateBounds(); copy.RecalculateNormals();
-                    Fs20NASplitShell.Close(copy,old.sharedMaterials);
+                    copy.RecalculateBounds();
+                    if (authoredSplit)
+                    {
+                        var normalMap = matrix.inverse.transpose;
+                        copy.normals = mesh.normals.Select(n => normalMap.MultiplyVector(n).normalized).ToArray();
+                        // The stock cutaway grid is narrower than the outer
+                        // skin. Back the full leaf with an opaque inner panel.
+                        Fs20NASplitShell.Close(copy,finish,authoredInner,linerChart,linerAtlas);
+                    }
+                    else
+                    {
+                        copy.RecalculateNormals();
+                        Fs20NASplitShell.Close(copy,finish);
+                    }
+                    copy.name = variant + " closed split skin";
                     var node = new GameObject(filter.name + (half == 0 ? " upper" : " lower"));
                     node.layer = visible.layer; node.transform.SetParent(half == 0 ? upper : lower, false);
                     node.AddComponent<MeshFilter>().sharedMesh = copy;
-                    var renderer = node.AddComponent<MeshRenderer>(); renderer.sharedMaterials = old.sharedMaterials;
+                    var renderer = node.AddComponent<MeshRenderer>();
+                    renderer.sharedMaterials = finish;
+                    renderer.shadowCastingMode = old.shadowCastingMode;
+                    renderer.receiveShadows = old.receiveShadows;
                     halves[half] = renderer;
                     Fs20HookInterior.RegisterDamageRenderer(surface.transform, renderer);
                 }
-                foreach (var group in root.GetComponentsInChildren<LODGroup>(true)) {
+                UnityEngine.Object.DestroyImmediate(mesh);
+                foreach (var group in groups) {
                     var levels = group.GetLODs(); bool changed = false;
                     for (int i = 0; i < levels.Length; i++) if (levels[i].renderers.Contains(old)) {
                         levels[i].renderers = levels[i].renderers.Where(r => r != old).Concat(halves).ToArray(); changed = true;

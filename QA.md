@@ -1,3 +1,9 @@
+# FS-20 Vortex Family 0.7.6.8 validation
+
+The private native-game bench used the standard EX combat pilot and an Ifrit flown by the game's autopilot. At 26 seconds against the Ifrit in full afterburner, the EX reached 1,492 km/h and was closing from 2.35 km. The previous build was still losing ground at 1,356 km/h and 2.86 km. In the gun alignment comparison, early pitch-command variation fell 32% and the first confirmed hit went from 3.77 to 2.86 seconds. The native pilot also completed the post-stall recovery and resumed standard combat.
+
+The E visual tests covered the canopy, shaded intakes, rear surfaces, and LOD transitions. The FQ-20A loss checks covered fatal damage, structural separation, impact, and continued control after minor damage. These are offline tests.
+
 # FS-20 Vortex Family 0.7.6.7 validation
 
 Offline A/B comparison: identical FS-20E internal load with original and paired mass routing, with and without Flight Assist. The current hotfix data is in [roll-mass.json](docs/qa/0.7.6.7/roll-mass.json). The following entries describe previous builds.

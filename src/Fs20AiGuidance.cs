@@ -11,12 +11,26 @@ namespace Japensou.NuclearOption.VortexConventional
     internal static class Fs20AiGuidance
     {
         [ThreadStatic] private static AeroPID pitch, roll, yaw;
+        private static readonly AccessTools.FieldRef<AIPilotCombatModes,Unit> gunTarget =
+            AccessTools.FieldRefAccess<AIPilotCombatModes,Unit>("currentTarget");
+        private static readonly AccessTools.FieldRef<AIPilotCombatModes,float> gunAngle =
+            AccessTools.FieldRefAccess<AIPilotCombatModes,float>("lastTargetAngle");
+        private static readonly AccessTools.FieldRef<AIPilotCombatModes,float> gunRange =
+            AccessTools.FieldRefAccess<AIPilotCombatModes,float>("targetDist");
         [ThreadStatic] private static float pitchScale,rollScale,yawScale;
         private static readonly FieldInfo forward=AccessTools.Field(typeof(Autopilot),"forwardFlightController");
         private static readonly FieldInfo pitchPid=forward==null?null:AccessTools.Field(forward.FieldType,"xPID");
         private static readonly FieldInfo yawPid=forward==null?null:AccessTools.Field(forward.FieldType,"yPID");
         private static readonly FieldInfo rollPid=forward==null?null:AccessTools.Field(forward.FieldType,"zPID");
         private static bool warned;
+
+        internal static bool IsExCombat(Aircraft a)
+        {
+            return a && a.definition && a.definition.jsonKey==Fs20EPlugin.ExKey &&
+                a.LocalSim && !a.disabled && a.Player==null && !a.gearDeployed &&
+                a.pilots!=null && a.pilots.Length>0 && a.pilots[0] && !a.pilots[0].playerControlled &&
+                a.pilots[0].currentState is AIPilotCombatModes;
+        }
 
         internal static Vector2 Gains(Aircraft a)
         {
@@ -27,7 +41,9 @@ namespace Japensou.NuclearOption.VortexConventional
             // half-rate regime). This is a tested damping target, not the B
             // roll-limit value, and does not alter the variant roll limits.
             const float settledRollReference=4.1887903f;
-            if(a.GetComponent<Fs20NAMarker>()!=null){
+            if(IsExCombat(a))
+                gains=new Vector2(.92f,settledRollReference/4.65f);
+            else if(a.GetComponent<Fs20NAMarker>()!=null){
                 float eas=Fs20FlightEnvelope.EquivalentSpeed(a.speed,a.airDensity);
                 float fast=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(160f,220f,eas));
                 gains=Vector2.Lerp(new Vector2(.5f,.5f),new Vector2(9f/11f,5f/4.1887903f),fast);
@@ -72,14 +88,15 @@ namespace Japensou.NuclearOption.VortexConventional
             bool runwayAlign,float effort,bool followTerrain,Vector3 targetVelocity,AeroPID bankPid)
         {
             var none=new Fs20NAAimPolicy.Frame{ThrottleCeiling=1f};
-            if(a==null || a.definition==null || a.definition.code!="FS-20NA")return none;
+            bool ex=IsExCombat(a);
+            if(a==null || a.definition==null || (!ex && a.definition.code!="FS-20NA"))return none;
             var filter=a.GetControlsFilter();
             var station=a.weaponManager.currentWeaponStation;
             bool eligible=a.LocalSim && a.Player==null && !a.disabled && !a.gearDeployed && a.flightAssist &&
                 a.pilots!=null && a.pilots.Length>0 && a.pilots[0]!=null && !a.pilots[0].playerControlled &&
-                a.pilots[0].currentState is AIPilotCombatModes && a.GetComponent<Fs20NAMarker>()!=null &&
+                a.pilots[0].currentState is AIPilotCombatModes && (ex || a.GetComponent<Fs20NAMarker>()!=null) &&
                 filter!=null && filter.GetFlyByWire().Enabled && !aimVelocity && !runwayAlign && !followTerrain &&
-                effort>=.99f && targetVelocity.sqrMagnitude>900f && station!=null && station.WeaponInfo.gun &&
+                (ex || effort>=.99f) && targetVelocity.sqrMagnitude>900f && station!=null && station.WeaponInfo.gun &&
                 station.WeaponInfo.boresight;
             if(!eligible){if(captures.TryGetValue(a,out var previous)){previous.Policy.Reset();previous.Ready=false;}return none;}
             var state=captures.GetValue(a,key=>new CaptureState());
@@ -108,23 +125,37 @@ namespace Japensou.NuclearOption.VortexConventional
             var frame=state.Policy.Step(angle,bankPid==null?0f:pidError(bankPid),angular.z,rates.x,rates.y,
                 angular.x,angular.y,coordinated,Fs20Tuning.NativeRatePerG(filter,a,ceiling)*ceiling,
                 (state.EnemyPoint-a.GlobalPosition()).magnitude,-Vector3.Dot(relative,((Vector3)(state.EnemyPoint-a.GlobalPosition())).normalized),Fs20FlightEnvelope.EquivalentSpeed(a.speed,a.airDensity),
-                a.radarAlt,UnityEngine.Time.fixedDeltaTime,jumped);
+                a.radarAlt,UnityEngine.Time.fixedDeltaTime,jumped,exCapture:ex);
+            if(ex)
+            {
+                // The EX has its own yaw mixer. Keep its native yaw command and use
+                // the shared target-relative correction on pitch only.
+                frame.YawFeedforward=0f;
+                frame.YawDamping=0f;
+            }
             state.Ready=true;state.Time=now;state.Direction=direction;
             goal=frame.Weight>0f?nativeSteering+(state.GunPoint-nativeSteering)*frame.Weight:nativeSteering;
             a.GetInputs().throttle=Mathf.Min(a.GetInputs().throttle,frame.ThrottleCeiling);
             return frame;
         }
 
-        internal struct GunSample {internal bool Active;internal Vector3 Acceleration;}
+        internal struct GunSample
+        {
+            internal bool Active;
+            internal Vector3 Acceleration;
+        }
         [HarmonyPatch(typeof(AIPilotCombatModes),"UseFixedGuns")]
         internal static class GunPoint
         {
-            private static void Prefix(Aircraft ___aircraft,Unit ___currentTarget,Vector3 ___targetVelPrev,out GunSample __state)
+            private static void Prefix(Aircraft ___aircraft,Unit ___currentTarget,
+                Vector3 ___targetVelPrev,out GunSample __state)
             {
                 __state=default(GunSample);
-                if(___aircraft==null||___aircraft.definition.code!="FS-20NA"||!___aircraft.LocalSim||___aircraft.Player!=null||
-                   ___aircraft.pilots==null||___aircraft.pilots.Length==0||___aircraft.pilots[0].playerControlled||
-                   ___aircraft.GetComponent<Fs20NAMarker>()==null||___currentTarget==null||___currentTarget.rb==null)return;
+                if(___currentTarget==null || ___currentTarget.rb==null || ___aircraft==null) return;
+                if(!IsExCombat(___aircraft) &&
+                   (___aircraft.definition.code!="FS-20NA" || !___aircraft.LocalSim || ___aircraft.Player!=null ||
+                    ___aircraft.pilots==null || ___aircraft.pilots.Length==0 || ___aircraft.pilots[0].playerControlled ||
+                    ___aircraft.GetComponent<Fs20NAMarker>()==null)) return;
                 __state.Active=true;
                 __state.Acceleration=(___currentTarget.rb.velocity-___targetVelPrev)/Mathf.Max(.001f,UnityEngine.Time.fixedDeltaTime);
             }
@@ -142,7 +173,28 @@ namespace Japensou.NuclearOption.VortexConventional
                 state.EnemyPoint=___currentTarget.GlobalPosition();
                 state.GunTime=UnityEngine.Time.fixedTime;
             }
+
         }
+
+        [HarmonyPatch(typeof(Pilot),nameof(Pilot.Fire))]
+        internal static class ExGunRelease
+        {
+            private static bool Prefix(Pilot __instance,Aircraft ___aircraft)
+            {
+                if(!IsExCombat(___aircraft) || !(__instance.currentState is AIPilotCombatModes combat) ||
+                    !(gunTarget(combat) is Aircraft) ||
+                    ___aircraft.weaponManager.currentWeaponStation?.WeaponInfo?.gun!=true) return true;
+
+                // The native shot gate allows predictive firing during a rapid
+                // sweep. Wait for the measured boresight error while retaining
+                // the native range, target checks and actual firing pathway.
+                float range=gunRange(combat);
+                float angle=gunAngle(combat);
+                return float.IsFinite(range) && float.IsFinite(angle) &&
+                    angle<=Mathf.Lerp(1.5f,.65f,Mathf.InverseLerp(300f,1100f,range));
+            }
+        }
+
         internal struct State {internal AeroPID Pitch,Roll,Yaw;internal float PitchScale,RollScale,YawScale;internal Fs20NAAimPolicy.Frame Aim;}
 
         [HarmonyPatch(typeof(AutopilotPlane),nameof(AutopilotPlane.AutoAim))]
@@ -182,7 +234,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 if(pitchAxis)__result*=pitchScale;
                 else if(ReferenceEquals(__instance,roll))__result*=rollScale;
                 else if(yawAxis)__result*=yawScale;
-                if(aimFrame.Weight>0f && (pitchAxis||yawAxis)){
+                if(aimFrame.Weight>0f && (pitchAxis || yawAxis && aimFrame.YawDamping>0f)){
                     float dynamic=Mathf.Clamp(___referenceAirspeed*___referenceAirspeed/Mathf.Max(__3*__3,10f),0f,4f);
                     float coefficient=___factors.D*dynamic*(pitchAxis?pitchScale:yawScale);
                     __result=Fs20NAAimPolicy.Refine(__result,___d*coefficient,coefficient,

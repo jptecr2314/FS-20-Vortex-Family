@@ -9,7 +9,7 @@ internal static class TestVariantPolicy
     {
         try {
             var digest=Enumerable.Range(0,32).Select(i=>(byte)i).ToArray();var nonce=new byte[16];
-            string[] expected={"JP_FS20_A","JP_FS20_AHS","SmallFighter1","JP_FS20_CTOL","JP_FS20_CHS","JP_FS20_T","JP_FS20_NA","JP_FS20_E","JP_FQ20_A"};
+            string[] expected={"JP_FS20_A","JP_FS20_AHS","SmallFighter1","JP_FS20_CTOL","JP_FS20_CHS","JP_FS20_T","JP_FS20_NA","JP_FS20_E","JP_FQ20_A","JP_FS20_EX"};
             Check(expected.SequenceEqual(Fs20VariantPolicy.Keys),"Stable variant-mask identities");
             for(int m=0;m<=Fs20VariantPolicy.All;m++) {
                 ushort mask=(ushort)m;

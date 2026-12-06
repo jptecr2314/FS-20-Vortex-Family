@@ -28,7 +28,7 @@ namespace Japensou.NuclearOption.VortexConventional
             float targetPitchRate, float targetYawRate, float bodyPitchRate,
             float bodyYawRate, float coordinatedYaw, float fullPitchRate,
             float range, float closingSpeed, float equivalentSpeed, float height,
-            float dt, bool jumped)
+            float dt, bool jumped, bool exCapture=false)
         {
             if (!Finite(angle) || !Finite(bankError) || !Finite(rollRate) || !Finite(targetPitchRate) || !Finite(targetYawRate) ||
                 !Finite(bodyPitchRate) || !Finite(bodyYawRate) || !Finite(coordinatedYaw) || !Finite(fullPitchRate) || !Finite(range) ||
@@ -40,7 +40,8 @@ namespace Japensou.NuclearOption.VortexConventional
 
             float acceleration = sampled ? Math.Max(Math.Abs(targetPitchRate - previousTargetPitch), Math.Abs(targetYawRate - previousTargetYaw)) / dt : 0f;
             previousTargetPitch = targetPitchRate; previousTargetYaw = targetYawRate;
-            bool release = jumped || angle >= 12f || Math.Abs(bankError)>=40f || Math.Abs(rollRate)>=1.1f || acceleration > 2f;
+            bool release = jumped || angle >= (exCapture ? 20f : 12f) ||
+                Math.Abs(bankError)>=40f || Math.Abs(rollRate)>=1.1f || acceleration > 2f;
             if (!sampled || release)
             {
                 pitchRate = targetPitchRate;
@@ -48,16 +49,17 @@ namespace Japensou.NuclearOption.VortexConventional
             }
             else
             {
-                float filter = dt / (.08f + dt);
+                float filter = dt / ((exCapture ? .16f : .08f) + dt);
                 pitchRate += (targetPitchRate - pitchRate) * filter;
                 yawRate += (targetYawRate - yawRate) * filter;
             }
             sampled = true;
 
-            float near = 1f - Smooth(3f, 10f, angle);
+            float near = 1f - Smooth(3f, exCapture ? 18f : 10f, angle);
             float bank = (1f - Smooth(15f, 40f, Math.Abs(bankError))) *
                          (1f - Smooth(.45f, 1.1f, Math.Abs(rollRate)));
-            float energy = Smooth(120f, 180f, equivalentSpeed) * Smooth(150f, 300f, height);
+            float energy = Smooth(exCapture ? 73f : 120f, exCapture ? 125f : 180f, equivalentSpeed) *
+                Smooth(150f, 300f, height);
             float targetWeight = near * bank * energy;
             if (release) weight = 0f;
             else weight += (targetWeight - weight) * dt / (targetWeight < weight ? .03f + dt : .12f + dt);
@@ -82,7 +84,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 YawErrorRate = (yawRate - bodyYawRate) * toDegrees,
                 PitchFeedforward = pitchFeed,
                 YawFeedforward = yawFeed,
-                PitchDamping = .25f / Math.Max(.05f, fullPitchRate) / toDegrees,
+                PitchDamping = (exCapture ? .32f : .25f) / Math.Max(.05f, fullPitchRate) / toDegrees,
                 YawDamping = .25f / .65f / toDegrees,
                 ThrottleCeiling = throttle,
                 Angle = angle,

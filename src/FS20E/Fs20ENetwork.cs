@@ -19,14 +19,20 @@ internal static class Fs20ENetwork
     // Extend the handshake with the ordered E prefab that those binaries produced.
     internal static byte[] IncludeAircraftContract(byte[] familySignature)
     {
-        if (!Encyclopedia.Lookup.TryGetValue(Fs20EPlugin.Key, out var value) ||
+        familySignature = IncludeAircraftContract(familySignature, Fs20EPlugin.Key, Fs20EPlugin.Hash);
+        return IncludeAircraftContract(familySignature, Fs20EPlugin.ExKey, Fs20EPlugin.ExHash);
+    }
+
+    static byte[] IncludeAircraftContract(byte[] familySignature, string key, int prefabHash)
+    {
+        if (!Encyclopedia.Lookup.TryGetValue(key, out var value) ||
             !(value is AircraftDefinition definition) || !definition.unitPrefab)
-            throw new InvalidOperationException("FS-20E prefab is not registered for multiplayer.");
+            throw new InvalidOperationException(key + " prefab is not registered for multiplayer.");
         var prefab = definition.unitPrefab;
         var aircraft = prefab.GetComponent<Aircraft>();
         var identity = prefab.GetComponent<NetworkIdentity>();
         var parts = prefab.GetComponentsInChildren<UnitPart>(true);
-        if (!identity || identity.PrefabHash != Fs20EPlugin.Hash || !aircraft ||
+        if (!identity || identity.PrefabHash != prefabHash || !aircraft ||
             parts.Length == 0 || parts.Length > byte.MaxValue)
             throw new InvalidOperationException("Invalid FS-20E network prefab or part index range.");
 
@@ -35,7 +41,7 @@ internal static class Fs20ENetwork
         using (var hash = SHA256.Create())
         {
             writer.Write(familySignature);
-            writer.Write("FS20E/1");
+            writer.Write(key);
             writer.Write(parts.Length);
             foreach (var part in parts) WriteComponent(writer, prefab.transform, part);
             var behaviours = prefab.GetComponentsInChildren<NetworkBehaviour>(true);

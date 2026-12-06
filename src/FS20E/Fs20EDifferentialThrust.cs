@@ -10,6 +10,17 @@ public sealed class Fs20EDifferentialThrust : MonoBehaviour
     static readonly AccessTools.FieldRef<Turbojet, bool> Operable = AccessTools.FieldRefAccess<Turbojet, bool>("operable");
     static readonly AccessTools.FieldRef<Turbojet, bool> HasFuel = AccessTools.FieldRefAccess<Turbojet, bool>("hasFuel");
 
+    static readonly AccessTools.FieldRef<Turbojet,Vector3> Vectoring =
+        AccessTools.FieldRefAccess<Turbojet,Vector3>("thrustVectoring");
+    static readonly AccessTools.FieldRef<Turbojet,Vector3> VectoringGain =
+        AccessTools.FieldRefAccess<Turbojet,Vector3>("thrustVectoringGain");
+
+    struct JetInput
+    {
+        internal float? Throttle;
+        internal Vector3? Vector, Gain;
+    }
+
     internal static void Bind(Transform root, Turbojet left, Turbojet right)
     {
         var mixer = root.gameObject.AddComponent<Fs20EDifferentialThrust>();
@@ -24,13 +35,17 @@ public sealed class Fs20EDifferentialThrust : MonoBehaviour
             finalizer: new HarmonyMethod(typeof(Fs20EDifferentialThrust), nameof(Restore)));
     }
 
-    static void Mix(Turbojet __instance, Aircraft ___aircraft, ControlInputs ___controlInputs, out float? __state)
+    static void Mix(Turbojet __instance, Aircraft ___aircraft, ControlInputs ___controlInputs, out JetInput __state)
     {
-        __state = null;
+        __state = default;
         if (!___aircraft || !___aircraft.TryGetComponent<Fs20EDifferentialThrust>(out var mixer) ||
-            !___aircraft.Ignition || ___aircraft.gearDeployed || !(bool)Fs20Tuning.Airborne.GetValue(___aircraft) ||
-            !___aircraft.GetControlsFilter().GetFlyByWire().Enabled || ___controlInputs == null ||
-            !Available(mixer.left) || !Available(mixer.right)) return;
+            (mixer.left!=__instance && mixer.right!=__instance) || !___aircraft.Ignition ||
+            ___aircraft.gearDeployed || !(bool)Fs20Tuning.Airborne.GetValue(___aircraft) ||
+            ___controlInputs==null || !Available(mixer.left) || !Available(mixer.right)) return;
+
+        bool ex=___aircraft.definition && ___aircraft.definition.jsonKey==Fs20EPlugin.ExKey;
+        if (ex) MixVectoring(__instance,___aircraft,___controlInputs,__instance==mixer.left,ref __state);
+        if (!___aircraft.GetControlsFilter().GetFlyByWire().Enabled) return;
 
         float throttle = ___controlInputs.throttle;
         float yaw = ___controlInputs.yaw;
@@ -41,16 +56,42 @@ public sealed class Fs20EDifferentialThrust : MonoBehaviour
 
         // Positive yaw uses the left engine's greater forward force.
         float delta = Mathf.Clamp(yaw, -1f, 1f) * .08f;
+        if (ex)
+            delta *= Fs20ExSplitControl.DifferentialGain(___aircraft) / Fs20EPlugin.ExThrustMultiplier;
         const float burnerStart = .9f; // FS-20E's inherited nozzle stage
         float floor = throttle > burnerStart ? burnerStart : 0f;
         float ceiling = throttle > burnerStart ? 1f : burnerStart;
-        __state = throttle;
+        __state.Throttle = throttle;
         ___controlInputs.throttle = Mathf.Clamp(throttle + (__instance == mixer.left ? delta : -delta), floor, ceiling);
     }
 
-    static Exception Restore(Exception __exception, ControlInputs ___controlInputs, float? __state)
+    static void MixVectoring(Turbojet jet, Aircraft aircraft, ControlInputs inputs, bool left, ref JetInput state)
     {
-        if (__state.HasValue) ___controlInputs.throttle = __state.Value;
+        if (!float.IsFinite(aircraft.speed) || !float.IsFinite(inputs.pitch) ||
+            !float.IsFinite(inputs.roll) || Mathf.Abs(inputs.roll)<.005f) return;
+
+        Vector3 vector=Vectoring(jet);
+        Vector3 gain=VectoringGain(jet);
+        float roll=Mathf.Clamp(inputs.roll,-1f,1f);
+        float authority=1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(125f,205f,aircraft.speed));
+        float pitch=-Mathf.Clamp(inputs.pitch*gain.x,-1f,1f)*vector.x;
+        float deflection=Mathf.Clamp(pitch-roll*(left ? 5f : -5f)*authority,-10f,10f);
+
+        // The game's own nozzle update applies this differential roll term to
+        // its driven hinges, exhaust and thrust transform during this jet's tick.
+        state.Vector=vector;
+        state.Gain=gain;
+        vector.z=(pitch-deflection)/roll;
+        gain.z=1f;
+        Vectoring(jet)=vector;
+        VectoringGain(jet)=gain;
+    }
+
+    static Exception Restore(Turbojet __instance, Exception __exception, ControlInputs ___controlInputs, JetInput __state)
+    {
+        if (__state.Throttle.HasValue) ___controlInputs.throttle=__state.Throttle.Value;
+        if (__state.Vector.HasValue) Vectoring(__instance)=__state.Vector.Value;
+        if (__state.Gain.HasValue) VectoringGain(__instance)=__state.Gain.Value;
         return __exception;
     }
 
@@ -283,7 +324,8 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
             Mathf.Max(900f, longitudinalSpeedSquared);
         protection.pathRateUp = Mathf.Lerp(protection.pathRateUp, pathRate, 1f - Mathf.Exp(-dt / .12f));
         float incidenceRate = pitchRate - protection.pathRateUp;
-        float incidenceError = (MaxAlpha - alpha) * Mathf.Deg2Rad;
+        float alphaLimit = player ? MaxAlpha : Fs20ExSplitControl.DefenceAlpha(___aircraft, MaxAlpha, speed, alpha);
+        float incidenceError = (alphaLimit - alpha) * Mathf.Deg2Rad;
         float rateCeiling = protection.pathRateUp + .95f * incidenceError - .25f * incidenceRate;
         float demand = __0.pitch;
         if (player)
@@ -300,7 +342,7 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
 
         // Track available pull authority even in manual flight. Limiting the
         // stick amplitude itself makes input pick-up depend on the last pull.
-        float governed = protection.governor.Step(player ? -1f : demand, speed, normalG, alpha, limit, MaxAlpha,
+        float governed = protection.governor.Step(player ? -1f : demand, speed, normalG, alpha, limit, alphaLimit,
             dt, fullRate / limit, pitchRate, gravityG, alongFlow, alphaRateCeiling: rateCeiling);
         if (!__4)
         {
@@ -317,7 +359,7 @@ public sealed class Fs20EEnvelopeProtection : MonoBehaviour
         // In player flight the rate ceiling already handles incidence. Adding
         // a second AoA correction to native trim causes a dive on FA re-entry.
         float trimAlpha = player ? Mathf.Min(alpha, MaxAlpha) : alpha;
-        Fs20Tuning.TrackProtection(__instance, ___aircraft, normalG, trimAlpha, limit, MaxAlpha, 1f, protection.governor.LoadRate);
+        Fs20Tuning.TrackProtection(__instance, ___aircraft, normalG, trimAlpha, limit, alphaLimit, 1f, protection.governor.LoadRate);
     }
 
     static void AllocateYaw(ControlsFilter __instance, ControlInputs __0, float __state)

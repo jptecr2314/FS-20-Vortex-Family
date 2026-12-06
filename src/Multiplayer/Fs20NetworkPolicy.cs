@@ -20,7 +20,7 @@ namespace Japensou.NuclearOption.VortexConventional
         }
         internal static Fs20CompatibilityMessage Decode(byte[] bytes)
         {
-            if (bytes == null || bytes.Length != Length || bytes[1] > 2 || bytes[2] > 1 || bytes[3] > 3 || bytes[53] > 1)
+            if (bytes == null || bytes.Length != Length || bytes[1] > 2 || bytes[2] > 1 || bytes[3] > 3 || ((bytes[52] | (bytes[53] << 8)) & ~Fs20VariantPolicy.All) != 0)
                 throw new FormatException("Invalid FS-20 compatibility packet.");
             var message = new Fs20CompatibilityMessage { Protocol = bytes[0], Phase = bytes[1], Stock = bytes[2] != 0, Flaps = bytes[3], Variants = (ushort)(bytes[52] | (bytes[53] << 8)), Digest = new byte[32], Nonce = new byte[16] };
             Buffer.BlockCopy(bytes, 4, message.Digest, 0, 32);Buffer.BlockCopy(bytes, 36, message.Nonce, 0, 16);

@@ -14,11 +14,16 @@ public static class Fs20EPlugin
 {
     public const string Key = "JP_FS20_E";
     public const int Hash = 0x6A20E751;
+    internal const string ExKey = "JP_FS20_EX";
+    internal const int ExHash = 0x6A20E752;
+    internal const float ExThrustMultiplier = 1.75f;
     const string DonorKey = "JP_FS20_A";
 
     internal static void Install(Harmony harmony)
     {
         Fs20EDifferentialThrust.Install(harmony);
+        Fs20ExSplitControl.Install(harmony);
+        Fs20ExAiPostStall.Install(harmony);
         Fs20EEnvelopeProtection.Install(harmony);
         Fs20ENativeCanard.Install(harmony);
         Fs20EPresentation.Install(harmony);
@@ -27,23 +32,32 @@ public static class Fs20EPlugin
         Fs20EFullBayStation.Install(harmony);
     }
 
-    public static AircraftDefinition Register(Encyclopedia encyclopedia)
+    internal static bool IsEFamily(string key) => key == Key || key == ExKey;
+
+    public static AircraftDefinition Register(Encyclopedia encyclopedia) => Register(encyclopedia, false);
+
+    internal static AircraftDefinition RegisterEx(Encyclopedia encyclopedia) => Register(encyclopedia, true);
+
+    static AircraftDefinition Register(Encyclopedia encyclopedia, bool ex)
     {
-        if (Encyclopedia.Lookup.TryGetValue(Key, out var existing))
+        string key = ex ? ExKey : Key;
+        int prefabHash = ex ? ExHash : Hash;
+        string code = ex ? "FS-20EX" : "FS-20E";
+        if (Encyclopedia.Lookup.TryGetValue(key, out var existing))
         {
             if (existing is AircraftDefinition own && own.unitPrefab &&
-                own.unitPrefab.GetComponent<NetworkIdentity>().PrefabHash == Hash &&
+                own.unitPrefab.GetComponent<NetworkIdentity>().PrefabHash == prefabHash &&
                 encyclopedia.aircraft.Contains(own) && encyclopedia.IndexLookup.Contains(own)) return own;
-            throw new InvalidOperationException("FS-20E key already occupied or incomplete.");
+            throw new InvalidOperationException(code + " key already occupied or incomplete.");
         }
         if (!Encyclopedia.Lookup.TryGetValue(DonorKey, out var value) ||
             !(value is AircraftDefinition donor) || !donor.unitPrefab || donor.aircraftParameters.verticalLanding)
             throw new InvalidOperationException("Completed conventional FS-20A donor missing.");
         if (encyclopedia.IndexLookup.OfType<UnitDefinition>().Any(d => d && d.unitPrefab &&
-            d.unitPrefab.TryGetComponent<NetworkIdentity>(out var identity) && identity.PrefabHash == Hash))
-            throw new InvalidOperationException("FS-20E prefab hash already occupied.");
+            d.unitPrefab.TryGetComponent<NetworkIdentity>(out var identity) && identity.PrefabHash == prefabHash))
+            throw new InvalidOperationException(code + " prefab hash already occupied.");
 
-        var holder = new GameObject("FS-20E template");
+        var holder = new GameObject(code + " template");
         holder.SetActive(false);
         if (Application.isPlaying) Object.DontDestroyOnLoad(holder);
         AircraftDefinition definition = null;
@@ -51,7 +65,7 @@ public static class Fs20EPlugin
         try
         {
             var prefab = Object.Instantiate(donor.unitPrefab, holder.transform, false);
-            prefab.name = Key;
+            prefab.name = key;
             var aircraft = prefab.GetComponent<Aircraft>();
             if (!aircraft || prefab.GetComponentInChildren<SwivelDuctSystem>(true))
                 throw new InvalidOperationException("Unexpected native donor systems.");
@@ -61,16 +75,16 @@ public static class Fs20EPlugin
                 Fs20EFuelPlan.Apply(prefab.transform, JsonConvert.DeserializeObject<FuelPlan>(reader.ReadToEnd()));
 
             parameters = Object.Instantiate(donor.aircraftParameters);
-            parameters.aircraftName = "FS-20E Strike Vortex";
+            parameters.aircraftName = ex ? "FS-20EX" : "FS-20E Strike Vortex";
             Fs20ELoadouts.Apply(encyclopedia, aircraft, parameters);
             definition = Object.Instantiate(donor);
-            definition.name = definition.jsonKey = Key;
-            definition.code = "FS-20E";
+            definition.name = definition.jsonKey = key;
+            definition.code = code;
             // First third of the measured detection-distance interval from clean B/C to a native external pair.
             definition.radarSize = donor.radarSize * 1.49f;
             definition.unitName = parameters.aircraftName;
             Fs20VariantPricing.Apply(definition);
-            definition.description = "The FS-20E Strike Vortex takes the Vortex family deep into strike territory. Twin engines carry a heavy internal load, canards keep the nose responsive, and a second crew station puts another pair of eyes on the mission. Choose Full internal bay in the loadout screen to use the combined hold.";
+            definition.description = ex ? "Experimental Strike Vortex with uprated twin engines and four split flaperons." : "The FS-20E Strike Vortex takes the Vortex family deep into strike territory. Twin engines carry a heavy internal load, canards keep the nose responsive, and a second crew station puts another pair of eyes on the mission. Choose Full internal bay in the loadout screen to use the combined hold.";
             definition.unitPrefab = prefab;
             definition.aircraftParameters = parameters;
             // The three extended tire contact patches are coplanar in the
@@ -92,19 +106,20 @@ public static class Fs20EPlugin
             Fs20ESystems.FitCockpitControls(aircraft);
             Fs20ESystems.FitCanopyCollider(prefab.transform);
             definition.aircraftInfo.emptyWeight += Fs20ENativeCanard.Bind(aircraft);
-            Fs20EFlightProfile.Apply(aircraft, definition, donor);
+            Fs20EFlightProfile.Apply(aircraft, definition, donor, ex ? ExThrustMultiplier : 1f);
             Fs20EVapor.Apply(aircraft);
+            if (ex) FitSplitFlaperons(prefab.transform);
             Fs20ENetwork.Configure(aircraft);
             Fs20ESystems.BindPropulsionColliders(prefab.transform);
             Fs20EPresentation.Apply(definition);
             definition.mass = prefab.GetComponentsInChildren<UnitPart>(true).Sum(p => p.GetMass());
-            prefab.GetComponent<NetworkIdentity>().PrefabHash = Hash;
+            prefab.GetComponent<NetworkIdentity>().PrefabHash = prefabHash;
             prefab.SetActive(true);
             ((INetworkDefinition)definition).LookupIndex = encyclopedia.IndexLookup.Count;
             encyclopedia.aircraft.Add(definition);
-            Encyclopedia.Lookup.Add(Key, definition);
+            Encyclopedia.Lookup.Add(key, definition);
             encyclopedia.IndexLookup.Add(definition);
-            VortexConventionalPlugin.ReportAssetState("Registered FS-20E: JP_FS20_E, native twin engines, tandem crew, 3000 kg fuel.");
+            VortexConventionalPlugin.ReportAssetState($"Registered {code}: {key}, native twin engines, tandem crew, 3000 kg fuel.");
             return definition;
         }
         catch
@@ -113,14 +128,48 @@ public static class Fs20EPlugin
             {
                 encyclopedia.aircraft.Remove(definition);
                 encyclopedia.IndexLookup.Remove(definition);
-                if (Encyclopedia.Lookup.TryGetValue(Key, out var attempted) && attempted == definition)
-                    Encyclopedia.Lookup.Remove(Key);
+                if (Encyclopedia.Lookup.TryGetValue(key, out var attempted) && attempted == definition)
+                    Encyclopedia.Lookup.Remove(key);
                 Object.Destroy(definition);
             }
             if (parameters) Object.Destroy(parameters);
             Object.Destroy(holder);
             throw;
         }
+    }
+
+    static void FitSplitFlaperons(Transform root)
+    {
+        var surfaces = root.GetComponentsInChildren<ControlSurface>(true);
+        var liner = CreateFlaperonLiner(root);
+        foreach (string side in new[] { "L", "R" })
+            foreach (string station in new[] { "aileron_", "elevator_" })
+            {
+                var surface = surfaces.Single(control => control.name == station + side);
+                float sign = Mathf.Sign(root.InverseTransformPoint(surface.transform.position).x);
+                if (sign != (side == "L" ? -1f : 1f))
+                    throw new InvalidOperationException("Unexpected FS-20EX flaperon station: " + surface.name);
+                Fs20NAGeometry.InstallSplit(root, surface, sign, "FS20EX", liner);
+                Fs20ExSplitControl.Bind(surface, sign, station == "aileron_");
+            }
+    }
+
+    static Material CreateFlaperonLiner(Transform root)
+    {
+        // Keep the same maps and shader as the stock wheel-well/bay panels.
+        var donor = root.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials)
+            .First(m => m && m.name == "jet_mechanical");
+        var material = new Material(donor) { name = "FS20EX | flaperon liner" };
+        material.SetColor("_BaseColor",new Color(.21f,.233f,.25f,1f));
+        material.SetColor("_EmissionColor",Color.black);
+        material.SetFloat("_Smoothness",.29f);
+        material.SetFloat("_Cull",0f);
+        material.SetFloat("_AlphaClip",0f);
+        material.DisableKeyword("_ALPHATEST_ON");
+        material.DisableKeyword("_EMISSION");
+        material.SetOverrideTag("RenderType","Opaque");
+        material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Geometry;
+        return material;
     }
 
     static float FitCompactWing(Aircraft aircraft)

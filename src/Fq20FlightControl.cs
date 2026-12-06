@@ -149,8 +149,18 @@ namespace Japensou.NuclearOption.VortexConventional
         [HarmonyPatch(typeof(Aircraft), nameof(Aircraft.StartEjectionSequence))]
         private static class AircraftEjection
         {
-            private static bool Prefix(Aircraft __instance) => !IsDrone(__instance);
+            private static bool Prefix(Aircraft __instance)
+            {
+                if (!__instance.TryGetComponent<Fq20Unmanned>(out var drone)) return true;
+                drone.QueueAiExit();
+                return false;
+            }
         }
+
+        internal static bool CanRecoverOnGround(Aircraft drone) =>
+            drone.speed < 2f && drone.IsLanded() && drone.NetworkHQ &&
+            drone.transform.position.y > Datum.LocalSeaY &&
+            drone.NetworkHQ.AnyNearAirbase(drone.transform.position, out _);
 
         private static void RequestPlayerEjection(Aircraft aircraft)
         {
@@ -214,9 +224,7 @@ namespace Japensou.NuclearOption.VortexConventional
                     drone.Owner != player.Owner) return false;
                 if (TryHandOffToAi(drone, player)) return false;
 
-                if (drone.speed < 2f && drone.IsLanded() && drone.NetworkHQ &&
-                    drone.transform.position.y > Datum.LocalSeaY &&
-                    drone.NetworkHQ.AnyNearAirbase(drone.transform.position, out _))
+                if (CanRecoverOnGround(drone))
                     drone.ReturnToInventory();
                 else
                     drone.DisableUnit();

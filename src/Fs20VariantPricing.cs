@@ -11,7 +11,8 @@ namespace Japensou.NuclearOption.VortexConventional
             switch(key) {
                 case "JP_FS20_A": return 75f;
                 case Fq20Airframe.Key: return 80f;
-                case "JP_FS20_E": return 155f;
+                case "JP_FS20_E":
+                case Fs20EPlugin.ExKey: return 155f;
                 case "JP_FS20_AHS": return Price("JP_FS20_A") + 2f;
                 case "SmallFighter1": return 90f;
                 case "JP_FS20_CTOL": return 105f;

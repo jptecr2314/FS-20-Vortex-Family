@@ -22,7 +22,7 @@ namespace Japensou.NuclearOption.VortexConventional
         internal static readonly FieldInfo Hooked = AccessTools.Field(typeof(TailHook), "hooked");
         private static readonly FieldInfo Observers = AccessTools.Field(typeof(NetworkIdentity), "observers");
         internal static bool Family(Aircraft aircraft) => aircraft != null && aircraft.definition != null &&
-            (aircraft.definition.jsonKey == Fs20CHSAirframe.Key || aircraft.definition.jsonKey == Fs20VaporDriver.CKey || aircraft.definition.jsonKey == Fs20TAirframe.Key || aircraft.definition.jsonKey == Fs20NAAirframe.Key || aircraft.definition.jsonKey == Fs20EPlugin.Key);
+            (aircraft.definition.jsonKey == Fs20CHSAirframe.Key || aircraft.definition.jsonKey == Fs20VaporDriver.CKey || aircraft.definition.jsonKey == Fs20TAirframe.Key || aircraft.definition.jsonKey == Fs20NAAirframe.Key || Fs20EPlugin.IsEFamily(aircraft.definition.jsonKey));
 
         internal static void Install(Harmony harmony)
         {

@@ -1,5 +1,5 @@
 {
-  "version": "0.7.6.7",
+  "version": "0.7.6.8",
   "folder": "VortexConventional",
   "dll": "VortexConventional.dll",
   "parent": false,
@@ -150,6 +150,8 @@
     "src/FS20E/Fs20EAssemblyContacts.cs",
     "src/FS20E/Fs20ECrew.cs",
     "src/FS20E/Fs20EDifferentialThrust.cs",
+    "src/FS20E/Fs20ExSplitControl.cs",
+    "src/FS20E/Fs20ExAiPostStall.cs",
     "src/FS20E/Fs20EFlightProfile.cs",
     "src/FS20E/Fs20EPlayerLaw.cs",
     "src/FS20E/Fs20EFuelPlan.cs",

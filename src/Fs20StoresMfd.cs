@@ -95,7 +95,7 @@ namespace Japensou.NuclearOption.VortexConventional
         {
             if (!a || !a.definition) return false;
             string key = a.definition.jsonKey;
-            return (key == "JP_FS20_A" || key == "JP_FS20_AHS" || key == Fq20Airframe.Key) || (key == "JP_FS20_CTOL" || key == "JP_FS20_CHS") || key == "JP_FS20_T" || key == "JP_FS20_NA" || key == Fs20EPlugin.Key;
+            return (key == "JP_FS20_A" || key == "JP_FS20_AHS" || key == Fq20Airframe.Key) || (key == "JP_FS20_CTOL" || key == "JP_FS20_CHS") || key == "JP_FS20_T" || key == "JP_FS20_NA" || Fs20EPlugin.IsEFamily(key);
         }
         [HarmonyPatch(typeof(PylonIndicator), "Start", new Type[0])]
         internal static class Initialize
@@ -137,7 +137,7 @@ namespace Japensou.NuclearOption.VortexConventional
             var markerTemplate = profile.Find("hardpoint_PylonR");
             if (!markerTemplate || !markerTemplate.GetComponent<Image>()) throw new InvalidOperationException("Native station marker missing");
 
-            bool fs20E = local.definition.jsonKey == Fs20EPlugin.Key;
+            bool fs20E = Fs20EPlugin.IsEFamily(local.definition.jsonKey);
             var front = fs20E ? FrontProfile.Get() : null;
             float ratio = Fs20NativeMfdProfile.SpanRatio(local.definition.jsonKey);
             if (front != null)
@@ -243,7 +243,7 @@ namespace Japensou.NuclearOption.VortexConventional
             if (label != null) title.text = label;
             var weapon = gun ? null : box.Find("WPN").GetComponent<TextMeshProUGUI>();
             var status = box.Find("Value").GetComponent<TextMeshProUGUI>();
-            if (aircraft.definition.jsonKey == Fs20EPlugin.Key)
+            if (Fs20EPlugin.IsEFamily(aircraft.definition.jsonKey))
             {
                 PrepareLabel(title);
                 if (weapon) PrepareLabel(weapon, 1.2f);
@@ -324,7 +324,7 @@ namespace Japensou.NuclearOption.VortexConventional
         {
             if (!aircraft || !aircraft.weaponManager) return;
             var colors = ThemeManager.Active.ColorTheme;
-            bool fs20E = aircraft.definition.jsonKey == Fs20EPlugin.Key;
+            bool fs20E = Fs20EPlugin.IsEFamily(aircraft.definition.jsonKey);
             var selectedStation = aircraft.weaponManager.currentWeaponStation;
             displayedStation = selectedStation;
             List<Weapon> fullBayWeapons = null;
