@@ -1,3 +1,7 @@
+### 0.7.6.8 Revision 2
+
+- The FS-20 variant selector now wraps into two rows and supports vertical navigation between them.
+
 # FS-20 Vortex Family 0.7.6.8
 
 ## FS-20EX

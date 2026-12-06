@@ -153,15 +153,22 @@ namespace Japensou.NuclearOption.VortexConventional
                 rows.Add(new Row { Model = model, View = view, Button = button });
             }
 
+            int columns = Fs20VariantOverlayLayout.Columns(rows.Count);
             for (int i = 0; i < rows.Count; i++)
+            {
+                int rowStart = i < columns ? 0 : columns;
+                int rowLength = Mathf.Min(columns, rows.Count - rowStart);
+                int column = i - rowStart;
                 rows[i].Button.navigation = new Navigation
                 {
                     mode = Navigation.Mode.Explicit,
-                    selectOnLeft = rows[(i + rows.Count - 1) % rows.Count].Button,
-                    selectOnRight = rows[(i + 1) % rows.Count].Button,
-                    selectOnUp = rows[(i + rows.Count - 1) % rows.Count].Button,
-                    selectOnDown = rows[(i + 1) % rows.Count].Button
+                    selectOnLeft = rows[rowStart + (column + rowLength - 1) % rowLength].Button,
+                    selectOnRight = rows[rowStart + (column + 1) % rowLength].Button,
+                    selectOnUp = rowStart == 0 ? null : rows[column].Button,
+                    selectOnDown = rowStart == 0 && rows.Count > columns
+                        ? rows[Mathf.Min(i + columns, rows.Count - 1)].Button : null
                 };
+            }
             popup.gameObject.SetActive(false);
             expanded = false;
         }
@@ -184,7 +191,7 @@ namespace Japensou.NuclearOption.VortexConventional
 
         private void Open()
         {
-            if (popup == null || family == null || canvasRect == null)
+            if (popup == null || family == null || canvasRect == null || rows.Count == 0)
                 return;
             previousFocus = EventSystem.current == null ? null : EventSystem.current.currentSelectedGameObject;
             var corners = new Vector3[4];
@@ -194,9 +201,10 @@ namespace Japensou.NuclearOption.VortexConventional
             var layout = Fs20VariantOverlayLayout.Fit(b.xMin, b.yMin, b.xMax, b.yMax, local.Min(p => p.x), local.Max(p => p.x), local.Max(p => p.y), rows.Count, local.Max(p => p.x) - local.Min(p => p.x), local.Max(p => p.y) - local.Min(p => p.y));
             panel.anchoredPosition = new Vector2(layout.X, layout.Y);
             panel.sizeDelta = new Vector2(layout.Width, layout.Height);
-            float tile = (layout.Width - 12 - 6 * (rows.Count - 1)) / rows.Count;
+            int columns = Fs20VariantOverlayLayout.Columns(rows.Count);
             for (int i = 0; i < rows.Count; i++)
-                TopLeft((RectTransform)rows[i].View.transform, 6 + i * (tile + 6), 6, tile, layout.Height - 12);
+                TopLeft((RectTransform)rows[i].View.transform, layout.ColumnLeft(i % columns),
+                    layout.RowTop(i / columns), layout.TileWidth, layout.RowHeight);
             expanded = true;
             popup.gameObject.SetActive(true);
             RefreshRows();

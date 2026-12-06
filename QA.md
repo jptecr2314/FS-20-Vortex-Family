@@ -1,3 +1,7 @@
+# FS-20 Vortex Family 0.7.6.8 Revision 2 validation
+
+The native aircraft selector showed ten variants in two rows of five. The bench confirmed two-plus-one and single-tile layouts when variants were hidden, moved focus down and up, and opened the FS-20EX preview from row two.
+
 # FS-20 Vortex Family 0.7.6.8 validation
 
 The private native-game bench used the standard EX combat pilot and an Ifrit flown by the game's autopilot. At 26 seconds against the Ifrit in full afterburner, the EX reached 1,492 km/h and was closing from 2.35 km. The previous build was still losing ground at 1,356 km/h and 2.86 km. In the gun alignment comparison, early pitch-command variation fell 32% and the first confirmed hit went from 3.77 to 2.86 seconds. The native pilot also completed the post-stall recovery and resumed standard combat.
