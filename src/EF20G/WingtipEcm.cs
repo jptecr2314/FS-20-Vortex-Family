@@ -19,6 +19,7 @@ namespace Japensou.NuclearOption.Fs20EEscort
         static readonly HashSet<WingtipEcm> Emitters = new HashSet<WingtipEcm>();
         static readonly FieldInfo RadarField = AccessTools.Field(typeof(Unit), nameof(Unit.RCS));
         static readonly MethodInfo ReadRcs = AccessTools.Method(typeof(WingtipEcm), nameof(EffectiveRcs));
+        static Material paintedShell;
         [SerializeField] Aircraft owner;
         [SerializeField] UnitPart fixedWingtip;
         Hardpoint hardpoint;
@@ -209,6 +210,8 @@ namespace Japensou.NuclearOption.Fs20EEscort
             {
                 if (input.ReadUInt32() != 0x31574546) throw new InvalidDataException("Wingtip ECM mesh version.");
                 var shader = Shader.Find("Universal Render Pipeline/Lit");
+                if (!paintedShell)
+                    paintedShell = EscortPodPlugin.LoadPaintedFinish(shader, "Fs20EWingtip", "Wingtip ECM satin gray shell", .27f);
                 for (int side = -1; side <= 1; side += 2)
                 {
                     var hardpoint = group.hardpoints.Single(point =>
@@ -231,23 +234,38 @@ namespace Japensou.NuclearOption.Fs20EEscort
                         var name = Encoding.UTF8.GetString(input.ReadBytes(input.ReadByte()));
                         var rgb = ReadVector(input);
                         var color = new Color(rgb.x, rgb.y, rgb.z);
-                        var material = new Material(shader) { name = name };
-                        material.SetColor("_BaseColor", color);
-                        material.SetFloat("_Metallic", input.ReadSingle());
-                        material.SetFloat("_Smoothness", input.ReadSingle());
+                        float metallic = input.ReadSingle();
+                        float smoothness = input.ReadSingle();
                         float glow = input.ReadSingle();
-                        if (glow > 0f)
+                        // The painted body and dielectric cap share a continuous
+                        // finish. The atlas supplies the softer tint at the nose.
+                        bool paint = name.EndsWith("carcaça", StringComparison.Ordinal);
+                        var material = paintedShell;
+                        if (!paint)
                         {
-                            material.EnableKeyword("_EMISSION");
-                            material.SetColor("_EmissionColor", color * glow);
+                            material = new Material(shader) { name = name };
+                            material.SetColor("_BaseColor", color);
+                            material.SetFloat("_Metallic", glow > 0f ? metallic : 0f);
+                            material.SetFloat("_Smoothness", glow > 0f ? smoothness : .28f);
+                            if (glow > 0f)
+                            {
+                                material.EnableKeyword("_EMISSION");
+                                material.SetColor("_EmissionColor", color * glow);
+                            }
                         }
                         var vertices = new Vector3[input.ReadInt32()];
                         var indices = new int[input.ReadInt32()];
                         var normals = new Vector3[vertices.Length];
+                        var uv = paint ? new Vector2[vertices.Length] : null;
                         for (int j = 0; j < vertices.Length; j++)
                         {
                             vertices[j] = ReadVector(input);
                             normals[j] = ReadVector(input);
+                            // Project on the flank in the original mesh space so
+                            // the fixed wingtip's enlargement keeps the panel UVs.
+                            if (paint) uv[j] = new Vector2(
+                                Mathf.InverseLerp(-4.07f, -1.89f, vertices[j].z),
+                                Mathf.InverseLerp(-.364f, -.024f, vertices[j].y));
                             if (fixedOwner && !name.EndsWith("encaixe", StringComparison.Ordinal))
                             {
                                 var vertex = vertices[j];
@@ -261,6 +279,11 @@ namespace Japensou.NuclearOption.Fs20EEscort
                         }
                         for (int j = 0; j < indices.Length; j++) indices[j] = input.ReadInt32();
                         var mesh = new Mesh { name = name, vertices = vertices, normals = normals, triangles = indices };
+                        if (paint)
+                        {
+                            mesh.uv = uv;
+                            mesh.RecalculateTangents();
+                        }
                         var part = new GameObject(name);
                         part.transform.SetParent(layout, false);
                         part.AddComponent<MeshFilter>().sharedMesh = mesh;

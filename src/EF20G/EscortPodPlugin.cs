@@ -10,8 +10,8 @@ using Object = UnityEngine.Object;
 namespace Japensou.NuclearOption.Fs20EEscort
 {
     // The higher version supersedes the legacy stand-alone add-on at load time.
-    [BepInPlugin("japensou.fs20e.escortpod", "Integrated E/F-20G Equipment", "0.3.15")]
-    [BepInDependency("fs20vortexfamily", "0.7.6.9")]
+    [BepInPlugin("japensou.fs20e.escortpod", "Integrated E/F-20G Equipment", "0.3.17")]
+    [BepInDependency("fs20vortexfamily", "0.7.7")]
     public sealed class EscortPodPlugin : BaseUnityPlugin
     {
         public const string MountKey = "JP_FS20E_ESCORT_ECM";
@@ -20,6 +20,7 @@ namespace Japensou.NuclearOption.Fs20EEscort
         const string PodName = "MJP-67";
         const int ChannelCount = 4;
         const float JammingStrength = .55f;
+        const float JammingRangeMeters = 100000f;
         static readonly AccessTools.FieldRef<JammingPod, AnimationCurve> RangeFalloff =
             AccessTools.FieldRefAccess<JammingPod, AnimationCurve>("rangeFalloff");
         static readonly AccessTools.FieldRef<JammingPod, float> Power =
@@ -81,8 +82,8 @@ namespace Japensou.NuclearOption.Fs20EEscort
             root.transform.SetParent(hidden.transform,false);
             var native = donor.prefab.GetComponentsInChildren<JammingPod>(true).Single();
             var nativeFalloff = RangeFalloff(native);
-            // Use the same targeting limit that the stock HUD displays.
-            float rangeScale = donor.info.targetRequirements.maxRange / nativeFalloff.keys.Last().time;
+            // Keep the interference curve and the native HUD's range in sync.
+            float rangeScale = JammingRangeMeters / nativeFalloff.keys.Last().time;
             if (rangeScale <= 0f || float.IsInfinity(rangeScale) || float.IsNaN(rangeScale))
                 throw new InvalidDataException("Unexpected native jammer targeting range.");
             var falloff = new AnimationCurve(nativeFalloff.keys.Select(key =>
@@ -95,8 +96,8 @@ namespace Japensou.NuclearOption.Fs20EEscort
             }).ToArray()) { preWrapMode = nativeFalloff.preWrapMode, postWrapMode = nativeFalloff.postWrapMode };
             var defaults = JsonUtility.ToJson(native);
             var mount = Object.Instantiate(donor);
-            mount.name = donor.name;
-            mount.jsonKey = MountKey;
+            // Catalog readers may index Unity object names as well as JSON keys.
+            mount.name = mount.jsonKey = MountKey;
             mount.mountName = PodName;
             mount.prefab = root;
             mount.dontAutomaticallyAddToEncyclopedia = true;
@@ -106,7 +107,8 @@ namespace Japensou.NuclearOption.Fs20EEscort
             info.name = MountKey + " info";
             info.weaponName = PodName;
             info.shortName = PodName;
-            info.description = "The MJP-67 helps cover friendly aircraft by disrupting enemy radar tracking. Each pod can jam up to four designated radars at once. Jamming weakens with distance and fades out at 50 km.";
+            info.targetRequirements.maxRange = JammingRangeMeters;
+            info.description = $"The MJP-67 helps cover friendly aircraft by disrupting enemy radar tracking. Each pod can jam up to four designated radars at once. Jamming weakens with distance and fades out at {JammingRangeMeters / 1000f:0} km.";
             info.weaponPrefab = root;
             info.SetMassPerRound(0f);
             mount.info = info;
@@ -272,7 +274,7 @@ namespace Japensou.NuclearOption.Fs20EEscort
                 if (count < 2 || count > 32) throw new InvalidDataException("Escort pod material count");
                 var shader = Shader.Find("Universal Render Pipeline/Lit");
                 if (!shader) throw new InvalidDataException("Native lit shader unavailable");
-                var texture=LoadPaint("Fs20EEscortPodPaint.png", "Escort ECM | worn grey");
+                var finish = LoadPaintedFinish(shader, "Fs20EEscortPod", "MJP-67 painted fairing", .36f);
                 for (int i=0;i<count;i++)
                 {
                     bool moving = reader.ReadBoolean();
@@ -301,16 +303,36 @@ namespace Japensou.NuclearOption.Fs20EEscort
                     var part = new GameObject(mesh.name);
                     part.transform.SetParent(moving ? pivot : mount,false);
                     part.AddComponent<MeshFilter>().sharedMesh=mesh;
-                    var material=new Material(shader) {name=mesh.name};
-                    material.SetTexture("_BaseMap",texture);
-                    material.SetColor("_BaseColor",new Color(color.x,color.y,color.z));
-                    material.SetFloat("_Metallic",metal);
-                    material.SetFloat("_Smoothness",smoothness);
+                    // Surface 1 is the painted shell in the ECM2 export. The
+                    // antenna inserts and turbine retain separate finishes.
+                    var material = finish;
+                    if (i == 1) mesh.RecalculateTangents();
+                    else
+                    {
+                        material = new Material(shader) { name = mesh.name };
+                        material.SetColor("_BaseColor", new Color(color.x, color.y, color.z));
+                        material.SetFloat("_Metallic", i == 4 || moving ? metal : 0f);
+                        material.SetFloat("_Smoothness", i == 4 || moving ? smoothness * .72f : .28f);
+                    }
                     part.AddComponent<MeshRenderer>().sharedMaterial=material;
                 }
                 if (source.Position != source.Length) throw new InvalidDataException("Trailing escort pod mesh data");
                 return pivot;
             }
+        }
+
+        internal static Material LoadPaintedFinish(Shader shader, string prefix, string name, float normalStrength)
+        {
+            var material = new Material(shader) { name = name };
+            material.SetTexture("_BaseMap", LoadPaint(prefix + "Paint.png", name));
+            material.SetTexture("_BumpMap", LoadPaint(prefix + "Normal.png", name + " normal", linear: true));
+            material.SetTexture("_MetallicGlossMap", LoadPaint(prefix + "Surface.png", name + " surface", linear: true));
+            material.SetFloat("_Smoothness", 1f);
+            material.SetFloat("_Metallic", 0f);
+            material.SetFloat("_BumpScale", normalStrength);
+            material.EnableKeyword("_NORMALMAP");
+            material.EnableKeyword("_METALLICSPECGLOSSMAP");
+            return material;
         }
 
         internal static Texture2D LoadPaint(string resource, string name, bool linear = false)

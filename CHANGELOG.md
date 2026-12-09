@@ -1,3 +1,10 @@
+# FS-20 Vortex Family 0.7.7
+
+- Unified the finish across the wingtip ECM shell and cap and moved the MJP-67 stencil clear of its side panel.
+- Refined external tank paint and curved shell normals on the tanks and pods, preserving the chamfers and hard edges.
+- Separated the MJP-67 catalog identity from the game's JammingPod1.
+- Updated the MJP-67 and its HUD to a 100 km cutoff and integrated passive radar location on the E/F-20G.
+
 # FS-20 Vortex Family 0.7.6.9
 
 - Adds the integrated E/F-20G to the downloadable family with fixed wingtip ECM, paired MJP-67 escort jammers, external tanks and a dedicated full-bay option.

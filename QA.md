@@ -1,3 +1,7 @@
+# FS-20 Vortex Family 0.7.7 validation
+
+The native offline bench checked the E/F-20G loadout, both fixed wingtip ECM pods and navigation lights, external tanks, MJP-67 catalog separation from JammingPod1, and the selected equipment materials. Matched native-camera captures documented the wingtip finish and the MJP-67 inscription on both sides. Separate offline checks of the integrated radar changes exercised the 100 km jammer cutoff and passive emitter reporting with the aircraft radar switched off.
+
 # FS-20 Vortex Family 0.7.6.9 validation
 
 The native offline bench covers the eleven-tile selector, vertical focus movement, hidden-variant layouts, purchase and sale, legacy E/F-20G loadout migration, the MJP-67 pair, fixed ECM and navigation lights, and external tank operation. Separate offline tests of the carried-forward revisions cover A/C pitch damping, FQ-20A sustained pitch input without a G limiter, and EX thrust, fuel and IR ratios. There was no new two-installation Steam test.

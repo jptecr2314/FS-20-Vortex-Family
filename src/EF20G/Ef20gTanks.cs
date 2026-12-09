@@ -81,13 +81,21 @@ namespace Japensou.NuclearOption.Fs20EEscort
             var prefab = Object.Instantiate(source.unitPrefab, holder.transform, false);
             prefab.name = AircraftKey;
             var aircraft = prefab.GetComponent<Aircraft>();
+            var inheritedLocator = prefab.GetComponentInChildren<RadarLocator>(true);
+            var locator = prefab.AddComponent<RadarLocator>();
+            AccessTools.Field(typeof(RadarLocator), "aircraft").SetValue(locator, aircraft);
+            AccessTools.Field(typeof(RadarLocator), "onlySurface").SetValue(locator, false);
+            // Keep the receiver with the airframe instead of the inherited nose assembly.
+            var sensorOwner = prefab.GetComponentsInChildren<UnitPart>(true).First(part => part.name == "cockpit");
+            AccessTools.Field(typeof(RadarLocator), "essentialParts").SetValue(locator, new[] { sensorOwner });
+            if (inheritedLocator) Object.DestroyImmediate(inheritedLocator);
             var parameters = Object.Instantiate(source.aircraftParameters);
             parameters.aircraftName = "E/F-20G";
             var definition = Object.Instantiate(source);
             definition.name = definition.jsonKey = AircraftKey;
             definition.unitName = definition.code = "E/F-20G";
             VortexConventional.Fs20VariantPricing.Apply(definition);
-            definition.description = "Electronic warfare Vortex derivative with external fuel tanks.";
+            definition.description = "Electronic warfare Vortex derivative with passive geolocation of airborne and surface radar emitters.";
             definition.aircraftParameters = parameters;
             definition.unitPrefab = prefab;
             ((Unit)aircraft).definition = definition;
@@ -201,15 +209,7 @@ namespace Japensou.NuclearOption.Fs20EEscort
         {
             var root = aircraft.transform;
             var shader = Shader.Find("Universal Render Pipeline/Lit");
-            var finish = new Material(shader) { name = "E/F-20G satin gray paint" };
-            finish.SetTexture("_BaseMap", EscortPodPlugin.LoadPaint("Ef20gTankPaint.png", "E/F-20G satin gray paint"));
-            finish.SetTexture("_BumpMap", EscortPodPlugin.LoadPaint("Ef20gTankNormal.png", "E/F-20G paint grain", linear: true));
-            finish.SetTexture("_MetallicGlossMap", EscortPodPlugin.LoadPaint("Ef20gTankSurface.png", "E/F-20G satin finish", linear: true));
-            finish.SetFloat("_Smoothness", 1f);
-            finish.SetFloat("_Metallic", 0f);
-            finish.SetFloat("_BumpScale", .45f);
-            finish.EnableKeyword("_NORMALMAP");
-            finish.EnableKeyword("_METALLICSPECGLOSSMAP");
+            var finish = EscortPodPlugin.LoadPaintedFinish(shader, "Ef20gTank", "E/F-20G fuel tank satin gray", .38f);
 
             using (var stream = typeof(Ef20gTanks).Assembly.GetManifestResourceStream("Ef20gTanks.bin"))
             using (var input = new BinaryReader(stream ?? throw new InvalidDataException("E/F-20G tank meshes missing.")))
@@ -231,7 +231,10 @@ namespace Japensou.NuclearOption.Fs20EEscort
                     {
                         vertices[i] = ReadVector(input);
                         normals[i] = ReadVector(input);
-                        uv[i] = new Vector2(input.ReadSingle(), input.ReadSingle());
+                        float u = input.ReadSingle();
+                        float v = input.ReadSingle();
+                        // Keep asymmetrical stencils upright on the mirrored tank.
+                        uv[i] = side < 0 ? new Vector2(1f - u, 1f - v) : new Vector2(u, v);
                     }
                     for (int i = 0; i < indices.Length; i++) indices[i] = input.ReadInt32();
                     var mesh = new Mesh { name = TankSurface, vertices = vertices, normals = normals, uv = uv, triangles = indices };

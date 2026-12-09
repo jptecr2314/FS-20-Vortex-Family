@@ -1,24 +1,9 @@
-# FS-20 Vortex Family 0.7.6.9
+# FS-20 Vortex Family 0.7.7
 
-The **E/F-20G** joins the downloadable Vortex Family package as its electronic warfare variant. Select **MJP-67** on the outer pylons to fit two escort jammers, with eight channels across the pair and a 50 km range shown in the HUD. Two fixed wingtip ECM pods carry their own navigation lights, so the G no longer shows a wingtip loadout row. Older loadouts keep their station order and migrate to the new equipment.
+The E/F-20G's wingtip ECM pods now have a consistent satin-gray finish across the body and the nose cap. The MJP-67 carries its complete name and service marking above the side panel on both sides. The external tanks have their own satin finish, and shading across the curved shells of the pods and tanks is smoother. The geometry retains its hard edges and chamfers.
 
-The G can carry two redesigned 1,000 kg external fuel tanks. They feed before the internal tanks, can be jettisoned and have a dedicated HUD icon. Its Full internal bay offers the ARAD-116 x4 option. The family package takes precedence over the previous standalone E/F-20G add-on.
-
-## Selector and pricing
-
-- **Top row:** FS-20A, FS-20AHS, FS-20B, FS-20C, FS-20CHS, FS-20T.
-- **Bottom row:** FS-20NA, FS-20E, FS-20EX, E/F-20G, FQ-20A.
-- The grid closes gaps when variants are hidden in F1.
-- The **FS-20EX costs 210 million** and the E/F-20G costs 170 million. The loadout screen shows takeoff weights of 21 t for the E, 22 t for the EX and 23 t for the G.
-
-## Flight controls and engines
-
-- The FS-20A and FS-20C settle more smoothly after pitch corrections in fast assisted flight.
-- The FQ-20A softens sustained pulls near high incidence to reduce pitch oscillation. It still flies without a G limiter and retains native structural damage.
-- The FS-20EX keeps its 75% nominal thrust increase per engine. At the default efficiency setting, it uses 20% more fuel than the E and emits 20% less infrared intensity per nozzle.
+The MJP-67 uses its own catalog identity so it no longer shares a name with the stock JammingPod1. The escort jammer has a 100 km cutoff, and the HUD uses the same limit. Effective interference range depends on the receiving radar. The G can also report airborne and surface radar emitters to the team datalink with its own radar switched off.
 
 ## Install
 
-Use **FS-20-Vortex-Family.zip** with **Nuclear Option 0.34.6**, **BepInEx 5** and **Blueprinter 2.1.1 or newer**. Close the game and update the existing family installation, preserving the bundled paint folder. The source archive and SHA-256 checksums are attached.
-
-Validated in an offline Nuclear Option session. Multiplayer requires matching installations on the host and clients. This release has not been validated on two separate Steam installations.
+Use **FS-20-Vortex-Family.zip** with Nuclear Option 0.34.6, BepInEx 5 and Blueprinter 2.1.1 or newer. Update your existing family installation with the game closed. Multiplayer requires matching versions on the host and clients. Validation was performed offline.

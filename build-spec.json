@@ -1,5 +1,5 @@
 {
-  "version": "0.7.6.9",
+  "version": "0.7.7",
   "folder": "VortexConventional",
   "dll": "VortexConventional.dll",
   "parent": false,
@@ -288,8 +288,28 @@
       "name": "Fs20EEscortPodPaint.png"
     },
     {
+      "path": "assets/ef20g/Fs20EEscortPodNormal.png",
+      "name": "Fs20EEscortPodNormal.png"
+    },
+    {
+      "path": "assets/ef20g/Fs20EEscortPodSurface.png",
+      "name": "Fs20EEscortPodSurface.png"
+    },
+    {
       "path": "assets/ef20g/Fs20EWingtipEcm.bin",
       "name": "Fs20EWingtipEcm.bin"
+    },
+    {
+      "path": "assets/ef20g/Fs20EWingtipPaint.png",
+      "name": "Fs20EWingtipPaint.png"
+    },
+    {
+      "path": "assets/ef20g/Fs20EWingtipNormal.png",
+      "name": "Fs20EWingtipNormal.png"
+    },
+    {
+      "path": "assets/ef20g/Fs20EWingtipSurface.png",
+      "name": "Fs20EWingtipSurface.png"
     },
     {
       "path": "assets/ef20g/Ef20gTanks.bin",
