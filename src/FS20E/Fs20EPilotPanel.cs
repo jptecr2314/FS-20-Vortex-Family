@@ -28,6 +28,8 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
         AccessTools.FieldRefAccess<TacScreen, Canvas>("canvas");
     static readonly AccessTools.FieldRef<Aircraft, TargetCam> TargetSensor =
         AccessTools.FieldRefAccess<Aircraft, TargetCam>("targetCam");
+    static readonly AccessTools.FieldRef<TargetCam, UnitPart> CameraPart =
+        AccessTools.FieldRefAccess<TargetCam, UnitPart>("attachedPart");
     static readonly AccessTools.FieldRef<TargetCam, Camera> SensorCamera =
         AccessTools.FieldRefAccess<TargetCam, Camera>("cam");
     static readonly AccessTools.FieldRef<TargetCam, Camera> SensorOverlay =
@@ -36,7 +38,8 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
     TacScreen tacticalScreen;
     Fs20ETacticalAtlas tacticalAtlas;
     bool singleRenderRequested = true;
-    [SerializeField] Mesh stockLens, singleLens;
+    [SerializeField] Mesh stockLens, singleLens, failureLens;
+    [SerializeField] UnitPart datalinkPart;
     [SerializeField] Rect[] nativeTiles, atlasTiles;
     RenderTexture targetViewport;
     TargetViewportBinding targetBinding;
@@ -53,7 +56,10 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
     Airbrake brake;
     readonly float[] folds=new float[3];
     float nextDraw,nextField;
-    bool powered;
+    bool powered, showingFailure;
+    Material FailureMaterial => failureLens && (!datalinkPart || datalinkPart.IsDetached()) && GameAssets.i
+        ? GameAssets.i.BSOD : null;
+    internal Material PoweredFailureMaterial => powered && showingFailure ? FailureMaterial : null;
     TMP_Text clock;
     public int Frames { get; private set; }
     public bool FixedLayout=>true;
@@ -177,6 +183,33 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
         }
     }
 
+    static void RemapFailureDisplays(Geometry glass, Texture page)
+    {
+        // The atlas contains the upper glass and two separate lower displays.
+        // Crop the blue margin to fit each aperture without stretching the text.
+        float pageAspect = page ? (float)page.width / page.height : 2f;
+        var displays = Enumerable.Range(0, glass.uv.Length).GroupBy(i =>
+            glass.uv[i].y > .5f ? 0 : glass.uv[i].x < .5f ? 1 : 2);
+        foreach (var indices in displays)
+        {
+            var bounds = UvBounds(indices.Select(i => glass.uv[i]));
+            var points = indices.Select(i => glass.vertices[i]).ToArray();
+            float width = points.Max(p => p.x) - points.Min(p => p.x);
+            float height = new Vector2(points.Max(p => p.y) - points.Min(p => p.y),
+                points.Max(p => p.z) - points.Min(p => p.z)).magnitude;
+            float relativeAspect = (width / height) / pageAspect;
+            var sample = new Vector2(Mathf.Min(1, relativeAspect), Mathf.Min(1, 1 / relativeAspect));
+            // The labels sit above the texture's center. Bias the vertical crop upward
+            // so the first line and the lower button all stay on the glass.
+            var origin = Vector2.Min(Vector2.one - sample,
+                Vector2.Max(Vector2.zero, new Vector2(.5f, .58f) - sample * .5f));
+            foreach (int i in indices)
+                glass.uv[i] = origin + Vector2.Scale(sample, new Vector2(
+                    Mathf.InverseLerp(bounds.xMin, bounds.xMax, glass.uv[i].x),
+                    Mathf.InverseLerp(bounds.yMin, bounds.yMax, glass.uv[i].y)));
+        }
+    }
+
     internal static void Configure(Aircraft plane)
     {
         var meshes=plane.GetComponentsInChildren<MeshFilter>(true);
@@ -185,7 +218,13 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
         if(decks.Length!=2)throw new InvalidDataException("Missing FS-20E front cockpit layers");
         var source=decks.Single(f=>!f.name.StartsWith("FS-20E cockpit camera ",StringComparison.Ordinal));
         var original=source.GetComponent<MeshRenderer>().sharedMaterial;
-        Mesh singleGlass;
+        Mesh singleGlass, failureGlass = null;
+        UnitPart cameraPart = null;
+        if (Fs20EPlugin.IsEFamily(plane.definition.jsonKey))
+        {
+            var sensor = plane.GetComponentInChildren<TargetCam>(true);
+            if (sensor) cameraPart = CameraPart(sensor);
+        }
         Rect[] stockTiles, singleTiles;
         using(var stream=typeof(Fs20EPilotPanel).Assembly.GetManifestResourceStream("Fs20EPilotPanel.bin"))
         using(var reader=new BinaryReader(stream??throw new InvalidDataException("Missing FS-20E fixed panel")))
@@ -212,12 +251,21 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
             front.sharedMesh = Build("FS-20E pilot glass / fixed displays", map, new[]{nativeLens,telemetryLens});
             RemapNativeTiles(nativeLens, telemetryLens, out stockTiles, out singleTiles);
             singleGlass = Build("FS-20E pilot glass / single atlas", map, new[]{nativeLens,telemetryLens});
+            if (cameraPart)
+            {
+                var bsod = GameAssets.i ? GameAssets.i.BSOD : null;
+                var page = bsod && bsod.HasProperty("_EmissionMap") ? bsod.GetTexture("_EmissionMap") : null;
+                RemapFailureDisplays(telemetryLens, page);
+                failureGlass = Build("FS-20E family pilot glass / datalink failure", map, new[]{telemetryLens});
+            }
             if(stream.Position!=stream.Length)throw new InvalidDataException("Trailing FS-20E display data");
         }
         var controller=plane.gameObject.AddComponent<Fs20EPilotPanel>();controller.enabled=false;
         controller.lens=front.GetComponent<MeshRenderer>();
         controller.stockLens = front.sharedMesh;
         controller.singleLens = singleGlass;
+        controller.failureLens = failureGlass;
+        controller.datalinkPart = cameraPart;
         controller.nativeTiles = stockTiles;
         controller.atlasTiles = singleTiles;
         controller.dark=new Material(controller.lens.sharedMaterial){name="FS-20E pilot glass off"};
@@ -274,9 +322,8 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
             tacticalAtlas = null;
         }
 
-        lens.GetComponent<MeshFilter>().sharedMesh = tacticalAtlas != null ? singleLens : stockLens;
         SetMaterial();
-        if (targetVisible) ShowTargetViewport(tacticalScreen, TargetSensor(craft));
+        if (targetVisible && !showingFailure) ShowTargetViewport(tacticalScreen, TargetSensor(craft));
         nextDraw = 0;
     }
 
@@ -483,7 +530,9 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
 
     void SetMaterial()
     {
-        lens.sharedMaterials = powered ? new[]
+        var failure = PoweredFailureMaterial;
+        lens.GetComponent<MeshFilter>().sharedMesh = failure ? failureLens : tacticalAtlas != null ? singleLens : stockLens;
+        lens.sharedMaterials = failure ? new[]{failure} : powered ? new[]
         {
             tacticalAtlas != null ? custom : native,
             custom
@@ -499,18 +548,27 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
     void LateUpdate()
     {
         canvas?.Idle();
+        if (showingFailure && craft && !GameManager.IsLocalAircraft(craft))
+        {
+            StopPages();
+            return;
+        }
         if (!craft || !craft.rb || !GameManager.IsLocalAircraft(craft) || !lens || !lens.enabled || !lens.gameObject.activeInHierarchy)
         {
             SetSingleRender(false);
             return;
         }
         bool hasPower = craft.Ignition || (craft.GetPowerSupply()?.GetChargeKJ() ?? 0) > 1;
-        if (hasPower != powered)
+        bool failed = FailureMaterial;
+        if (hasPower != powered || failed != showingFailure)
         {
             powered = hasPower;
+            showingFailure = failed;
+            if (failed) SetSingleRender(false);
             SetMaterial();
             nextDraw = 0;
         }
+        if (failed) return;
 
         float now = Time.unscaledTime;
         if (now < nextDraw)
@@ -551,6 +609,7 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
     void StopPages()
     {
         enabled = false;
+        showingFailure = false;
         CloseTargetViewport();
         tacticalAtlas?.Dispose();
         tacticalAtlas = null;

@@ -1,3 +1,9 @@
+# FS-20 Vortex Family 0.7.7.5
+
+- Bundles the AAM-98i CinderSpear in the family DLL, preserving existing loadout keys.
+- Adds conformal quad racks for the CinderSpear, MMR-S3, AAM-29 Scythe and AAM-36 Scimitar on all eleven variants, with a separate fit for the T.
+- Shows the native datalink failure screen when the nose detaches on the E, EX and E/F-20G. The front MFDs retain the source aspect ratio.
+
 # FS-20 Vortex Family 0.7.7
 
 - Unified the finish across the wingtip ECM shell and cap and moved the MJP-67 stencil clear of its side panel.

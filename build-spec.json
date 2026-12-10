@@ -1,5 +1,5 @@
 {
-  "version": "0.7.7",
+  "version": "0.7.7.5",
   "folder": "VortexConventional",
   "dll": "VortexConventional.dll",
   "parent": false,
@@ -116,6 +116,13 @@
     "src/Fs20DuctIslandSpec.cs",
     "src/Fs20ExpandedBays.cs",
     "src/Fs20LegacyRacks.cs",
+    "src/QuadRacks/Fs20QuadRack.cs",
+    "src/QuadRacks/Fs20QuadAdapter.cs",
+    "src/QuadRacks/Fs20QuadRail.cs",
+    "src/CinderSpear/Aam98iPlugin.cs",
+    "src/CinderSpear/Aam98iMounts.cs",
+    "src/CinderSpear/Aam98iSeeker.cs",
+    "src/CinderSpear/CinderSpearVisual.cs",
     "src/Fs20BayLoadout.cs",
     "src/Fs20AugerMount.cs",
     "src/Fs20AugerOptions.cs",
@@ -175,6 +182,14 @@
     "src/EF20G/Ef20gTankRelease.cs"
   ],
   "resources": [
+    {
+      "path": "assets/fs20-cinderspear/aam98i-visual.bundle",
+      "name": "Aam98iVisual.bundle"
+    },
+    {
+      "path": "assets/fs20-quad/Fs20QuadOffsets.bin",
+      "name": "Fs20QuadOffsets.bin"
+    },
     {
       "path": "assets/fs20na/Fs20NA_pattern_body.png",
       "name": "Fs20NA_pattern_body.png"

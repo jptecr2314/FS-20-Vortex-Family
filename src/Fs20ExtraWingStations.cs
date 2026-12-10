@@ -187,7 +187,25 @@ namespace Japensou.NuclearOption.VortexConventional
             if (groups == null) return;
             var inner = groups.FirstOrDefault(group => group != null && group.name == "Inner wing pylons");
             var middle = groups.FirstOrDefault(group => group != null && group.name == "Middle wing pylons");
-            if (inner != null && middle != null) middle.weaponOptions = inner.weaponOptions;
+            if (inner?.weaponOptions == null || middle == null) return;
+            if (!inner.weaponOptions.Exists(Fs20QuadRack.IsFamilyQuad))
+            {
+                middle.weaponOptions = inner.weaponOptions;
+                return;
+            }
+
+            // These conformal racks were fitted only to the inner pylon.
+            var current = middle.weaponOptions;
+            int index = 0;
+            foreach (var mount in inner.weaponOptions)
+            {
+                if (Fs20QuadRack.IsFamilyQuad(mount)) continue;
+                if (current == null || index >= current.Count || !ReferenceEquals(mount, current[index])) break;
+                index++;
+            }
+            if (current == null || index != current.Count || current.Exists(Fs20QuadRack.IsFamilyQuad) ||
+                index != inner.weaponOptions.Count(mount => !Fs20QuadRack.IsFamilyQuad(mount)))
+                middle.weaponOptions = inner.weaponOptions.FindAll(mount => !Fs20QuadRack.IsFamilyQuad(mount));
         }
         internal static void SyncOptions(WeaponManager manager)
         {

@@ -1,3 +1,7 @@
+# FS-20 Vortex Family 0.7.7.5 validation
+
+The CinderSpear integration was exercised offline on the eleven variants, covering 44 aircraft-and-rack combinations. Checks covered selector entries, saved loadouts, release from both pylons, rearm and the T's landing gear clearance. Separate offline runs checked compatibility with the standalone 0.3.7, the transition from datalink to infrared guidance, and the nose-detachment display on the E, EX and E/F-20G.
+
 # FS-20 Vortex Family 0.7.7 validation
 
 The native offline bench checked the E/F-20G loadout, both fixed wingtip ECM pods and navigation lights, external tanks, MJP-67 catalog separation from JammingPod1, and the selected equipment materials. Matched native-camera captures documented the wingtip finish and the MJP-67 inscription on both sides. Separate offline checks of the integrated radar changes exercised the 100 km jammer cutoff and passive emitter reporting with the aircraft radar switched off.

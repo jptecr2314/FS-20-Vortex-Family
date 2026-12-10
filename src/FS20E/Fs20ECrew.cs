@@ -11,10 +11,12 @@ public sealed class Fs20ECrew : MonoBehaviour
     const string RearFace = "FS-20E FS-20E | rear display faces";
     static readonly FieldInfo NativeTexture = AccessTools.Field(typeof(TacScreen), "renderTexture");
     static readonly FieldInfo NativeMaterial = AccessTools.Field(typeof(TacScreen), "screenMaterial");
-    [SerializeField] MeshRenderer outside;
+    [SerializeField] MeshRenderer outside, cockpit;
     [SerializeField] Material unpowered;
     Material live;
     Aircraft owner;
+    Fs20EPilotPanel pilotPanel;
+    bool showingFailure;
     Camera nativeCamera;
     RenderTexture rearFrame;
     float nextRefresh;
@@ -43,6 +45,7 @@ public sealed class Fs20ECrew : MonoBehaviour
         var component = craft.gameObject.AddComponent<Fs20ECrew>();
         component.enabled = false;
         component.outside = exterior;
+        component.cockpit = cockpit;
         var standby = new Material(exterior.sharedMaterial) {name = "FS-20E rear display off"};
         standby.DisableKeyword("_EMISSION");
         standby.SetTexture("_BaseMap", Texture2D.blackTexture);
@@ -79,6 +82,7 @@ public sealed class Fs20ECrew : MonoBehaviour
         panel.live.EnableKeyword("_EMISSION");
         panel.outside.sharedMaterial = panel.live;
         panel.owner = __0;
+        panel.pilotPanel = __0.GetComponent<Fs20EPilotPanel>();
         panel.owner.onDisableUnit += panel.OnDisabled;
         panel.owner.onEject += panel.Unbind;
         panel.enabled = true;
@@ -87,8 +91,21 @@ public sealed class Fs20ECrew : MonoBehaviour
 
     void LateUpdate()
     {
-        if (!outside || !outside.enabled || !nativeCamera || !nativeCamera.targetTexture ||
-            !owner || !GameManager.IsLocalAircraft(owner) || Time.unscaledTime < nextRefresh) return;
+        if (showingFailure && owner && !GameManager.IsLocalAircraft(owner))
+        {
+            Unbind();
+            return;
+        }
+        if (!outside || !owner || !GameManager.IsLocalAircraft(owner)) return;
+        var failure = pilotPanel ? pilotPanel.PoweredFailureMaterial : null;
+        if ((bool)failure != showingFailure)
+        {
+            showingFailure = failure;
+            outside.sharedMaterial = failure ? failure : live;
+            if (cockpit) cockpit.sharedMaterial = failure ? failure : unpowered;
+        }
+        if (showingFailure || !outside.enabled || !nativeCamera || !nativeCamera.targetTexture ||
+            Time.unscaledTime < nextRefresh) return;
         nextRefresh = Time.unscaledTime + .25f;
         nativeCamera.Render();
         Graphics.Blit(nativeCamera.targetTexture, rearFrame);
@@ -107,6 +124,9 @@ public sealed class Fs20ECrew : MonoBehaviour
             owner = null;
         }
         if (outside) outside.sharedMaterial = unpowered;
+        if (cockpit) cockpit.sharedMaterial = unpowered;
+        showingFailure = false;
+        pilotPanel = null;
         if (live) Destroy(live);
         if (rearFrame) { rearFrame.Release(); Destroy(rearFrame); }
         live = null;

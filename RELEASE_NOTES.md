@@ -1,8 +1,8 @@
-# FS-20 Vortex Family 0.7.7
+# FS-20 Vortex Family 0.7.7.5
 
-The E/F-20G's wingtip ECM pods now have a consistent satin-gray finish across the body and the nose cap. The MJP-67 carries its complete name and service marking above the side panel on both sides. The external tanks have their own satin finish, and shading across the curved shells of the pods and tanks is smoother. The geometry retains its hard edges and chamfers.
+The AAM-98i CinderSpear is included in the FS-20 Vortex Family package. All eleven variants offer the CinderSpear, MMR-S3, AAM-29 Scythe and AAM-36 Scimitar as four-round racks under **Inner wing pylons**. The T has a separate fit to leave room for the landing gear and middle-pylon stores.
 
-The MJP-67 uses its own catalog identity so it no longer shares a name with the stock JammingPod1. The escort jammer has a 100 km cutoff, and the HUD uses the same limit. Effective interference range depends on the receiving radar. The G can also report airborne and surface radar emitters to the team datalink with its own radar switched off.
+The E, EX and E/F-20G display the native datalink failure screen when the nose detaches. The front MFDs preserve the message and the original 2:1 aspect ratio.
 
 ## Install
 

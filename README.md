@@ -1,4 +1,4 @@
-# FS-20 Vortex Family 0.7.7
+# FS-20 Vortex Family 0.7.7.5
 
 Open the FS-20 tile in the aircraft selector to choose from eleven variants. The FQ-20A is an uncrewed FS-20A with the original canopy and ejection seat. A compact articulated camera mounts to the seat's headrest and tracks the local view. Pitch uses a rate command independent of G load. The airframe remains subject to native damage and part separation.
 
@@ -9,6 +9,8 @@ The E includes 25 complete internal-bay loadouts in addition to its four existin
 **Fuel efficiency.** Open F1 > FS-20 Vortex Family > Fuel to adjust all mod variants together or tune each one individually. Each control defaults to 100% and ranges from 25% to 200%. The two efficiencies multiply. With the general setting at 100%, setting the C to 50% doubles its fuel burn, including afterburner. The stock B keeps its original rates. Multiplayer players should match settings manually.
 
 **Carrier hook.** Fixed sparks and scraping audio on stationary hook contact for the C, CHS and NA. The effect still plays when the hook slides across a solid surface.
+
+**CinderSpear and quad racks.** The AAM-98i CinderSpear ships with the family. Under **Inner wing pylons**, every FS-20 variant can carry four MMR-S3s, AAM-29s, AAM-36s or AAM-98is per side. The T uses a different flange to clear the landing gear and its middle pylons. The family supersedes the standalone CinderSpear 0.3.7 and keeps its existing loadout keys.
 
 ## Selectable variants
 

@@ -4,13 +4,14 @@ using System.Reflection;
 using BepInEx;
 using BepInEx.Configuration;
 using HarmonyLib;
+using Japensou.NuclearOption.Aam98i;
 using Japensou.NuclearOption.SharedAirframes;
 using Mirage;
 using UnityEngine;
 
 namespace Japensou.NuclearOption.VortexConventional
 {
-    [BepInPlugin(PluginId, "FS-20 Vortex Family", "0.7.7")]
+    [BepInPlugin(PluginId, "FS-20 Vortex Family", ReleaseVersion)]
     [BepInDependency("com.nikkorap.blueprinter")]
     [BepInDependency("com.nikkorap.spiny.loadoutpresets", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.offiry.qol", BepInDependency.DependencyFlags.SoftDependency)]
@@ -19,6 +20,7 @@ namespace Japensou.NuclearOption.VortexConventional
     public sealed class VortexConventionalPlugin : BaseUnityPlugin
     {
         private const string PluginId = Fs20IdentityMigration.Id;
+        internal const string ReleaseVersion = "0.7.7.5";
         private const string StockKey = "SmallFighter1";
         private const string VariantKey = "JP_FS20_CTOL";
         private const int PrefabHash = 0x6A20C701;
@@ -43,6 +45,7 @@ namespace Japensou.NuclearOption.VortexConventional
         private bool fqControlsReady;
         private Harmony harmony;
         private Harmony ef20gHooks;
+        private CinderSpear cinderSpear;
         private ConfigEntry<Fs20FlapMode> flapMode;
         private ConfigEntry<bool> sharedStock;
         private ConfigEntry<bool> tDiagnostics;
@@ -131,6 +134,10 @@ namespace Japensou.NuclearOption.VortexConventional
                 Logger.LogError("E/F-20G equipment hooks unavailable: " + error);
             }
             Fs20VariantAvailability.Install(harmony);
+            try { cinderSpear = new CinderSpear(harmony, Logger, transform); }
+            catch (Exception error) { Logger.LogError("Integrated CinderSpear hooks unavailable: " + error); }
+            try { Fs20QuadRack.Install(harmony, Logger, transform); }
+            catch (Exception error) { Logger.LogError("FS-20 quad rack hooks unavailable: " + error); }
             try
             {
                 Fq20FlightControl.Install(harmony);
@@ -307,6 +314,10 @@ namespace Japensou.NuclearOption.VortexConventional
                 }
             }
             catch (Exception error) { instance.Logger.LogError("E/F-20G registration failed: " + error); }
+            try { instance.cinderSpear?.Register(__0); }
+            catch (Exception error) { instance.Logger.LogError("Integrated CinderSpear registration failed: " + error); }
+            try { Fs20QuadRack.RegisterFamily(__0); }
+            catch (Exception error) { instance.Logger.LogError("FS-20 quad rack registration failed: " + error); }
         }
 
         private void RegisterNA(Encyclopedia encyclopedia)
