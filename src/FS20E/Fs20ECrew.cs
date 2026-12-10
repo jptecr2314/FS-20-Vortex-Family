@@ -91,7 +91,7 @@ public sealed class Fs20ECrew : MonoBehaviour
 
     void LateUpdate()
     {
-        if (showingFailure && owner && !GameManager.IsLocalAircraft(owner))
+        if (owner && CombatHUD.i && CombatHUD.i.aircraft != owner)
         {
             Unbind();
             return;

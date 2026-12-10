@@ -56,10 +56,10 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
     Airbrake brake;
     readonly float[] folds=new float[3];
     float nextDraw,nextField;
-    bool powered, showingFailure;
-    Material FailureMaterial => failureLens && (!datalinkPart || datalinkPart.IsDetached()) && GameAssets.i
-        ? GameAssets.i.BSOD : null;
-    internal Material PoweredFailureMaterial => powered && showingFailure ? FailureMaterial : null;
+    bool powered, confirmedNoseLoss;
+    Material failurePage;
+    bool ShowingFailure => failurePage;
+    internal Material PoweredFailureMaterial => failurePage;
     TMP_Text clock;
     public int Frames { get; private set; }
     public bool FixedLayout=>true;
@@ -323,7 +323,7 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
         }
 
         SetMaterial();
-        if (targetVisible && !showingFailure) ShowTargetViewport(tacticalScreen, TargetSensor(craft));
+        if (targetVisible && !ShowingFailure) ShowTargetViewport(tacticalScreen, TargetSensor(craft));
         nextDraw = 0;
     }
 
@@ -385,7 +385,7 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
         if (!panel || panel.craft != ___aircraft)
             return;
 
-        if (__0.enabled && __0.camMode != TargetCam.CamMode.landingMode)
+        if (__0.enabled && !panel.ShowingFailure && __0.camMode != TargetCam.CamMode.landingMode)
             panel.ShowTargetViewport(__instance, TargetSensor(___aircraft));
         else
             panel.CloseTargetViewport();
@@ -479,6 +479,9 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
         native.SetTextureScale("_EmissionMap", Vector2.one);
         native.SetTextureOffset("_EmissionMap", Vector2.zero);
         fields = FindObjectsOfType<Airbase>();
+        // Recover the physical part if the camera or its reference isn't available on rebind.
+        if (failureLens && !datalinkPart)
+            datalinkPart = owner.GetAllParts().FirstOrDefault(part => part && part.name == "nose");
         FindSensors();
         craft.onDisableUnit += Disabled;
         craft.onEject += StopPages;
@@ -548,7 +551,7 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
     void LateUpdate()
     {
         canvas?.Idle();
-        if (showingFailure && craft && !GameManager.IsLocalAircraft(craft))
+        if (craft && CombatHUD.i && CombatHUD.i.aircraft != craft)
         {
             StopPages();
             return;
@@ -559,16 +562,20 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
             return;
         }
         bool hasPower = craft.Ignition || (craft.GetPowerSupply()?.GetChargeKJ() ?? 0) > 1;
-        bool failed = FailureMaterial;
-        if (hasPower != powered || failed != showingFailure)
+        // A missing reference supplies no damage evidence. Keep a confirmed
+        // loss if the detached part is later removed from the scene.
+        if (datalinkPart)
+            confirmedNoseLoss = datalinkPart.IsDetached();
+        var page = hasPower && confirmedNoseLoss && failureLens && GameAssets.i ? GameAssets.i.BSOD : null;
+        if (hasPower != powered || page != failurePage)
         {
             powered = hasPower;
-            showingFailure = failed;
-            if (failed) SetSingleRender(false);
+            failurePage = page;
+            if (ShowingFailure) SetSingleRender(false);
             SetMaterial();
             nextDraw = 0;
         }
-        if (failed) return;
+        if (ShowingFailure) return;
 
         float now = Time.unscaledTime;
         if (now < nextDraw)
@@ -609,7 +616,7 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
     void StopPages()
     {
         enabled = false;
-        showingFailure = false;
+        failurePage = null;
         CloseTargetViewport();
         tacticalAtlas?.Dispose();
         tacticalAtlas = null;

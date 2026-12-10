@@ -2,7 +2,7 @@
 
 - Bundles the AAM-98i CinderSpear in the family DLL, preserving existing loadout keys.
 - Adds conformal quad racks for the CinderSpear, MMR-S3, AAM-29 Scythe and AAM-36 Scimitar on all eleven variants, with a separate fit for the T.
-- Shows the native datalink failure screen when the nose detaches on the E, EX and E/F-20G. The front MFDs retain the source aspect ratio.
+- Shows the native datalink failure screen after confirmed nose detachment on the E, EX and E/F-20G. The displays stay on their normal pages when the part reference is temporarily missing.
 
 # FS-20 Vortex Family 0.7.7
 
