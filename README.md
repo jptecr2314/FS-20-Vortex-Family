@@ -1,6 +1,6 @@
-# FS-20 Vortex Family 0.7.7.6
+# FS-20 Vortex Family 0.7.7.7
 
-**Startup update.** This release reduces the pause while Blueprinter loads the family. [Download the mod](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.7.7.6/FS-20-Vortex-Family.zip) or read the [release notes](RELEASE_NOTES.md).
+**Multiplayer fix.** If you got stuck on “Getting AuthTicket”, update the host and all clients to 0.7.7.7. The family checks your mods before connecting and waits for the game to finish authentication before exchanging compatibility messages. [Download the mod](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.7.7.7/FS-20-Vortex-Family.zip) or read the [release notes](RELEASE_NOTES.md).
 
 **[FS-20CHS 1:100 scale model](https://github.com/jptecr2314/FS-20-Vortex-Family/tree/fs20chs-print-kit)** · Free, non-commercial 3D printing kit with one-piece and split STLs, a flight stand, and BDF and PALA decals. Download it separately from the game mod.
 
@@ -50,7 +50,7 @@ Faction stock sharing is optional in F1 > FS-20 Vortex Family > Inventory, with 
 
 Host and every client need the **same complete package**, game version and compatible weapon mods. Mixed family builds and unmodded servers are unsupported. Native Steam/password/build authentication, host authority and native position/control/weapon/damage replication remain in use.
 
-The 0.7.4 admission fixes are retained. That version's native server/client tests ran on one PC; those historical results are not a new AHS/CHS two-PC acceptance. See QA.md for the scope of E integration testing and the earlier variants’ results.
+The host and each client compute a fresh compatibility signature for each connection attempt. Leave multiplayer settings at their defaults for matching installations. See [QA](QA.md) for the Steam join and reconnect tests and their limits.
 
 ## Building the source
 

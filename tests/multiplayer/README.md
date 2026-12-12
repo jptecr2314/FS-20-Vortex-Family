@@ -1,6 +1,8 @@
 # Multiplayer regression tests
 
-The FQ-20A candidate uses protocol 5 and 54-byte compatibility packets. Compile the policy tests with `Fs20VariantPolicy.cs` as well as `Fs20NetworkPolicy.cs`. `../variant-options/TestVariantPolicy.cs` covers all 512 nine-variant host selections and changed-mask acknowledgements. A separate native Steam session is needed to exercise discovery, admission and simulation together.
+The family uses protocol 5 and 54-byte compatibility packets. Compile the policy tests with `Fs20VariantPolicy.cs` as well as `Fs20NetworkPolicy.cs`. Recompute the complete signature once per connection attempt before starting transport. Each plugin GUID contributes to the signature even when several share one file.
+
+Mirage sends AuthSuccess before invoking the server admission callback. Wait for native authentication on both ends before exchanging compatibility packets. When profiling slow machines, check that there are no signature scans between transport connection and ticket completion. Test a second connection after returning to the main menu.
 
 `TestAssemblyFingerprint.cs` compiles alongside the production
 `src/Multiplayer/Fs20AssemblyFingerprint.cs`. Supply two different managed DLLs

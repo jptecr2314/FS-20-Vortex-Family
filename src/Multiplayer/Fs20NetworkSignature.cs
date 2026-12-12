@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -25,12 +26,19 @@ namespace Japensou.NuclearOption.VortexConventional
             text.Append("paint-catalog:").Append(Fs20PreparedLiveries.Signature()).Append("\n");
             using (var hash = SHA256.Create())
             {
+                // The family has multiple BepInEx identities in one DLL. Keep every GUID
+                // and version in the contract, but read each file once per attempt.
+                var files = new Dictionary<string, string>(StringComparer.Ordinal);
                 foreach (var plugin in Chainloader.PluginInfos.OrderBy(p => p.Key, StringComparer.Ordinal))
                 {
                     if (plugin.Value.Instance == null) throw new InvalidOperationException("FS-20 cannot inspect loaded plugin " + plugin.Key + ".");
                     var assembly = plugin.Value.Instance.GetType().Assembly;
                     text.Append(plugin.Key).Append(':').Append(plugin.Value.Metadata.Version).Append(':');
-                    text.Append(Fs20AssemblyFingerprint.Digest(assembly, plugin.Value.Location, "plugin " + plugin.Key, hash));
+                    var label = "plugin " + plugin.Key;
+                    var path = Fs20AssemblyFingerprint.Resolve(assembly, plugin.Value.Location, label);
+                    if (!files.TryGetValue(path, out var digest))
+                        files.Add(path, digest = Fs20AssemblyFingerprint.DigestFile(path, label, hash));
+                    text.Append(digest);
                     text.Append('\n');
                 }
                 var game = typeof(Aircraft).Assembly;

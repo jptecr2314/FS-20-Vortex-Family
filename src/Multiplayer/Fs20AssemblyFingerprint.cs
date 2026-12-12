@@ -34,7 +34,11 @@ namespace Japensou.NuclearOption.VortexConventional
 
         internal static string Digest(Assembly assembly, string registeredPath, string label, HashAlgorithm hash)
         {
-            string path = Resolve(assembly, registeredPath, label);
+            return DigestFile(Resolve(assembly, registeredPath, label), label, hash);
+        }
+
+        internal static string DigestFile(string path, string label, HashAlgorithm hash)
+        {
             try { using (var stream = File.OpenRead(path)) return Convert.ToBase64String(hash.ComputeHash(stream)); }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
             { throw new InvalidOperationException("FS-20 cannot read " + label + " for multiplayer compatibility: " + error.Message, error); }

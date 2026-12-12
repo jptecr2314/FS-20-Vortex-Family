@@ -1,19 +1,23 @@
-# FS-20 Vortex Family 0.7.7.6
+# FS-20 Vortex Family 0.7.7.7
 
-**Faster startup for all eleven variants.** This update addresses reports that Nuclear Option appeared to freeze while Blueprinter loaded the FS-20 family. It keeps the previous release's aircraft, liveries and cockpit display fixes.
+**This update fixes a timeout that could leave players stuck on “Getting AuthTicket” when joining a multiplayer session.** Update the host and every player to **0.7.7.7** before reconnecting. The default multiplayer settings work for matching installations.
 
 ## What changed
 
-- Fuselage cutouts now check nearby triangles and skip unnecessary work on panels outside the cut.
-- Wing vapor setup looks up just the strip of wing it needs. Repeated texture samples on the NA are reused.
-- The AHS and CHS start reading their geometry in the background. Unity still builds the aircraft on the main thread.
+- The client now checks installed mods once per connection attempt, down from four times. The server performs one check at startup instead of three.
+- The check finishes before the connection opens. Multiple plugin entries that share one DLL now read that file once per check.
+- The family waits for the game to complete Steam authentication before exchanging compatibility messages. Passwords, game build checks and matching mod requirements remain in effect.
 
-## What we measured
+All eleven variants, liveries and the faster startup introduced in 0.7.7.6 carry over.
 
-In an isolated Nuclear Option 0.34.6 profile with Blueprinter 2.1.2 and a NOMM-style installation, the longest pause between frames fell from **35.3 seconds to 4.9–5.0 seconds**. Blueprinter reported 36.0 seconds before the changes and 5.5–5.6 seconds afterward. These are measurements from the optimization candidate, not total game launch times. The reported crash was not reproduced on this machine.
+## Verification
+
+A Steam client joined a password-protected dedicated server, loaded the map, disconnected and rejoined. Under an artificial delay of 6.5 seconds per client check, 0.7.7.6 timed out. The fix completed the check before connecting and reached the map. The server and client ran on one PC. A session between two separate PCs remains unverified.
 
 ## Updating
 
-Download **FS-20-Vortex-Family.zip** for the playable mod. Keep only one installation active and use matching builds for multiplayer. The versioned source archive is for developers.
+Download **FS-20-Vortex-Family.zip** for the playable mod. Requires Nuclear Option **0.34.6**, BepInEx 5 and Blueprinter 2.1.1 or newer. Close the game before updating. Keep a single installation of the family and make sure the host and all clients use matching game and mod versions. If you use NOMM, update the existing entry once the catalog lists 0.7.7.7.
 
-If startup still hangs, please include your game version, mod list and the end of BepInEx/LogOutput.log in your report.
+The versioned source ZIP is for developers. SHA256SUMS.txt covers both archives.
+
+If you still get stuck, please report the step shown on screen, the game and mod versions on both sides, and the relevant lines from both BepInEx logs. Remove personal information before sharing.

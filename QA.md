@@ -1,3 +1,11 @@
+# FS-20 Vortex Family 0.7.7.7 validation
+
+The fix was tested against the published 0.7.7.6 ZIP with Nuclear Option 0.34.6, Blueprinter 2.1.2 and clean mod settings. A hidden dedicated server and a client on the same PC used Steam authentication and a server password.
+
+The initial fix candidate reached the map, disconnected and rejoined. The Getting AuthTicket stage took 400 and 334 ms, compared with 3,468 and 3,411 ms on 0.7.7.6. With 6.5 seconds of extra delay per client signature scan, 0.7.7.6 timed out waiting for the ticket. The candidate completed the scan before connecting and reached the map. Timings refer to this fixture. Separate PCs and internet latency remain unverified.
+
+The protocol checks cover matching and differing signatures, malformed packets, invalid acknowledgements, host settings and native rejection. File checks cover disk and memory-loaded assemblies.
+
 # FS-20 Vortex Family 0.7.7.6
 
 The local optimization candidate produced identical mesh inventories across all eleven aircraft (3,042 entries, including vertex, UV and triangle checks on 2,538 readable meshes). The AHS spawned in Free Flight - Heartland. The release is based on the public 0.7.7.5 commit, including its subsequent MFD fix. The following entries describe earlier tests.

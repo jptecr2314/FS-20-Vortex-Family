@@ -102,12 +102,16 @@ namespace FS20MultiplayerBench
             var hello=Activator.CreateInstance(P("Fs20CompatibilityMessage"));
             Set(hello,"Protocol",P("Fs20NetworkPolicy").GetField("Protocol",All).GetRawConstantValue());Set(hello,"Phase",(byte)0);
             Set(hello,"Digest",clientDigest);Set(hello,"Nonce",new byte[16]);
-            clientWire.SendReliable(Pack(hello.GetType(),hello),0,Pack(hello.GetType(),hello).Length);
             var before=(UniTask<bool>)Call("Fs20Multiplayer","WaitForCompatibility",serverPeer,CancellationToken.None);
             Check(before.Status.IsCompleted()&&!before.GetAwaiter().GetResult(),"Compatibility must not admit an unauthenticated peer");
             var peer=Call("Fs20Multiplayer","Peer",serverPeer);
             Check(!(bool)peer.GetType().GetProperty("OfferSent",All).GetValue(peer),"No host policy before native result");
-            if(nativeSuccess){serverPeer.SetAuthentication(new PlayerAuthentication(null,"Fixture only"),false);clientPeer.SetAuthentication(new PlayerAuthentication(null,"Fixture only"),false);}
+            if(nativeSuccess){
+                serverPeer.SetAuthentication(new PlayerAuthentication(null,"Fixture only"),false);
+                clientPeer.SetAuthentication(new PlayerAuthentication(null,"Fixture only"),false);
+                var packet=Pack(hello.GetType(),hello);
+                clientWire.SendReliable(packet,0,packet.Length);
+            }
             var pending=(UniTask<bool>)Call("Fs20Multiplayer","WaitForCompatibility",serverPeer,CancellationToken.None);
             Check(pending.Status.IsCompleted(),"Matching/mismatched handshake should complete through native handlers");
             var result=pending.GetAwaiter().GetResult();

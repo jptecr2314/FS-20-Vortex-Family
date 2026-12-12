@@ -1,3 +1,7 @@
+# FS-20 Vortex Family 0.7.7.7
+
+Fixed a multiplayer timeout during “Getting AuthTicket” on slower installations. The family now checks files once per connection attempt, before transport starts. Compatibility messages wait for native authentication. Hosts and clients must update together.
+
 # FS-20 Vortex Family 0.7.7.6
 
 Reduced startup stalls by indexing fuselage and vapor geometry, reusing texture samples and preparing stabilator data in the background.
