@@ -1,0 +1,70 @@
+FS-20CHS   /   1:100 DISPLAY MODEL
+Airframe v4   |   Decals R3   |   Creality K1C   |   0.4 mm nozzle   |   PLA
+Length 148.57 mm   |   Wingspan 113.52 mm
+
+CHOOSE ONE BUILD
+
+For the five-section model on its stand, print these two files separately.
+  01-Split/Flight-Plate.stl
+  03-Stand/Flight-Stand.stl
+Estimated total for this option is 60.48 g of PLA and 6 h 14 min.
+
+Other options
+  Five sections, no stand     01-Split/Standard-Plate.stl
+  One piece, on stand         02-One-Piece/Flight.stl plus the stand above
+  One piece, no stand         02-One-Piece/Standard.stl
+
+Each split plate includes a nose, center, tail, two wings, four pins and
+four keys. Use 04-Spare-Parts only for replacements or individual prints.
+Choose one center. The flight center has a rectangular stand socket between
+the doors. For individual prints, make four copies each of the pin and key.
+
+SLICE AND PRINT
+
+Import in millimeters at 100% and keep the supplied orientation. Import each
+split plate as a single STL to preserve spacing. Slice the stand separately.
+Select your K1C profile and the temperatures specified for your PLA.
+
+CuraEngine 5.13 simulation settings
+  Build volume        220 x 220 x 250 mm
+  Layers              0.16 mm with a 0.20 mm first layer
+  Line width          0.42 mm
+  Walls               3 with 5 top and 5 bottom layers
+  Infill              15% grid
+  Outer wall speed    35 mm/s
+  Brim                4 mm outside
+  Aircraft support    From build plate only, 53 degrees
+  Split plates        Minimum support area of 16 square mm
+  Display stand       No supports
+
+See 06-Slicing for per-file estimates and a first-layer preview. Dark blue
+indicates brim, turquoise indicates the part and orange indicates support.
+The simulation used a manually defined volume and PLA density of 1.24 g/cm3.
+It generated brim lines inside some holes. Check your preview and clear the
+holes before assembly. No printer commands are included. The fit, adhesion
+and stand stability have not been physically tested.
+
+ASSEMBLE
+
+1. With the nose at the left of the front row, the left wing is at the back
+   left of the plate. Label the wings before removal. Smooth panels face down
+   and the more sharply swept edge faces the nose.
+2. Remove the brim and supports. Dry-fit all parts. Two 3 mm pins at each
+   end of the center fit the 3.5 mm holes in the nose and tail joints.
+3. Fit two keys per wing. The 4.2 mm dimension crosses the joint, 6 mm runs
+   along the wing root and 1.5 mm is the thickness. Seat each key halfway
+   into each part. Bond the flat faces with PLA-compatible adhesive.
+4. Let the joints cure. Test the stand with its name facing the nose, then
+   remove it while applying the finish. Keep the socket clear. Attach the
+   stand after finishing and secure it if needed.
+
+APPLY THE DECALS
+
+Open 05-Decals-R3/CHS-100-Guide.pdf. Print CHS-100-Test-Fit.pdf on plain A4
+at actual size. Disable scaling and measure the 50 mm bar. Test the paper
+pieces before printing either BDF Hex or PALA Desert on white waterslide
+paper. Each sheet has 26 pieces. Do not mirror the underside.
+
+The lower wings follow the standard FS-20B finish, adapted to the wider CHS
+wings. The lower stabilizers match the gray control surfaces. The images
+and comparison in 07-Reference are for viewing only.
