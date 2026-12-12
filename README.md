@@ -1,5 +1,7 @@
 # FS-20CHS | 1:100 scale model
 
+Free, non-commercial download for the Nuclear Option community. This standalone display kit is separate from the game mod.
+
 **[Download the complete kit (32.3 MB)](https://github.com/jptecr2314/FS-20-Vortex-Family/raw/refs/heads/fs20chs-print-kit/FS-20CHS-100-Complete-Kit-v4-R3.zip)** · [Printing and assembly](00-START-HERE.txt) · [SHA-256](SHA256SUMS.txt) · [Game mod](https://github.com/jptecr2314/FS-20-Vortex-Family/tree/main)
 
 Build the CHS as a one-piece model or assemble five separate sections. Both versions come with a choice of a smooth belly or a socket for the angled display stand. The finished model measures **148.57 mm long** and **113.52 mm across the wings**.
