@@ -2,6 +2,8 @@
 
 **Startup update.** This release reduces the pause while Blueprinter loads the family. [Download the mod](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.7.7.6/FS-20-Vortex-Family.zip) or read the [release notes](RELEASE_NOTES.md).
 
+**[FS-20CHS 1:100 scale model](https://github.com/jptecr2314/FS-20-Vortex-Family/tree/fs20chs-print-kit)** · Free, non-commercial 3D printing kit with one-piece and split STLs, a flight stand, and BDF and PALA decals. Download it separately from the game mod.
+
 Open the FS-20 tile in the aircraft selector to choose from eleven variants. The FQ-20A is an uncrewed FS-20A with the original canopy and ejection seat. A compact articulated camera mounts to the seat's headrest and tracks the local view. Pitch uses a rate command independent of G load. The airframe remains subject to native damage and part separation.
 
 Use the game's Eject command to leave the FQ-20A and return to the map, including during a control-link interruption. The canopy and camera stay attached. In offline play or when flying as the host, the game's AI keeps an intact FQ-20A airborne after you leave. An aircraft with damage is abandoned in flight. A parked aircraft at a nearby friendly airbase returns to inventory.
