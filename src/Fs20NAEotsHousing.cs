@@ -22,7 +22,10 @@ namespace Japensou.NuclearOption.VortexConventional
                 }
                 UnityEngine.Object.DestroyImmediate(mesh);
             }
+            var sampled=new System.Collections.Generic.Dictionary<Vector2,(float y,Vector2 uv)>();
             (float y,Vector2 uv) SkinAt(float x,float z) {
+                var point=new Vector2(x,z);
+                if(sampled.TryGetValue(point,out var cached))return cached;
                 float best=float.PositiveInfinity,y=0;Vector2 uv=default;
                 foreach(var s in surfaces)for(int k=0;k<s.ids.Length;k+=3) {
                     int ia=s.ids[k],ib=s.ids[k+1],ic=s.ids[k+2];var a=s.p[ia];var b=s.p[ib];var c=s.p[ic];
@@ -33,7 +36,7 @@ namespace Japensou.NuclearOption.VortexConventional
                     float height=u*a.y+v*b.y+(1-u-v)*c.y,score=Mathf.Abs(height+1.33f);if(score>=best)continue;
                     best=score;y=height;if(s.uv.Length==s.p.Length)uv=u*s.uv[ia]+v*s.uv[ib]+(1-u-v)*s.uv[ic];
                 }
-                if(float.IsInfinity(best))throw new InvalidOperationException("EOTS has no belly skin support.");return (y,uv);
+                if(float.IsInfinity(best))throw new InvalidOperationException("EOTS has no belly skin support.");return sampled[point]=(y,uv);
             }
             // Recess every component against the same local belly contour.
             Vector3 LowProfile(Vector3 p){float y=SkinAt(p.x,p.z).y;return new Vector3(p.x,y+(p.y-y)*.40f,p.z);}

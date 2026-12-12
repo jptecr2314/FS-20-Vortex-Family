@@ -85,13 +85,26 @@ namespace Japensou.NuclearOption.VortexConventional
                 indices.AddRange(layer.Surfaces[0].triangles.Select(i=>i+offset));
             }
             var skin=vertices.ToArray();var triangles=indices.ToArray();
+            // Keep the original Slice math, but skip triangles outside the sampled strip.
+            if(skin.Length==0)return;
+            const int count=128;
+            float lower=skin.Min(v=>v.z), upper=skin.Max(v=>v.z);
+            int Strip(float p)=>Mathf.Clamp((int)(Mathf.InverseLerp(lower,upper,p)*count),0,count-1);
+            var groups=Enumerable.Range(0,count).Select(_=>new List<int>()).ToArray();
+            for(int j=0;j<triangles.Length;j+=3){
+                int a=triangles[j],b=triangles[j+1],c=triangles[j+2];
+                int sa=Strip(skin[a].z),sb=Strip(skin[b].z),sc=Strip(skin[c].z);
+                int first=Math.Min(sa,Math.Min(sb,sc)),last=Math.Max(sa,Math.Max(sb,sc));
+                for(int k=first;k<=last;k++){groups[k].Add(a);groups[k].Add(b);groups[k].Add(c);}
+            }
+            var bins=groups.Select(g=>g.ToArray()).ToArray();
             foreach(var layer in wing){
                 float length=0f;
                 foreach(var shape in layer.SheetShapes){
                     var map=shape.VolumeSkin;var pixels=map.GetPixels();
                     for(int x=0;x<map.width;x++){
                         float px=Mathf.Lerp(shape.VolumeMin.x,shape.VolumeMax.x,(x+.5f)/map.width);
-                        var spans=Fs20TVaporPath.Slice(skin,triangles,px);if(spans.Count==0)continue;
+                        var spans=Fs20TVaporPath.Slice(skin,bins[Strip(px)],px);if(spans.Count==0)continue;
                         float front=spans.Max(s=>s.Max),rear=spans.Min(s=>s.Min);length=Mathf.Max(length,front-rear);
                         for(int z=0;z<map.height;z++){
                             float pz=Mathf.Lerp(shape.VolumeMin.z,shape.VolumeMax.z,(z+.5f)/map.height);

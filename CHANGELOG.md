@@ -1,3 +1,7 @@
+# FS-20 Vortex Family 0.7.7.6
+
+Reduced startup stalls by indexing fuselage and vapor geometry, reusing texture samples and preparing stabilator data in the background.
+
 # FS-20 Vortex Family 0.7.7.5
 
 - Bundles the AAM-98i CinderSpear in the family DLL, preserving existing loadout keys.

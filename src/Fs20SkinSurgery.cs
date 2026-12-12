@@ -60,10 +60,41 @@ namespace Japensou.NuclearOption.VortexConventional
                 }
                 Panels = new Fs20PanelUv(paint.ToArray());
             }
+            internal FloorGrid IndexFloor() => new FloorGrid(triangles);
+        }
+
+        // Short-lived per cut. Boundary cells include all out-of-range queries.
+        // Keep the original triangle order and exact barycentric test.
+        internal sealed class FloorGrid
+        {
+            private const int Width=48, Height=96;
+            private readonly List<Vector3[]>[] buckets=new List<Vector3[]>[Width*Height];
+            private static int X(float x) => Mathf.Clamp(Mathf.FloorToInt((x+1.2f)*20f),0,Width-1);
+            private static int Z(float z) => Mathf.Clamp(Mathf.FloorToInt((z+3.7f)*16f),0,Height-1);
+            internal FloorGrid(IEnumerable<Vector3[]> triangles)
+            {
+                foreach(var p in triangles)
+                {
+                    var lo=Vector3.Min(p[0],Vector3.Min(p[1],p[2]));
+                    var hi=Vector3.Max(p[0],Vector3.Max(p[1],p[2]));
+                    // Enclose the tolerance of the narrow phase, including long triangles.
+                    float pad=.0001f*(1f+hi.x-lo.x+hi.z-lo.z);
+                    int x0=X(lo.x-pad), x1=X(hi.x+pad), z0=Z(lo.z-pad), z1=Z(hi.z+pad);
+                    for(int row=z0;row<=z1;row++)
+                    for(int col=x0;col<=x1;col++)
+                    {
+                        int index=row*Width+col;
+                        if(buckets[index]==null)buckets[index]=new List<Vector3[]>();
+                        buckets[index].Add(p);
+                    }
+                }
+            }
             internal float Floor(float x, float z)
             {
                 float result = float.PositiveInfinity;
-                foreach (var p in triangles)
+                var candidates=buckets[Z(z)*Width+X(x)];
+                if(candidates==null)return result;
+                foreach (var p in candidates)
                 {
                     var a = p[0]; var b = p[1]; var c = p[2];
                     float d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
@@ -126,11 +157,22 @@ namespace Japensou.NuclearOption.VortexConventional
                     var inside = part;
                     foreach (var plane in volumes[d])
                     {
+                        // Whole polygons on one side need no interpolated vertices or list copies.
+                        bool positive=false,negative=false;
+                        foreach(var vertex in inside)
+                        {
+                            var p=vertex.P;
+                            if(Vector4.Dot(plane,new Vector4(p.x,p.y,p.z,1))>=0)positive=true;
+                            else negative=true;
+                            if(positive&&negative)break;
+                        }
+                        if(!negative)continue;
+                        if(!positive){next.Add(inside);inside=null;break;}
                         List<V> keep, cut;Fs20HookBayGeometry.Split(inside, Matrix4x4.identity, plane, out keep, out cut);
                         if (cut.Count >= 3) next.Add(cut);
                         inside = keep;if (inside.Count < 3) break;
                     }
-                    if (inside.Count >= 3) result.Inside[d].Add(inside);
+                    if (inside!=null && inside.Count >= 3) result.Inside[d].Add(inside);
                 }
                 result.Outside = next;
             }
@@ -158,7 +200,7 @@ namespace Japensou.NuclearOption.VortexConventional
         }
         internal static void Cut(Transform root, IEnumerable<Transform> branches, IList<Door> doors, bool removeBayFrames, Vector4[][] frameVolumes = null)
         {
-            var floor = Reference(root);
+            var floor = Reference(root).IndexFloor();
             var portals = doors.Select(d => d.Planes).ToArray();
             var frames = new List<Vector4[]>();
             if (removeBayFrames)
@@ -195,7 +237,10 @@ namespace Japensou.NuclearOption.VortexConventional
                     {
                         var poly = new List<V> { outside.Read(indices[i]), outside.Read(indices[i + 1]), outside.Read(indices[i + 2]) };
                         var center = (poly[0].P + poly[1].P + poly[2].P) / 3f;
-                        float depth = Mathf.Abs(center.y - floor.Floor(center.x, center.z));
+                        // PartitionGeometry only reads depth for lower skin faces.
+                        float depth = skin && center.y < -.545f
+                            ? Mathf.Abs(center.y - floor.Floor(center.x, center.z))
+                            : float.PositiveInfinity;
                         var partition = PartitionGeometry(poly, depth, skin, frame, lowDetail, retiredDoor != null, portals, frameCuts);
                         for (int d = 0; d < doors.Count; d++)
                         {

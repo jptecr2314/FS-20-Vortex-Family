@@ -1,3 +1,7 @@
+# FS-20 Vortex Family 0.7.7.6
+
+The local optimization candidate produced identical mesh inventories across all eleven aircraft (3,042 entries, including vertex, UV and triangle checks on 2,538 readable meshes). The AHS spawned in Free Flight - Heartland. The release is based on the public 0.7.7.5 commit, including its subsequent MFD fix. The following entries describe earlier tests.
+
 # FS-20 Vortex Family 0.7.7.5 validation
 
 The CinderSpear integration was exercised offline on the eleven variants, covering 44 aircraft-and-rack combinations. Checks covered selector entries, saved loadouts, release from both pylons, rearm and the T's landing gear clearance. Separate offline runs checked compatibility with the standalone 0.3.7, the transition from datalink to infrared guidance, and the nose-detachment display on the E, EX and E/F-20G.

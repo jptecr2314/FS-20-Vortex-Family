@@ -20,7 +20,7 @@ namespace Japensou.NuclearOption.VortexConventional
     public sealed class VortexConventionalPlugin : BaseUnityPlugin
     {
         private const string PluginId = Fs20IdentityMigration.Id;
-        internal const string ReleaseVersion = "0.7.7.5";
+        internal const string ReleaseVersion = "0.7.7.6";
         private const string StockKey = "SmallFighter1";
         private const string VariantKey = "JP_FS20_CTOL";
         private const int PrefabHash = 0x6A20C701;
@@ -144,6 +144,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 fqControlsReady = true;
             }
             catch (Exception error) { Logger.LogError("FQ-20A flight control unavailable: " + error); }
+            Fs20CHSGeometry.PrepareGeometry();
             harmony.Patch(apply, postfix: new HarmonyMethod(typeof(VortexConventionalPlugin), nameof(AfterBlueprinter)) { priority = Priority.Last });
             harmony.Patch(hangarAwake, postfix: new HarmonyMethod(typeof(VortexConventionalPlugin), nameof(AfterHangarAwake)));
             harmony.PatchAll(typeof(Fs20FlightController.FlightSample));

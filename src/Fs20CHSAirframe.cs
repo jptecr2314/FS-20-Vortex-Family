@@ -202,9 +202,25 @@ namespace Japensou.NuclearOption.VortexConventional
             var group=target.gameObject.AddComponent<LODGroup>();group.SetLODs(new[]{new LOD(.1f,new[]{renderers[0]}),new LOD(.035f,new[]{renderers[1]}),new LOD(.003f,new[]{renderers[2]})});group.RecalculateBounds();
             Disintegrate(owner,target.gameObject);foreach(var renderer in renderers)Disintegrate(owner,renderer.gameObject);return (MeshRenderer)renderers[0];
         }
+        // Only embedded streams and plain structs on a worker. Scene construction stays on Unity.
+        private static System.Threading.Tasks.Task<Asset> chs, ahs;
+        internal static void PrepareGeometry()
+        {
+            chs=System.Threading.Tasks.Task.Run(()=>ReadGeometry("Fs20CHS.json"));
+            ahs=System.Threading.Tasks.Task.Run(()=>ReadGeometry("Fs20AHS.json"));
+        }
+        private static Asset ReadGeometry(string resource)
+        {
+            using(var s=typeof(Fs20CHSGeometry).Assembly.GetManifestResourceStream(resource))
+            using(var r=new StreamReader(s??throw new InvalidOperationException("Missing horizontal stabilator geometry: "+resource)))
+            using(var json=new Newtonsoft.Json.JsonTextReader(r))
+                return Newtonsoft.Json.JsonSerializer.CreateDefault().Deserialize<Asset>(json);
+        }
         internal static float Apply(Transform root, string resource="Fs20CHS.json", string tag="CHS")
         {
-            Asset asset;using(var s=typeof(Fs20CHSGeometry).Assembly.GetManifestResourceStream(resource))using(var r=new StreamReader(s??throw new InvalidOperationException("Missing horizontal stabilator geometry: "+resource)))asset=Newtonsoft.Json.JsonConvert.DeserializeObject<Asset>(r.ReadToEnd());
+            var pending=resource=="Fs20CHS.json"?System.Threading.Interlocked.Exchange(ref chs,null):
+                resource=="Fs20AHS.json"?System.Threading.Interlocked.Exchange(ref ahs,null):null;
+            var asset=pending==null?ReadGeometry(resource):pending.GetAwaiter().GetResult();
             if(asset.pieces==null||asset.pieces.Length!=10||asset.sourceSha256!="41be7954e8780c3bc89525da7e9d700a96447e08509e55dd3d3007380ce09749")throw new InvalidOperationException("Unreviewed HS geometry "+resource+": pieces="+(asset.pieces==null?"null":asset.pieces.Length.ToString())+", source="+asset.sourceSha256);
             if(asset.nativeDamageSchema!=1||asset.pieces.Any(p=>p.states.Length!=1))throw new InvalidOperationException("Native HS skin resource required");
             var donor=root.GetComponentsInChildren<AeroPart>(true).First(p=>p.name=="elevator_L");
