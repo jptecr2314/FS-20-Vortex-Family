@@ -46,17 +46,21 @@ namespace Japensou.NuclearOption.VortexConventional
                 }
             }
         }
+        internal static string TemplateKey(string key)
+        {
+            if((key==Fs20AHSAirframe.Key || key==Fs20CHSAirframe.Key) && Fs20TVapor.HasTemplate(key))return key;
+            if(key==Fs20AirframeA.Key || key==Fs20AHSAirframe.Key || key==Fq20Airframe.Key)return Fs20AirframeA.Key;
+            if(key==CKey || key==Fs20CHSAirframe.Key)return CKey;
+            if(key==Fs20TAirframe.Key || key==Fs20NAAirframe.Key || key==Fs20EPlugin.ExKey)return key;
+            return key!=null && Fs20EPlugin.IsEFamily(key) ? Fs20EPlugin.Key : null;
+        }
         internal static string Family(Aircraft aircraft)
         {
             if(aircraft==null)return null;
             string key=aircraft.definition==null?null:aircraft.definition.jsonKey;
-            if(key==CKey || key==Fs20TAirframe.Key || key==Fs20NAAirframe.Key || key==Fs20EPlugin.Key)return key;
-            if(key==Fs20CHSAirframe.Key)return CKey;
-            if(Fs20EPlugin.IsEFamily(key))return Fs20EPlugin.Key;
-            string name=aircraft.name.Replace("(Clone)","");
-            if(name==Fs20CHSAirframe.Key)return CKey;
-            if(Fs20EPlugin.IsEFamily(name))return Fs20EPlugin.Key;
-            return name==CKey || name==Fs20TAirframe.Key || name==Fs20NAAirframe.Key || name==Fs20EPlugin.Key ? name : null;
+            var family=TemplateKey(key);
+            if(string.IsNullOrEmpty(key))family=TemplateKey(aircraft.name.Replace("(Clone)",""));
+            return family!=null && Fs20TVapor.HasTemplate(family) ? family : null;
         }
         private static Fs20TVapor Resolve(VaporEffect effect,Aircraft aircraft)
         {
@@ -101,14 +105,16 @@ namespace Japensou.NuclearOption.VortexConventional
             foreach(var emitter in (VaporEmitter[])Emitters.GetValue(effect))
             {
                 if(emitter.particles==null || emitter.particles.name.IndexOf("wingtip",StringComparison.OrdinalIgnoreCase)<0)continue;
-                var main=emitter.particles.main;main.startSizeMultiplier*=.7f;main.cullingMode=ParticleSystemCullingMode.AlwaysSimulate;
+                bool inherited=emitter.emitTransforms.Any(t=>t && t.name=="FS20 vapor tip origin");
+                var main=emitter.particles.main;if(!inherited)main.startSizeMultiplier*=.7f;main.cullingMode=ParticleSystemCullingMode.AlwaysSimulate;
                 main.maxParticles=128;
                 var emission=emitter.particles.emission;emission.enabled=false;
                 for(int i=0;i<emitter.emitTransforms.Length;i++)
                 {
                     var origin=emitter.emitTransforms[i];var owner=origin.GetComponentInParent<UnitPart>(true);
                     if(owner==null)throw new InvalidOperationException("FS-20 tip trail has no structural owner.");
-                    var target=new GameObject("FS20 vapor tip origin").transform;target.SetParent(owner.transform,false);target.position=origin.position;
+                    var target=origin.name=="FS20 vapor tip origin" ? origin : new GameObject("FS20 vapor tip origin").transform;
+                    target.SetParent(owner.transform,false);target.position=origin.position;
                     var filter=owner.GetComponent<MeshFilter>();
                     if(filter!=null && filter.sharedMesh!=null)
                     {

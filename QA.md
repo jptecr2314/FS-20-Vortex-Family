@@ -1,3 +1,13 @@
+# FS-20 Vortex Family 0.7.7.8 validation
+
+The offline development build ran two short formation flights in Nuclear Option 0.34.6. All ten mod variants flew together. Both sides of the forward fuselage showed mist on every variant during the pull. The two runs showed 258 and 260 of 262 regions active at the sampled peak. All monitored surface layers cleared after unloading. The stock FS-20B retained its five native vapor renderers.
+
+Separate flights checked the C, AHS, CHS and E. Both stabilators on each HS variant responded to local incidence. During a roll, only one canard on the E showed mist at the sampled instant. Four EX and two NA split surfaces used their upper leaves.
+
+Across 94 frames with a physics step and all ten aircraft emitting, the vapor controllers took a combined median of 1.59 ms and a 95th percentile of 1.91 ms. The median difference between 96 paired renders with the effect visible and hidden was 0.78 ms at 1080p. Synchronous capture adds measurement noise. These results describe the test scene and do not predict FPS on another machine.
+
+The numerical checks covered 12,006 pressure samples and 864 droplet transport cases. The multiplayer surface packet test passed 70 checks. The general compatibility test executable was blocked by Windows Application Control. The previous version's Steam join tests below are historical. Multiplayer flight between separate PCs remains unverified.
+
 # FS-20 Vortex Family 0.7.7.7 validation
 
 The fix was tested against the published 0.7.7.6 ZIP with Nuclear Option 0.34.6, Blueprinter 2.1.2 and clean mod settings. A hidden dedicated server and a client on the same PC used Steam authentication and a server password.

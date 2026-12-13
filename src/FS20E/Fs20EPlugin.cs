@@ -107,8 +107,8 @@ public static class Fs20EPlugin
             Fs20ESystems.FitCanopyCollider(prefab.transform);
             definition.aircraftInfo.emptyWeight += Fs20ENativeCanard.Bind(aircraft);
             Fs20EFlightProfile.Apply(aircraft, definition, donor, ex);
-            Fs20EVapor.Apply(aircraft);
             if (ex) FitSplitFlaperons(prefab.transform);
+            Fs20EVapor.Apply(aircraft);
             Fs20ENetwork.Configure(aircraft);
             Fs20ESystems.BindPropulsionColliders(prefab.transform);
             Fs20EPresentation.Apply(definition);

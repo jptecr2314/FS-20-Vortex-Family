@@ -20,7 +20,7 @@ namespace Japensou.NuclearOption.VortexConventional
     public sealed class VortexConventionalPlugin : BaseUnityPlugin
     {
         private const string PluginId = Fs20IdentityMigration.Id;
-        internal const string ReleaseVersion = "0.7.7.7";
+        internal const string ReleaseVersion = "0.7.7.8";
         private const string StockKey = "SmallFighter1";
         private const string VariantKey = "JP_FS20_CTOL";
         private const int PrefabHash = 0x6A20C701;
@@ -89,7 +89,7 @@ namespace Japensou.NuclearOption.VortexConventional
             naPaint.SettingChanged+=(sender,args)=>{Fs20NANightPaint.Scheme=naPaint.Value;foreach(var paint in Resources.FindObjectsOfTypeAll<Fs20NANightPaint>())paint.Queue();};
             flapMode = Config.Bind("FS-20C", "Flap mode", Fs20FlapMode.Auto, "Auto schedules takeoff, approach and combat flaps. Other modes override the schedule; high-speed retraction stays active.");
             vaporHumidity=Config.Bind("Vapor", "Assumed relative humidity percent",85f,
-                new ConfigDescription("Ambient humidity for FS-20C/T condensation. The game exposes no humidity measurement; ISA temperature and this explicit assumption are used with native aerodynamic forces. Does not change flight physics.",new AcceptableValueRange<float>(0f,100f)));
+                new ConfigDescription("Assumed relative humidity for condensation on the ten mod variants. Lower values produce less mist. Local humidity is unavailable in game. The stock FS-20B and flight physics are unchanged.",new AcceptableValueRange<float>(0f,100f)));
             fuelEfficiency = Config.Bind("Fuel", "Engine efficiency percent", 100,
                 new ConfigDescription("Applies to all mod variants. 100% uses native variant rates, 50% doubles fuel burn, 200% halves it. Includes afterburner. Use the same setting in multiplayer.", new AcceptableValueRange<int>(25, 200)));
             for (int i = 0; i < Fs20VariantPolicy.Keys.Length; i++)
@@ -461,7 +461,7 @@ namespace Japensou.NuclearOption.VortexConventional
             try
             {
                 if(extendedWing)Fs20TVapor.InstallConventional(definition.unitPrefab.transform);
-                else Fs20ManeuverVapor.Install(definition.unitPrefab.transform,false);
+                else Fs20ManeuverVapor.Install(definition.unitPrefab.transform);
                 Logger.LogInfo(definition.code + " maneuver vapor configured; native lifecycle driver for C, structural owners bound.");
             }
             catch (Exception error)

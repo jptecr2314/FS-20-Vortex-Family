@@ -22,7 +22,10 @@ namespace Japensou.NuclearOption.VortexConventional
                     throw new InvalidOperationException("FS20 moving trailing skin missing: "+control.name);
                 var attached=(UnitPart)Fs20Tuning.Field(typeof(ControlSurface),"attachedSurface").GetValue(control);
                 var owner=attached as AeroPart ?? control.GetComponentInParent<AeroPart>(true);
-                AddRearSkin(root,result,owner,visible.transform,material,donor,"trailing",true);
+                // EX and NA open the upper leaf independently of the main
+                // actuator. The lower leaf must never collect dorsal mist.
+                Transform top=visible.transform.Find("FS20EX split upper") ?? visible.transform.Find("FS20NA split upper");
+                AddRearSkin(root,result,owner,top ? top : visible.transform,material,donor,"trailing",true);
             }
             if(result.Count(l=>l.Role=="trailing")!=4)throw new InvalidOperationException("FS20 expected four moving trailing surfaces.");
         }
@@ -70,7 +73,7 @@ namespace Japensou.NuclearOption.VortexConventional
             layer.FlowExit=result[layer.UpstreamIndex].Frame.InverseTransformPoint(root.TransformPoint(exit));
         }
 
-        private static void FitWingChords(Transform root,List<Layer> layers)
+        internal static void FitWingChords(Transform root,List<Layer> layers,bool flowSkin=false)
         {
             // A single planform coordinate across front/rear pieces prevents a
             // new leading-edge suction peak at every hinge or ownership boundary.
@@ -112,6 +115,10 @@ namespace Japensou.NuclearOption.VortexConventional
                         }
                     }
                     map.SetPixels(pixels);map.Apply(false,false);
+                    if(flowSkin && shape==layer.SheetShapes[0]){
+                        bool wake=layer.Role=="wing";
+                        Fs20VaporSheet.BakeFlowSkin(shape,pixels,wake);
+                    }
                 }
                 layer.FlowLength=Mathf.Max(.01f,length);
             }
@@ -128,10 +135,13 @@ namespace Japensou.NuclearOption.VortexConventional
             var sourceUp=source.Frame.TransformDirection(source.SheetShapes[0].GridToFrame.MultiplyVector(Vector3.up)).normalized;
             float alignment=Mathf.SmoothStep(0f,1f,Mathf.Clamp01(Vector3.Dot(up,sourceUp)));
             float retention=alignment*Mathf.Exp(-gap/(Mathf.Max(1f,flow.magnitude)*.06f));
+            // The panels share the original wing chord. Allow the last
+            // portion to evaporate instead of copying the front peak in full.
+            retention*=layer.Role=="trailing"?.76f:.88f;
             float peak=0f;
             for(int station=0;station<layer.Profile.Length;station++){
-                float water=-Mathf.Log(Mathf.Max(.0001f,1f-source.Profile[station]))/(750f*.6f);
-                float carried=1f-Mathf.Exp(-750f*.6f*water*retention);
+                float depth=-Mathf.Log(Mathf.Max(.0001f,1f-source.Profile[station]));
+                float carried=1f-Mathf.Exp(-depth*retention);
                 layer.Profile[station]=Mathf.Max(layer.Profile[station],carried);peak=Mathf.Max(peak,layer.Profile[station]);
             }
             return peak;

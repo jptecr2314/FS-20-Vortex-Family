@@ -11,24 +11,27 @@ namespace Japensou.NuclearOption.VortexConventional
 
         internal static float Target(float speed, float density, float alpha, float normalG, float radarAlt, float detail)
         {
-            float eas = speed * (float)Math.Sqrt(Math.Max(0, density) / 1.225f);
-            float speedGate = Smooth((eas - 65f) / 55f);
-            float airborne = Smooth((radarAlt - 3f) / 5f);
-            float aoa = Smooth((alpha - 5f) / 14f);
-            float load = Smooth((normalG - 1.5f) / 6.5f);
+            float maneuver = Fs20TVaporEnvelope.Maneuver(speed, density, radarAlt, alpha, normalG);
+            if (maneuver <= 0f || !Fs20TVaporEnvelope.Finite(detail)) return 0f;
             float air = (float)Math.Pow(Math.Max(0, Math.Min(1, density / 1.225f)), .65);
-            return speedGate * airborne * air * Smooth((detail - .4f) / .35f) * Math.Max(aoa, load);
+            return maneuver * air * Smooth((detail - .4f) / .35f);
         }
 
-        internal void Step(float speed, float density, float alpha, float normalG, float radarAlt, float detail, float rollRate, float dt)
+        internal void Step(float speed, float density, float alpha, float normalG, float radarAlt, float detail, float rollRate, float dt, float threshold = 0f)
         {
             float target = Target(speed, density, alpha, normalG, radarAlt, detail);
+            // Blend around the donor's onset instead of firing at full intensity
+            // on a single high-G sample. Keep the sign for upper-surface mist.
+            if (threshold > 0f)
+                target *= Smooth((alpha - .75f * threshold) / (.5f * threshold));
             float step = Math.Max(0, Math.Min(.1f, dt)) * (target > Strength ? 4f : 5f);
             Strength += Math.Max(-step, Math.Min(step, target - Strength));
             float bank = Math.Max(-1, Math.Min(1, rollRate / 3f)) * .18f;
             Left = Math.Max(0, Math.Min(1, Strength * (1 + bank)));
             Right = Math.Max(0, Math.Min(1, Strength * (1 - bank)));
         }
+
+        internal void Reset() => Strength = Left = Right = 0f;
 
         private static float Smooth(float x)
         {

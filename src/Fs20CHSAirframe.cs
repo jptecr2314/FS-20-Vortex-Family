@@ -31,6 +31,8 @@ namespace Japensou.NuclearOption.VortexConventional
                 if (aircraft == null || prefab.GetComponent<SwivelDuctSystem>() != null) throw new InvalidOperationException("CHS donor must be conventional C");
                 Fs20ExteriorPaint.PreserveSelection(prefab.transform);
                 float extra = Fs20CHSGeometry.Apply(prefab.transform);
+                try { Fs20TVapor.AddStabilators(prefab.transform,Key,Fs20VaporDriver.CKey); }
+                catch(Exception ex) { Debug.LogWarning("FS20 stabilator mist unavailable: "+ex); }
                 parameters = UnityEngine.Object.Instantiate(donor.aircraftParameters);
                 parameters.airfoils = donor.aircraftParameters.airfoils; // native runtime chart IDs
                 parameters.aircraftName = "FS-20CHS Vortex";

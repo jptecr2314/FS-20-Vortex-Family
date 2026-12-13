@@ -49,10 +49,44 @@ namespace Japensou.NuclearOption.VortexConventional
             [NonSerialized] internal readonly float[] RenderProfile = new float[16];
             [NonSerialized] internal Fs20VaporSheet Sheet;
             [NonSerialized] internal float JoinMix;
+            [NonSerialized] internal float StartFactor, MidGain;
+            [NonSerialized] internal float PlumeDrive;
+            [NonSerialized] internal float WakeRate, WakeSize, LocalAlpha;
+            [NonSerialized] internal Layer ShoulderRoot;
+            [NonSerialized] internal bool Forebody;
+            [NonSerialized] internal Matrix4x4 NoiseTransform;
         }
         [SerializeField] private Layer[] layers;
+        [SerializeField] private AnimationCurve wingOnset;
+        [SerializeField] private Material plumeMaterial;
+        private bool progressive;
+        private bool gradualMist;
+        // Preserve the approved cloud volume optically. Never add this gain
+        // to transported liquid, the humidity input or the force samples.
+        private const float GradualOpticalScale=1.35f;
+        // Use the same definition whitelist as the surface driver. The stock
+        // B and unrelated planes have no template and retain native vapor.
+        internal static bool UsesGradualMist(string key) => Fs20VaporDriver.TemplateKey(key)!=null;
+        private Fs20TVaporEnvelope.WaterTable waterTable;
         private sealed class Template { internal Layer[] Layers; internal Transform Root; }
         private static readonly Dictionary<string,Template> Templates=new Dictionary<string,Template>();
+        internal static bool HasTemplate(string key) => Templates.ContainsKey(key);
+        [SerializeField] private ParticleSystem[] donorClouds;
+        internal ParticleSystem[] DonorClouds => donorClouds;
+        internal AnimationCurve DonorCurve => wingOnset;
+        // Conversion only on an inactive copy. The A template and all baked
+        // meshes stay alive for other aircraft that share its planform.
+        internal void RemoveDonorLayers()
+        {
+            if(gameObject.activeInHierarchy || bindingsInitialized)
+                throw new InvalidOperationException("Cannot replace live vapor layers.");
+            // Unity does not serialize the nested Layer graph on every
+            // clone. Remove the copied hosts, never the template references.
+            foreach(var ps in GetComponentsInChildren<ParticleSystem>(true))
+                if(ps.name.StartsWith("FS20C condensation ",StringComparison.Ordinal) ||
+                   ps.name.StartsWith("FS20T condensation ",StringComparison.Ordinal))DestroyImmediate(ps.gameObject);
+            DestroyImmediate(this);
+        }
         [SerializeField] private string family=Fs20TAirframe.Key;
         private Aircraft aircraft;
         private bool bindingsInitialized;
@@ -74,10 +108,9 @@ namespace Japensou.NuclearOption.VortexConventional
         private Tip[] tips;
         private sealed class Tip { internal VaporEmitter Emitter; internal Transform[] Origins; internal UnitPart[] Owners; internal UnitPart[][] Chains; internal float Carry; }
         private static readonly FieldInfo Emitters = Fs20Tuning.Field(typeof(VaporEffect), "emitters");
-        private static readonly FieldInfo Health = Fs20Tuning.Field(typeof(UnitPart), "hitPoints");
-        private static readonly FieldInfo Fragmented = Fs20Tuning.Field(typeof(UnitPart), "fragmented");
-        private static readonly FieldInfo Wind = Fs20Tuning.Field(typeof(Aircraft), "windVelocity");
-        private static readonly FieldInfo Cockpit = Fs20Tuning.Field(typeof(Aircraft), "cockpit");
+        // Read current damage without boxing every part in every attachment chain.
+        private static readonly HarmonyLib.AccessTools.FieldRef<UnitPart,bool> Fragmented =
+            HarmonyLib.AccessTools.FieldRefAccess<UnitPart,bool>("fragmented");
 
         internal static void Install(Transform root)
         {
@@ -132,11 +165,13 @@ namespace Japensou.NuclearOption.VortexConventional
                 AddAuxiliary(root,result,material,sheets[0].particles);
                 AddTrailingCoverage(root,result,material,sheets[0].particles);
                 ShareVaporFields(result);
-                FitWingChords(root,result);
+                FitWingChords(root,result,true);
                 foreach(var layer in result)foreach(var shape in layer.SheetShapes)shape.VolumeSkin.Apply(false,true);
                 var controller = root.gameObject.AddComponent<Fs20TVapor>();
                 controller.layers = result.ToArray();
-                controller.family=Fs20TAirframe.Key;
+                controller.family=root.name==Fs20NAAirframe.Key ? Fs20NAAirframe.Key : Fs20TAirframe.Key;
+                controller.wingOnset=sheets[0].alphaThresholdVelocity;
+                controller.plumeMaterial=sheets[0].particles.GetComponent<ParticleSystemRenderer>().sharedMaterial;
                 Templates[controller.family]=new Template{Layers=controller.layers,Root=root};
                 controller.aircraft = root.GetComponent<Aircraft>();
                 // The stock transonic cone is a detached volume, not wing-hugging
@@ -192,11 +227,14 @@ namespace Japensou.NuclearOption.VortexConventional
             AddAuxiliary(root,result,material,donors[0].particles,slatHinges);
             AddTrailingCoverage(root,result,material,donors[0].particles);
             ShareVaporFields(result);
-            FitWingChords(root,result);
-            if (familyKey == Fs20EPlugin.Key)
+            FitWingChords(root,result,true);
+            if (Fs20EPlugin.IsEFamily(familyKey))
                 AddCanardVapor(root, result, material, donors[0].particles);
             foreach(var layer in result)foreach(var shape in layer.SheetShapes)shape.VolumeSkin.Apply(false,true);
             var controller=root.gameObject.AddComponent<Fs20TVapor>();controller.family=familyKey;
+            if(familyKey==Fs20AirframeA.Key)controller.donorClouds=donors.Select(d=>d.particles).ToArray();
+            controller.wingOnset=donors[0].alphaThresholdVelocity;
+            controller.plumeMaterial=donors[0].particles.GetComponent<ParticleSystemRenderer>().sharedMaterial;
             controller.layers=result.ToArray();controller.aircraft=root.GetComponent<Aircraft>();
             Templates[controller.family]=new Template{Layers=controller.layers,Root=root};
             var removed=emitters.Where(e=>donors.Contains(e) || (e.particles!=null && e.particles.name=="vaporCone")).ToArray();
@@ -213,7 +251,7 @@ namespace Japensou.NuclearOption.VortexConventional
         {
             // Pieces driven by the same native load should not restart their
             // chordwise condensate field at each visual ownership boundary.
-            foreach(var group in layers.Where(l=>l.Role!="slat").GroupBy(l=>new{l.SourceOwner,Body=l.Role=="body"})){
+            foreach(var group in layers.Where(l=>l.Role!="slat").GroupBy(l=>new{Part=l.Role=="body"?null:l.SourceOwner,l.Left})){
                 if(group.Count()<2)continue;
                 float front=group.Max(l=>l.SheetShapes[0].VolumeMax.z-.24f),rear=group.Min(l=>l.SheetShapes[0].VolumeMin.z+.24f);
                 foreach(var layer in group){
@@ -229,7 +267,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 }
             }
         }
-        private static void SetContactFade(Material material)
+        internal static void SetContactFade(Material material)
         {
             material.shader=Fs20VaporSheet.VaporShader;
             material.shaderKeywords=Array.Empty<string>();
@@ -288,6 +326,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 layer.SlatChain = Array.Empty<UnitPart>();
                 // A shallower volume keeps the mist close to the smaller panel.
                 layer.SheetShapes[0].VolumeMax.y -= .55f;
+                Fs20VaporSheet.BakeSites(layer.SheetShapes[0],layer.SheetShapes[0].VolumeSkin.GetPixels(),.19f,.045f);
                 layers.Add(layer);
             }
         }
@@ -314,12 +353,15 @@ namespace Japensou.NuclearOption.VortexConventional
                 try{
                     var points=new List<Vector3>();var triangles=new List<int>();var vertices=mesh.vertices;var indices=mesh.GetTriangles(0);
                     float sign=side=="L"?-1f:1f;
+                    // Include the slender section ahead of the canopy. The
+                    // baked chine mask below discards the inboard skin again.
+                    float centerCut=path.Length==0?.68f:.39f;
                     for(int i=0;i<indices.Length;i+=3){
                         var polygon=new List<Vector3>();
                         for(int j=0;j<3;j++)polygon.Add(root.InverseTransformPoint(frame.TransformPoint(vertices[indices[i+j]])));
                         var clipped=new List<Vector3>();
                         for(int j=0;j<polygon.Count;j++){
-                            var a=polygon[j];var b=polygon[(j+1)%polygon.Count];float da=a.x*sign-.68f,db=b.x*sign-.68f;
+                            var a=polygon[j];var b=polygon[(j+1)%polygon.Count];float da=a.x*sign-centerCut,db=b.x*sign-centerCut;
                             if(da>=0f)clipped.Add(a);
                             if((da>=0f)!=(db>=0f))clipped.Add(Vector3.Lerp(a,b,da/(da-db)));
                         }
@@ -328,13 +370,14 @@ namespace Japensou.NuclearOption.VortexConventional
                     if(triangles.Count==0)continue;
                     var layer=Create(root,part,donor,material,"body_"+(path.Length==0?"aft":"forward")+"_"+side,
                         new[]{Skin(points.ToArray(),triangles.ToArray(),root.localToWorldMatrix,frame,root,.15f)},new[]{1f},0,0,0,frame);
-                    layer.SourceOwner=root.Find("liftFan/wingRoot_"+side).GetComponent<AeroPart>();
-                    layer.Auxiliary=true;layer.Role="body";layer.Left=side=="L";layers.Add(layer);
+                    layer.Auxiliary=true;layer.Role="body";layer.Left=side=="L";
+                    if(path.Length>0)Fs20VaporSheet.BakeForebody(layer.SheetShapes[0],layer.Left);
+                    layers.Add(layer);
                 }finally{Release(mesh);}
             }
         }
 
-        private static Mesh Skin(Vector3[] vertices, int[] triangles, Matrix4x4 sourceToWorld, Transform owner, Transform root,float minimumUp=.35f)
+        internal static Mesh Skin(Vector3[] vertices, int[] triangles, Matrix4x4 sourceToWorld, Transform owner, Transform root,float minimumUp=.35f)
         {
             var points = new List<Vector3>();
             var indices = new List<int>();
@@ -419,7 +462,7 @@ namespace Japensou.NuclearOption.VortexConventional
             fade.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
                 new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(.7f, .1f), new GradientAlphaKey(.55f, .7f), new GradientAlphaKey(0f, 1f) });
             color.color = fade;
-            bool left = root.InverseTransformPoint(owner.transform.position).x < 0f;
+            bool left = root.InverseTransformPoint(frame.TransformPoint(surfaces[0].bounds.center)).x < 0f;
             var slat = root.GetComponentsInChildren<Fs20TSlat>(true).Where(s => (root.InverseTransformPoint(s.transform.position).x < 0f) == left)
                 .OrderBy(s => Vector3.SqrMagnitude(s.transform.position-owner.transform.position)).FirstOrDefault();
             var nativeSlat = root.GetComponentsInChildren<HighLiftDevice>(true).Where(s => (root.InverseTransformPoint(s.transform.position).x < 0f) == left)
@@ -436,8 +479,65 @@ namespace Japensou.NuclearOption.VortexConventional
 
         private void Awake() { aircraft = GetComponent<Aircraft>(); tips = null; }
         internal bool BindBeforePhysics() => EnsureBindings();
+        private Layer[] BindLayers(Template template)
+        {
+            return template.Layers.Select(source=>{
+                Transform Bound(Transform t){string path=RelativePath(template.Root,t);return path.Length==0?transform:transform.Find(path);}
+                var owner=Bound(source.Owner.transform).GetComponent<AeroPart>();
+                var particles=transform.Find(RelativePath(template.Root,source.Particles.transform)).GetComponent<ParticleSystem>();
+                var slat = source.Slat==null ? null : transform.Find(RelativePath(template.Root,source.Slat.transform)).GetComponent<Fs20TSlat>();
+                var nativeSlat = source.NativeSlat==null ? null : transform.Find(RelativePath(template.Root,source.NativeSlat.transform)).GetComponent<HighLiftDevice>();
+                var slatTransform = slat!=null ? slat.transform : nativeSlat!=null ? nativeSlat.transform : null;
+                return new Layer{Key=source.Key,Owner=owner,SourceOwner=Bound(source.SourceOwner.transform).GetComponent<AeroPart>(),Frame=Bound(source.Frame),Auxiliary=source.Auxiliary,Role=source.Role,
+                    JoinPart=source.JoinPart==null?null:Bound(source.JoinPart.transform).GetComponent<UnitPart>(),
+                    JoinChain=source.JoinPart==null?Array.Empty<UnitPart>():Bound(source.JoinPart.transform).GetComponentsInParent<UnitPart>(true),
+                    Particles=particles,AttachmentChain=owner.GetComponentsInParent<UnitPart>(true),
+                    Surfaces=source.Surfaces,SheetShapes=source.SheetShapes,Fractions=source.Fractions,Threshold=source.Threshold,Rate=source.Rate,Opacity=source.Opacity,
+                    LifetimeMin=source.LifetimeMin,LifetimeMax=source.LifetimeMax,FlowOrigin=source.FlowOrigin,FlowLength=source.FlowLength,Slat=slat,NativeSlat=nativeSlat,
+                    SlatChain=slatTransform==null ? Array.Empty<UnitPart>() : slatTransform.GetComponentsInParent<UnitPart>(true),Left=source.Left,
+                    UpstreamIndex=source.UpstreamIndex,FlowEntry=source.FlowEntry,FlowExit=source.FlowExit};
+            }).ToArray();
+        }
+
+        // HS variants inherit the wing atlas, but their two moving tails
+        // require independent native owners. Extend the inactive clone only.
+        internal static void AddStabilators(Transform root,string key,string donorKey)
+        {
+            var controller=root.GetComponent<Fs20TVapor>();
+            if(!controller || !Templates.TryGetValue(donorKey,out var donor))return;
+            var parts=root.GetComponentsInChildren<Fs20CHSStabilator>(true);
+            if(parts.Length!=2 || root.gameObject.activeInHierarchy)return;
+            var result=controller.BindLayers(donor).ToList();
+            var source=result[0].Particles;
+            var material=source.GetComponent<ParticleSystemRenderer>().sharedMaterial;
+            foreach(var marker in parts){
+                var part=marker.GetComponent<AeroPart>();
+                var frame=part.GetLiftTransform();
+                var skin=frame.Find("Native damage skin/LOD0").GetComponent<MeshFilter>();
+                var mesh=skin.sharedMesh;
+                var surface=Skin(mesh.vertices,mesh.triangles,skin.transform.localToWorldMatrix,frame,root);
+                var layer=Create(root,part,source,material,marker.Side<0?"stabilator_L":"stabilator_R",
+                    new[]{surface},new[]{1f},0f,0f,0f,frame);
+                layer.Role="stabilator";
+                layer.Auxiliary=true;
+                layer.NativeSlat=null;
+                layer.Slat=null;
+                layer.SlatChain=Array.Empty<UnitPart>();
+                var shape=layer.SheetShapes[0];
+                shape.VolumeMax.y-=.55f;
+                shape.VolumeSkin.Apply(false,true);
+                result.Add(layer);
+            }
+            controller.layers=result.ToArray();
+            controller.family=key;
+            Templates[key]=new Template{Root=root,Layers=controller.layers};
+        }
+
         private bool EnsureBindings()
         {
+            // Each clone validates and binds its immutable maps once. Moving
+            // parts, owners and their damage are still checked in StepLocal.
+            if(progressive && bindingsInitialized && loadsRegistered && aircraft!=null)return true;
             if(aircraft==null)aircraft=GetComponent<Aircraft>();
             string key=Fs20VaporDriver.Family(aircraft);if(key!=null)family=key;
             Templates.TryGetValue(family,out var template);
@@ -445,25 +545,12 @@ namespace Japensou.NuclearOption.VortexConventional
                 (!bindingsInitialized && layers.Any(l=>l.Owner==null || l.SourceOwner==null || l.Frame==null || l.Particles==null)))
             {
                 if(template==null || template.Root==null)return false;
-                layers=template.Layers.Select(source=>{
-                    Transform Bound(Transform t){string path=RelativePath(template.Root,t);return path.Length==0?transform:transform.Find(path);}
-                    var owner=Bound(source.Owner.transform).GetComponent<AeroPart>();
-                    var particles=transform.Find(RelativePath(template.Root,source.Particles.transform)).GetComponent<ParticleSystem>();
-                    var slat = source.Slat==null ? null : transform.Find(RelativePath(template.Root,source.Slat.transform)).GetComponent<Fs20TSlat>();
-                    var nativeSlat = source.NativeSlat==null ? null : transform.Find(RelativePath(template.Root,source.NativeSlat.transform)).GetComponent<HighLiftDevice>();
-                    var slatTransform = slat!=null ? slat.transform : nativeSlat!=null ? nativeSlat.transform : null;
-                    return new Layer{Key=source.Key,Owner=owner,SourceOwner=Bound(source.SourceOwner.transform).GetComponent<AeroPart>(),Frame=Bound(source.Frame),Auxiliary=source.Auxiliary,Role=source.Role,
-                        JoinPart=source.JoinPart==null?null:Bound(source.JoinPart.transform).GetComponent<UnitPart>(),
-                        JoinChain=source.JoinPart==null?Array.Empty<UnitPart>():Bound(source.JoinPart.transform).GetComponentsInParent<UnitPart>(true),
-                        Particles=particles,AttachmentChain=owner.GetComponentsInParent<UnitPart>(true),
-                        Surfaces=source.Surfaces,SheetShapes=source.SheetShapes,Fractions=source.Fractions,Threshold=source.Threshold,Rate=source.Rate,Opacity=source.Opacity,
-                        LifetimeMin=source.LifetimeMin,LifetimeMax=source.LifetimeMax,FlowOrigin=source.FlowOrigin,FlowLength=source.FlowLength,Slat=slat,NativeSlat=nativeSlat,
-                        SlatChain=slatTransform==null ? Array.Empty<UnitPart>() : slatTransform.GetComponentsInParent<UnitPart>(true),Left=source.Left,
-                        UpstreamIndex=source.UpstreamIndex,FlowEntry=source.FlowEntry,FlowExit=source.FlowExit};
-                }).ToArray();
+                layers=BindLayers(template);
                 tips=null;
             }
             if(!loadsRegistered){
+                progressive=template!=null;
+                if(progressive)waterTable=new Fs20TVaporEnvelope.WaterTable();
                 foreach(var layer in layers){
                     var bounds=layer.Surfaces[0].bounds;
                     float span=0f;
@@ -472,13 +559,42 @@ namespace Japensou.NuclearOption.VortexConventional
                         span=Mathf.Max(span,Mathf.Abs(transform.InverseTransformPoint(layer.Frame.TransformPoint(point)).x));
                     }
                     layer.Span=span;
+                    if(layer.Role=="body")layer.ShoulderRoot=Array.Find(layers,x=>x.Left==layer.Left && x.Role=="wing" && x.Owner.name.StartsWith("wingRoot_"));
+                    if(progressive)ConfigureRegion(layer);
                     layer.Sheet=new Fs20VaporSheet(layer);
                     Fs20VaporDriver.Register(layer);
+                }
+                if(progressive && plumeMaterial){
+                    BindWake(true);
+                    BindWake(false);
                 }
                 loadsRegistered=true;
             }
             bindingsInitialized=true;
             return aircraft!=null;
+        }
+        private void BindWake(bool left)
+        {
+            // Each side shares a single pool, even on a multi-section delta.
+            // Keep the pool on the root rather than on a detachable outer panel.
+            var host=Array.Find(layers,l=>l.Left==left && l.Role=="wing" && l.Owner.name.StartsWith("wingRoot_"));
+            if(host==null)return;
+            host.Sheet.BindPlume(host.Particles,plumeMaterial,true);
+            float area=0f;
+            foreach(var l in layers)if(l.Left==left && l!=host && l.Role=="wing" && !l.Owner.name.StartsWith("wing2a_"))
+                area+=l.SheetShapes[0].PlumePoints?.Length ?? 0;
+            foreach(var l in layers){
+                if(l.Left!=left || l.SheetShapes[0].PlumePoints==null)continue;
+                if(l!=host)l.Sheet.BindPlume(host.Particles,plumeMaterial,false);
+                // Redistribute the two original rates over the active sources.
+                // No extra particle system for the canard or the delta sections.
+                l.WakeSize=1f;
+                if(l==host){l.WakeRate=10f;l.WakeSize=.65f;}
+                else if(l.Role=="canard"){l.WakeRate=10f;l.WakeSize=.48f;}
+                else if(l.Role=="body"){l.WakeRate=6f;l.WakeSize=.27f;}
+                else if(l.Owner.name.StartsWith("wing2a_")){l.WakeRate=32f;l.WakeSize=.92f;}
+                else l.WakeRate=(Fs20EPlugin.IsEFamily(family)?32f:42f)*l.SheetShapes[0].PlumePoints.Length/Mathf.Max(1f,area);
+            }
         }
         private static string RelativePath(Transform root,Transform child)
         {
@@ -486,10 +602,32 @@ namespace Japensou.NuclearOption.VortexConventional
             while(child!=root){if(child==null)throw new InvalidOperationException("FS-20T vapor owner is outside its template.");path.Push(child.name);child=child.parent;}
             return string.Join("/",path.ToArray());
         }
-        private Rigidbody ResolveBody()
+        private Rigidbody ResolveBody() => VaporBody(aircraft);
+        internal static void ConfigureRegion(Layer layer)
+        {
+            // Classify once at bind time. A rear surface follows the onset
+            // of the wing in front of it instead of starting its own plume.
+            string key=layer.Key;
+            bool root=layer.Role=="body" || key.Contains("wingRoot") || key.StartsWith("root_") ||
+                key.EndsWith("fillet") || key.EndsWith("transition");
+            bool fore=layer.Role=="canard";
+            bool outer=layer.Role=="tip" || key.Contains("wing2") || key.StartsWith("main_") || key.Contains("aileron") ||
+                key.EndsWith("_LL",StringComparison.Ordinal) || key.EndsWith("_RR",StringComparison.Ordinal);
+            bool tip=layer.Role=="tip";
+            layer.StartFactor=root || fore ? .95f : tip ? 1.29f : outer ? 1.17f : 1.05f;
+            layer.MidGain=fore ? .75f : root ? 1.26f : tip ? .68f : outer ? 1.03f : 1.21f;
+            if(layer.Role=="body"){
+                bool forward=layer.Forebody=key.StartsWith("body_forward",StringComparison.Ordinal);
+                layer.StartFactor=forward?1.09f:1.08f;
+                layer.MidGain=forward?1.02f:.62f;
+            }
+            if(layer.Role=="stabilator"){layer.StartFactor=1.14f;layer.MidGain=.57f;}
+            if(layer.Role=="trailing" || layer.Role=="rear")layer.MidGain*=.74f;
+        }
+        internal static Rigidbody VaporBody(Aircraft aircraft)
         {
             if(aircraft==null)return null;
-            var cockpit=(UnitPart)Cockpit.GetValue(aircraft);
+            var cockpit=aircraft.cockpit;
             return cockpit!=null && cockpit.rb!=null ? cockpit.rb : aircraft.rb;
         }
         internal void NativeTick(float dt)
@@ -501,7 +639,7 @@ namespace Japensou.NuclearOption.VortexConventional
             // runs each rendered frame rather than snapping at the physics cadence.
             if(!enabled)enabled=true;
             if(!runtimeReady){runtimeReady=true;runtimeReports=0;nextRuntimeReport=0f;VortexConventionalPlugin.ReportAssetState(RuntimeLabel+" vapor runtime bound: layers="+layers.Length+", rootBody="+(aircraft.rb!=null)+", selectedBody="+body.name);}
-            Vector3 airflow = body.velocity - (Vector3)Wind.GetValue(aircraft);
+            Vector3 airflow = body.velocity - aircraft.GetWindVelocity();
             // Aircraft.accel is inertial acceleration in g, without gravity compensation.
             float normalG = Vector3.Dot(aircraft.accel - Physics.gravity / 9.81f, body.rotation*Vector3.up);
             if(Time.unscaledTime>=nextCameraCheck){nextCameraCheck=Time.unscaledTime+.5f;viewCamera=Camera.main;}
@@ -542,7 +680,7 @@ namespace Japensou.NuclearOption.VortexConventional
             runtimeReports++;nextRuntimeReport=Time.unscaledTime+2f;
             VortexConventionalPlugin.ReportAssetState(RuntimeLabel+" vapor runtime: "+state);
         }
-        private string RuntimeLabel => family==Fs20VaporDriver.CKey?"FS-20C":family==Fs20EPlugin.Key?"FS-20E":"FS-20T";
+        private string RuntimeLabel => aircraft && aircraft.definition ? aircraft.definition.jsonKey : family;
 
         internal void Step(Vector3 airflow, float density, float normalG, float radarAltitude, float detail, float rollRate, float dt)
         {
@@ -556,20 +694,25 @@ namespace Japensou.NuclearOption.VortexConventional
             Vector3 airflow=body!=null ? body.rotation*local : transform.TransformDirection(local);
             float altitude=body==null ? transform.GlobalPosition().y : body.transform.GlobalPosition().y;
             atmosphere=Fs20TVaporEnvelope.Ambient(density,altitude,VortexConventionalPlugin.VaporHumidity);
+            if(progressive)waterTable.Begin(atmosphere);
+            gradualMist=progressive && aircraft && aircraft.definition && UsesGradualMist(aircraft.definition.jsonKey);
             freshLoads=0;maxPressureDrop=0f;maxCooling=0f;
             float leftLift=0f,rightLift=0f,leftArea=0f,rightArea=0f,leftSpan=0f,rightSpan=0f;
+            float alpha=-Mathf.Atan2(local.y,Mathf.Max(1f,local.z))*Mathf.Rad2Deg;
+            float maneuver=Fs20TVaporEnvelope.Maneuver(local.z,density,radarAltitude,alpha,normalG);
+            float reference=progressive && wingOnset!=null && wingOnset.length>0 ? wingOnset.Evaluate(local.magnitude) : 10.5f;
             float detailGate=Mathf.Clamp01((detail-.4f)/.35f)*quality;
             foreach (var layer in layers)
             {
                 var ps = layer.Particles;
                 if (ps == null) continue;
-                bool alive = layer.Owner != null && layer.Frame!=null && Attached(layer.SourceOwner) && layer.AttachmentChain.All(Attached);
-                int stage = alive ? Fs20TDamagePolicy.State((float)Health.GetValue(layer.Owner), (bool)Fragmented.GetValue(layer.Owner)) : Fs20TDamagePolicy.Lost;
+                bool alive = layer.Owner != null && layer.Frame!=null && Attached(layer.SourceOwner) && ChainAttached(layer.AttachmentChain);
+                int stage = alive ? Fs20TDamagePolicy.State(layer.Owner.hitPoints, Fragmented(layer.Owner)) : Fs20TDamagePolicy.Lost;
                 // Auxiliary skins have no authored damaged geometry. Hide them
                 // with damage instead of painting vapor across an unseen hole.
                 if(layer.Auxiliary && stage>0 && layer.Surfaces.Length==1)stage=Fs20TDamagePolicy.Lost;
-                layer.JoinMix=stage==0 && layer.JoinPart!=null && layer.JoinChain.All(Attached) &&
-                    Fs20TDamagePolicy.State((float)Health.GetValue(layer.JoinPart),(bool)Fragmented.GetValue(layer.JoinPart))==0?1f:0f;
+                layer.JoinMix=stage==0 && layer.JoinPart!=null && ChainAttached(layer.JoinChain) &&
+                    Fs20TDamagePolicy.State(layer.JoinPart.hitPoints,Fragmented(layer.JoinPart))==0?1f:0f;
                 if (stage != layer.LastState)
                 {
                     ps.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -583,7 +726,12 @@ namespace Japensou.NuclearOption.VortexConventional
                     layer.LastState = stage;
                 }
                 Vector3 pointFlow=airflow;
-                if(body!=null && layer.Frame!=null)pointFlow+=Vector3.Cross(body.angularVelocity,layer.Frame.TransformPoint(layer.FlowOrigin)-body.worldCenterOfMass);
+                float lateral=0f;
+                if(body!=null && layer.Frame!=null){
+                    var arm=layer.Frame.TransformPoint(layer.FlowOrigin)-body.worldCenterOfMass;
+                    pointFlow+=Vector3.Cross(body.angularVelocity,arm);
+                    lateral=Vector3.Dot(arm,transform.right);
+                }
                 layer.PointFlow=pointFlow;
                 bool fresh=alive && stage<Fs20TDamagePolicy.Lost && layer.LoadCount>0 && Time.fixedTime-layer.LoadTime<=.15f;
                 float pressureJump=fresh && layer.Area>.001f && Fs20TVaporEnvelope.Finite(layer.Lift) ? Mathf.Max(0f,layer.Lift)/layer.Area : 0f;
@@ -599,9 +747,38 @@ namespace Japensou.NuclearOption.VortexConventional
                         pressureJump = .5f * density * speedSquared * liftCoefficient;
                     }
                 }
-                // Body-shoulder suction is a wing-root-correlated approximation,
-                // not a second copy of lift or a solved fuselage pressure field.
-                if(layer.Role=="body")pressureJump*=.65f;
+                // Rotation produces a different incidence on each side. Read
+                // the actual local velocity, never the pilot's roll command.
+                float alongFlow=Vector3.Dot(pointFlow,transform.forward);
+                float upFlow=Vector3.Dot(pointFlow,transform.up);
+                float atPanel=-Mathf.Atan2(upFlow,Mathf.Max(1f,alongFlow))*Mathf.Rad2Deg;
+                if(layer.Role=="stabilator" || layer.Role=="canard"){
+                    // The moving panel can unload or change sign while the
+                    // fuselage continues pitching up. Only mist its upper skin
+                    // under positive local incidence and positive suction.
+                    float normal=-Vector3.Dot(pointFlow,layer.Frame.up);
+                    float axial=Vector3.Dot(pointFlow,layer.Frame.forward);
+                    atPanel=Mathf.Atan2(normal,Mathf.Max(1f,axial))*Mathf.Rad2Deg;
+                    if(normal<=0f || axial<=1f)pressureJump=0f;
+                }
+                layer.LocalAlpha=atPanel;
+                float forebodyDrive=0f;
+                if(layer.Role=="body"){
+                    // Native fuselage/cockpit loads are not side-resolved.
+                    // Blend them with the adjacent attached root and a local
+                    // flow estimate. Do not invent lift when both are absent.
+                    var guide=layer.ShoulderRoot;
+                    bool hasRoot=guide!=null && guide.LastState==0 && guide.LoadCount>0 &&
+                        Time.fixedTime-guide.LoadTime<=.15f && guide.Area>.001f && Fs20TVaporEnvelope.Finite(guide.Lift);
+                    float rootPressure=hasRoot?Mathf.Max(0f,guide.Lift)/guide.Area:0f;
+                    fresh=alive && stage==0 && (fresh || hasRoot);
+                    float sideFlow=Vector3.Dot(pointFlow,transform.right)*(layer.Left?-1f:1f);
+                    float suction=.5f*density*Mathf.Max(0f,alongFlow)*Mathf.Max(0f,-upFlow-.24f*sideFlow)*2.7f;
+                    float measured=pressureJump>0f ? Mathf.Lerp(pressureJump,rootPressure,.38f) : rootPressure;
+                    pressureJump=fresh ? Mathf.Min(.78f*measured,Mathf.Min(.34f*measured+.45f*suction,1.15f*suction)) : 0f;
+                    if(layer.Forebody && pressureJump>0f)
+                        forebodyDrive=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(reference,reference+11f,atPanel));
+                }
                 float target=0f;
                 if(fresh){
                     freshLoads++;
@@ -612,30 +789,69 @@ namespace Japensou.NuclearOption.VortexConventional
                 }
                 // Transport newly condensed water along the chord before it
                 // evaporates. This reduced-order relaxation is not a CFD field.
+                // Profiles decay monotonically once unloaded. Skip the pressure
+                // solver on a clear wing, while continuing to track damage above.
+                float gate=progressive ? Fs20TVaporEnvelope.Region(atPanel,reference,layer.StartFactor) : 1f;
+                if(progressive && gate>0f && alongFlow>1f){
+                    // Separate spanwise rotation from the pitch rate shared
+                    // by both sides. Only reduce density on the unloading side.
+                    float relief=rollRate*lateral/Mathf.Max(1f,alongFlow);
+                    gate*=Mathf.Clamp(1f-6.4f*Mathf.Max(0f,relief),.25f,1f);
+                }
+                float visibility=maneuver*gate;
+                layer.PlumeDrive=fresh && pressureJump>0f ? visibility : 0f;
+                if (visibility<=0f && layer.Strength<.001f && !layer.Emitting)
+                {
+                    if (layer.Strength>0f || layer.RenderStrength>0f)
+                    {
+                        Array.Clear(layer.Profile,0,layer.Profile.Length);
+                        Array.Clear(layer.RenderProfile,0,layer.RenderProfile.Length);
+                        layer.Strength=layer.RenderStrength=0f;
+                    }
+                    layer.Demand=0f;
+                    continue;
+                }
                 float carryWater=0f;
-                float alongFlow=Vector3.Dot(pointFlow,transform.forward);
-                float retention=Mathf.Exp(-layer.FlowLength/(layer.Profile.Length-1)/Mathf.Max(1f,Mathf.Abs(alongFlow))/.06f);
+                bool inner=progressive && layer.StartFactor<=1.05f && layer.MidGain>1f;
+                bool outer=progressive && layer.StartFactor>1.05f && layer.MidGain>1f;
+                float lifetime=inner ? .036f : outer ? .030f : .018f;
+                float transitTime=layer.FlowLength/(layer.Profile.Length-1)/Mathf.Max(1f,Mathf.Abs(alongFlow));
+                var transit=gradualMist ? new Fs20TVaporEnvelope.DropletTransit(transitTime) : default;
+                float retention=gradualMist ? 0f : Mathf.Exp(-transitTime/lifetime);
+                float response=progressive ? dt*(visibility<.05f ? 3f : inner ? 1.85f : outer ? 1.6f : 1.32f) : dt;
                 for(int along=0;along<layer.Profile.Length;along++){
                     int station=alongFlow>=0f?along:layer.Profile.Length-1-along;
                     float suction=.5f*pressureJump*ChordWeights[along];
-                    var cloud=Fs20TVaporEnvelope.Evaluate(atmosphere,suction,.6f);
-                    carryWater=Mathf.Max(cloud.Water,carryWater*retention);
-                    float opacity=1f-Mathf.Exp(-750f*carryWater*.6f);
-                    layer.Profile[station]=stage<Fs20TDamagePolicy.Lost ? Fs20TVaporEnvelope.Approach(layer.Profile[station],opacity,dt) : 0f;
+                    var cloud=visibility>0f && suction>0f
+                        ? (progressive?waterTable.Read(suction):Fs20TVaporEnvelope.Evaluate(atmosphere,suction,Fs20TVaporEnvelope.Depth)) : default;
+                    carryWater=gradualMist ? transit.Advance(carryWater,cloud.Water) : Mathf.Max(cloud.Water,carryWater*retention);
+                    float chord=along/(layer.Profile.Length-1f);
+                    float opacity=progressive
+                        ? Fs20TVaporEnvelope.FlowCloud(gradualMist ? carryWater*GradualOpticalScale : carryWater,chord,visibility,layer.MidGain)
+                        : Fs20TVaporEnvelope.SheetOpacity(carryWater,chord,visibility);
+                    // Optical concentration near the leading end only. Never
+                    // amplify water content or bypass the condensation test.
+                    if(forebodyDrive>0f)opacity=Mathf.Min(.90f,opacity*(1f+forebodyDrive*.85f*Mathf.Clamp01(1f-3.2f*chord)));
+                    layer.Profile[station]=stage>=Fs20TDamagePolicy.Lost ? 0f :
+                        progressive && visibility<=0f ? Fs20TVaporEnvelope.Dissolve(layer.Profile[station],dt,chord) :
+                        Fs20TVaporEnvelope.Approach(layer.Profile[station],opacity,response);
                     target=Mathf.Max(target,layer.Profile[station]);
-                    maxPressureDrop=Mathf.Max(maxPressureDrop,atmosphere.Pressure-cloud.Pressure);
-                    maxCooling=Mathf.Max(maxCooling,atmosphere.Temperature-cloud.Temperature);
+                    // A skipped sample is not a vacuum or a 0 K air parcel.
+                    if(cloud.Pressure>0f && cloud.Temperature>0f){
+                        maxPressureDrop=Mathf.Max(maxPressureDrop,atmosphere.Pressure-cloud.Pressure);
+                        maxCooling=Mathf.Max(maxCooling,atmosphere.Temperature-cloud.Temperature);
+                    }
                 }
-                target=Mathf.Max(target,CarryIncoming(layer,fresh,stage,pointFlow));
-                layer.Strength=Fs20TVaporEnvelope.Approach(layer.Strength,target,dt);
+                target=Mathf.Max(target,CarryIncoming(layer,fresh && visibility>0f,stage,pointFlow));
+                layer.Strength=Fs20TVaporEnvelope.Approach(layer.Strength,target,response);
                 layer.Visibility=detailGate;
                 float strength=layer.Strength*detailGate*(stage<Fs20TDamagePolicy.Lost ? 1f : 0f);
                 if(strength<.01f)strength=0f;
                 layer.Demand=strength;
             }
             float speed=airflow.magnitude;
-            float lt=Fs20TVaporEnvelope.Evaluate(atmosphere,Fs20TVaporEnvelope.TipSuction(leftLift,density,speed,leftSpan,leftArea/Mathf.Max(.1f,leftSpan)),.15f).Opacity*detailGate;
-            float rt=Fs20TVaporEnvelope.Evaluate(atmosphere,Fs20TVaporEnvelope.TipSuction(rightLift,density,speed,rightSpan,rightArea/Mathf.Max(.1f,rightSpan)),.15f).Opacity*detailGate;
+            float lt=maneuver<=0f || leftLift<=0f ? 0f : maneuver*Fs20TVaporEnvelope.Evaluate(atmosphere,Fs20TVaporEnvelope.TipSuction(leftLift,density,speed,leftSpan,leftArea/Mathf.Max(.1f,leftSpan)),.15f).Opacity*detailGate;
+            float rt=maneuver<=0f || rightLift<=0f ? 0f : maneuver*Fs20TVaporEnvelope.Evaluate(atmosphere,Fs20TVaporEnvelope.TipSuction(rightLift,density,speed,rightSpan,rightArea/Mathf.Max(.1f,rightSpan)),.15f).Opacity*detailGate;
             leftTip=Fs20TVaporEnvelope.Approach(leftTip,lt,dt);rightTip=Fs20TVaporEnvelope.Approach(rightTip,rt,dt);
         }
         private void LateUpdate() => RenderTick(Time.deltaTime);
@@ -646,24 +862,45 @@ namespace Japensou.NuclearOption.VortexConventional
             float blend=1f-Mathf.Exp(-dt/.06f);
             var body=ResolveBody();
             if(body!=null){
-                var flow=transform.InverseTransformDirection(body.velocity-(Vector3)Wind.GetValue(aircraft));
+                var flow=transform.InverseTransformDirection(body.velocity-aircraft.GetWindVelocity());
                 // The shader samples density at scaled position minus phase.
                 // Its features therefore follow phase: air crosses the aircraft
                 // opposite to its air-relative velocity. Match the shader's
                 // anisotropic density coordinates without skewing that direction.
-                transport-=Vector3.Scale(flow,new Vector3(.42f,1.25f,.23f))*(dt*(.008f/.23f));
-                transport=new Vector3(Mathf.Repeat(transport.x,1f),Mathf.Repeat(transport.y,1f),Mathf.Repeat(transport.z,1f));
+                if(progressive)transport=Fs20VaporSheet.Advect(transport,flow,dt);
+                else{
+                    transport-=Vector3.Scale(flow,new Vector3(.42f,1.25f,.23f))*(dt*(.008f/.23f));
+                    transport=new Vector3(Mathf.Repeat(transport.x,1f),Mathf.Repeat(transport.y,1f),Mathf.Repeat(transport.z,1f));
+                }
             }
+            var stream=progressive ? Fs20VaporSheet.StreamFrame(transform) : default;
             foreach(var layer in layers){
                 var ps=layer.Particles;
                 if(ps==null || layer.LastState<0 || layer.LastState>=Fs20TDamagePolicy.Lost)continue;
+                if(progressive && !layer.Emitting && layer.Strength==0f && layer.RenderStrength==0f)continue;
                 layer.RenderStrength=Mathf.Lerp(layer.RenderStrength,layer.Strength,blend);
-                for(int i=0;i<layer.RenderProfile.Length;i++)
+                float visiblePeak=0f;
+                for(int i=0;i<layer.RenderProfile.Length;i++){
                     layer.RenderProfile[i]=Mathf.Lerp(layer.RenderProfile[i],layer.Profile[i],blend);
+                    visiblePeak=Mathf.Max(visiblePeak,layer.RenderProfile[i]);
+                }
                 float strength=layer.RenderStrength*layer.Visibility;
                 // Sub-visible fluctuations must not repeatedly restart the system.
-                if(layer.Emitting ? strength<.003f : strength>.012f)layer.Emitting=!layer.Emitting;
-                if(layer.Emitting)layer.Sheet.Render(layer.RenderProfile,layer.PointFlow,strength,layer.Visibility,dt,layer.LastState,viewCamera,transport,transform);
+                if(progressive){
+                    float peak=visiblePeak*layer.Visibility;
+                    bool show=peak>(layer.Emitting?.055f:.08f);
+                    if(!show){
+                        if(layer.Emitting)layer.Sheet.Hide();
+                        layer.Emitting=false;
+                        if(layer.Strength==0f)layer.RenderStrength=0f;
+                        continue;
+                    }
+                    layer.Emitting=true;
+                }else if(layer.Emitting ? strength<.003f : strength>.012f)layer.Emitting=!layer.Emitting;
+                if(layer.Emitting){
+                    layer.NoiseTransform=stream;
+                    layer.Sheet.Render(layer.RenderProfile,layer.PointFlow,strength,layer.Visibility,dt,layer.LastState,viewCamera,transport,transform);
+                }
                 else layer.Sheet.Hide();
             }
         }
@@ -703,17 +940,25 @@ namespace Japensou.NuclearOption.VortexConventional
             }
             foreach (var tip in tips)
             {
+                bool anyOrigin=false;
                 for (int i = 0; i < tip.Origins.Length; i++)
                 {
                     var owner = tip.Owners[i];
-                    bool alive = owner != null && tip.Chains[i].All(Attached);
+                    bool alive = owner != null && ChainAttached(tip.Chains[i]);
                     tip.Emitter.emitTransforms[i] = alive ? tip.Origins[i] : null;
+                    anyOrigin |= tip.Emitter.emitTransforms[i]!=null;
                 }
-                if(tip.Emitter.emitTransforms.All(t=>t==null))tip.Emitter.particles.Stop(false,ParticleSystemStopBehavior.StopEmittingAndClear);
+                if(!anyOrigin)tip.Emitter.particles.Stop(false,ParticleSystemStopBehavior.StopEmittingAndClear);
                 else if(!tip.Emitter.particles.isPlaying)tip.Emitter.particles.Play(false);
             }
         }
-        private static bool Attached(UnitPart part) => part != null && !part.IsDetached() && !(bool)Fragmented.GetValue(part);
+        private static bool ChainAttached(UnitPart[] chain)
+        {
+            for(int i=0;i<chain.Length;i++)if(!Attached(chain[i]))return false;
+            return true;
+        }
+        private static bool Attached(UnitPart part) => part != null && !part.IsDetached() && !Fragmented(part);
+        internal static bool HasPanel(AeroPart owner) => Attached(owner) && owner.hitPoints>0f;
         private void OnDisable() => StopLayers();
         private void OnDestroy(){if(layers!=null)foreach(var layer in layers){if(loadsRegistered)Fs20VaporDriver.Unregister(layer);layer.Sheet?.Dispose();}}
         private void StopLayers()

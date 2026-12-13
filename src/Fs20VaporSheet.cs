@@ -18,11 +18,14 @@ namespace Japensou.NuclearOption.VortexConventional
             public int Rows, Strips;
             public float Length;
             public Texture2D VolumeSkin;
+            public Texture2D FlowSkin;
+            public Vector3[] PlumePoints;
             public Vector3 VolumeMin,VolumeMax;
             public Matrix4x4 GridToFrame,FrameToGrid;
         }
         private const int Rows=33, Across=9;
         private readonly Fs20TVapor.Layer layer;
+        private readonly bool conformal;
         private readonly Mesh mesh;
         internal readonly MeshRenderer Renderer;
         private readonly Vector3[] positions;
@@ -122,17 +125,19 @@ namespace Japensou.NuclearOption.VortexConventional
             }
         }
 
-        internal Fs20VaporSheet(Fs20TVapor.Layer source)
+        internal Fs20VaporSheet(Fs20TVapor.Layer source, Material panelMaterial=null)
         {
             layer=source;
+            conformal=source.StartFactor>0f;
             positions=new Vector3[8];
-            var inherited=source.Particles.transform.Find("FS20 continuous vapor");
+            var inherited=panelMaterial?null:source.Particles.transform.Find("FS20 continuous vapor");
             if(inherited!=null){inherited.gameObject.SetActive(false);if(Application.isPlaying)UnityEngine.Object.Destroy(inherited.gameObject);else UnityEngine.Object.DestroyImmediate(inherited.gameObject);}
-            var visual=new GameObject("FS20 continuous vapor"){layer=source.Particles.gameObject.layer};
-            visual.transform.SetParent(source.Particles.transform,false);
+            var visual=new GameObject("FS20 continuous vapor"){layer=panelMaterial?source.Frame.gameObject.layer:source.Particles.gameObject.layer};
+            visual.transform.SetParent(conformal?source.Frame:source.Particles.transform,false);
             mesh=new Mesh{name="FS20 surface flow "+source.Key};mesh.MarkDynamic();
             visual.AddComponent<MeshFilter>().sharedMesh=mesh;Renderer=visual.AddComponent<MeshRenderer>();
-            Renderer.sharedMaterial=source.Particles.GetComponent<ParticleSystemRenderer>().sharedMaterial;
+            Renderer.sharedMaterial=panelMaterial?panelMaterial:source.Particles.GetComponent<ParticleSystemRenderer>().sharedMaterial;
+            if(conformal)properties.SetTexture("_NoiseTex",StreamNoise);
             Renderer.shadowCastingMode=ShadowCastingMode.Off;Renderer.receiveShadows=false;
             Renderer.lightProbeUsage=LightProbeUsage.Off;Renderer.reflectionProbeUsage=ReflectionProbeUsage.Off;
             Renderer.enabled=false;
@@ -142,9 +147,9 @@ namespace Japensou.NuclearOption.VortexConventional
             if(layer.Frame==null || damageState<0 || damageState>=Fs20TDamagePolicy.Lost){Hide();return;}
             int next=Mathf.Min(damageState,layer.SheetShapes.Length-1);
             var shape=layer.SheetShapes[next];
-            RenderVolume(shape,profile,worldFlow,strength,visibility,damageState,camera,transport,aircraftRoot);
+            RenderVolume(shape,profile,worldFlow,strength,visibility,damageState,camera,transport,aircraftRoot,dt);
         }
-        internal void Hide(){Renderer.enabled=false;PeakAlpha=0f;}
+        internal void Hide(){if(Renderer && Renderer.enabled)Renderer.enabled=false;PeakAlpha=births=0f;}
         internal void Dispose(){
             if(Application.isPlaying){if(Renderer!=null)UnityEngine.Object.Destroy(Renderer.gameObject);if(mesh!=null)UnityEngine.Object.Destroy(mesh);}
             else{if(Renderer!=null)UnityEngine.Object.DestroyImmediate(Renderer.gameObject);if(mesh!=null)UnityEngine.Object.DestroyImmediate(mesh);}

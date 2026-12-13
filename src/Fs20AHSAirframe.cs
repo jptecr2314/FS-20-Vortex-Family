@@ -26,6 +26,8 @@ namespace Japensou.NuclearOption.VortexConventional
                     throw new InvalidOperationException("AHS donor must retain the conventional A systems");
                 Fs20ExteriorPaint.PreserveSelection(prefab.transform);
                 float extra=Fs20CHSGeometry.Apply(prefab.transform,"Fs20AHS.json","AHS");
+                try { Fs20TVapor.AddStabilators(prefab.transform,Key,Fs20AirframeA.Key); }
+                catch(Exception ex) { Debug.LogWarning("FS20 stabilator mist unavailable: "+ex); }
                 Fs20AHSControls.Configure(prefab.transform);
                 parameters=UnityEngine.Object.Instantiate(donor.aircraftParameters);parameters.airfoils=donor.aircraftParameters.airfoils;
                 parameters.aircraftName="FS-20AHS Vortex";

@@ -1,3 +1,7 @@
+# FS-20 Vortex Family 0.7.7.8
+
+Reworked condensation for all ten mod variants. Narrower streams form along the forward fuselage, with gradual buildup and evaporation over the wings. Added independent stabilator mist on AHS and CHS and local canard response on E, EX and E/F-20G. Improved coverage of slats and moving trailing edges, including the split upper panels on NA and EX. The stock B retains its native effects.
+
 # FS-20 Vortex Family 0.7.7.7
 
 Fixed a multiplayer timeout during “Getting AuthTicket” on slower installations. The family now checks files once per connection attempt, before transport starts. Compatibility messages wait for native authentication. Hosts and clients must update together.
