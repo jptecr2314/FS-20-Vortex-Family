@@ -1,3 +1,9 @@
+# FS-20 Vortex Family 0.7.7.9 validation
+
+A hidden Steam dedicated server spawned ten AI aircraft. A client on the same PC joined with Blueprinter 2.1.2. In 0.7.7.8 all ten aircraft appeared, but seven sent zero slat positions where the client expected two. Only E, EX and E/F-20G received surface updates.
+
+The development fix passed all ten on first join and reconnect, including the hook slots on C, CHS and NA. A separate run added 6.5 seconds to the client's pre-connection file check. All 262 vapor layers received recent load data. This measures data delivery, not how much vapor is visible. Two independent PCs and human pilot handoffs remain untested.
+
 # FS-20 Vortex Family 0.7.7.8 validation
 
 The offline development build ran two short formation flights in Nuclear Option 0.34.6. All ten mod variants flew together. Both sides of the forward fuselage showed mist on every variant during the pull. The two runs showed 258 and 260 of 262 regions active at the sampled peak. All monitored surface layers cleared after unloading. The stock FS-20B retained its five native vapor renderers.

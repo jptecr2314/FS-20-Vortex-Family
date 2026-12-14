@@ -1,3 +1,7 @@
+# FS-20 Vortex Family 0.7.7.9
+
+Fixed missing slat and condensation updates on remote A, AHS, C, CHS, T, NA and FQ-20A aircraft. The multiplayer code now uses the aircraft's indexed parts to find the slats after physics separates the wings from the body hierarchy. It also checks for detached parts and layout changes before applying a visual update.
+
 # FS-20 Vortex Family 0.7.7.8
 
 Reworked condensation for all ten mod variants. Narrower streams form along the forward fuselage, with gradual buildup and evaporation over the wings. Added independent stabilator mist on AHS and CHS and local canard response on E, EX and E/F-20G. Improved coverage of slats and moving trailing edges, including the split upper panels on NA and EX. The stock B retains its native effects.

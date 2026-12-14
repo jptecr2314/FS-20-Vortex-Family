@@ -121,8 +121,9 @@ namespace Japensou.NuclearOption.VortexConventional
     public sealed class Fs20NetworkSurfaceState : MonoBehaviour
     {
         private Aircraft aircraft;
-        private Fs20THighLift[] tSlats;
-        private HighLiftDevice[] cSlats;
+        private Fs20THighLift[] tSlats = Array.Empty<Fs20THighLift>();
+        private HighLiftDevice[] cSlats = Array.Empty<HighLiftDevice>();
+        private bool slatsBound;
         private TailHook[] hooks;
         private Fs20TVapor vapor;
         private Fs20TVapor.Layer[] layers;
@@ -136,13 +137,23 @@ namespace Japensou.NuclearOption.VortexConventional
         internal void Bind(Aircraft value) { if (aircraft == null) aircraft = value; }
         private void BindParts()
         {
-            if (tSlats != null && Time.unscaledTime < nextBindings) return;
+            if (hooks != null && Time.unscaledTime < nextBindings) return;
             nextBindings = Time.unscaledTime + .5f;
-            tSlats = GetComponentsInChildren<Fs20THighLift>(true);
-            // The E's two authored slats have identical packet slots on owners and observers,
-            // even when the native simulation disables HighLiftDevice on a remote copy.
-            cSlats = TryGetComponent<Fs20ENetworkSlats>(out var authored) ? authored.devices
-                : GetComponentsInChildren<HighLiftDevice>(true).Where(x => x.enabled).ToArray();
+            // Local physics reparents the wings. Their network part indices stay in
+            // the same order on the simulator and on observers, unlike the hierarchy.
+            // Keep slots through damage. T and NA replace the native device on each part.
+            if (!slatsBound && aircraft.partLookup != null && aircraft.partLookup.Count != 0)
+            {
+                if (TryGetComponent<Fs20ENetworkSlats>(out var authored)) cSlats = authored.devices;
+                else
+                {
+                    var parts = aircraft.partLookup.Where(p => p != null);
+                    tSlats = parts.Select(p => p.GetComponent<Fs20THighLift>()).Where(x => x != null).Distinct().ToArray();
+                    cSlats = parts.Select(p => p.GetComponent<HighLiftDevice>())
+                        .Where(x => x != null && !x.TryGetComponent<Fs20THighLift>(out _)).Distinct().ToArray();
+                }
+                slatsBound = tSlats.Length + cSlats.Length > 0;
+            }
             hooks = GetComponentsInChildren<TailHook>(true);
             vapor = GetComponent<Fs20TVapor>();
             layers = vapor == null ? null : (Fs20TVapor.Layer[])Fs20NetworkSurfaces.Layers.GetValue(vapor);
@@ -176,7 +187,8 @@ namespace Japensou.NuclearOption.VortexConventional
                 PartIds = samples.Select(l => (byte)aircraft.partLookup.IndexOf(l.SourceOwner)).ToArray(),
                 Lift = samples.Select(l => l.SourceOwner.IsDetached() || !loads.TryGetValue(l.SourceOwner, out var sample) || Time.fixedTime-sample.Time > .15f ? 0f : sample.Lift).ToArray(),
                 Area = samples.Select(l => loads.TryGetValue(l.SourceOwner, out var sample) ? sample.Area : 0f).ToArray(),
-                Slats = tSlats.Select(x => x.Deployment).Concat(cSlats.Select(x => (float)Fs20NetworkSurfaces.Position.GetValue(x))).ToArray(),
+                Slats = tSlats.Select(x => x == null ? 0f : x.Deployment)
+                    .Concat(cSlats.Select(x => x == null ? 0f : (float)Fs20NetworkSurfaces.Position.GetValue(x))).ToArray(),
                 Hooks = hooks.Select(x => (float)Fs20NetworkSurfaces.Amount.GetValue(x)).ToArray(),
                 HookFlags = hooks.Select(x => (byte)(((bool)Fs20NetworkSurfaces.Deployed.GetValue(x) ? 1 : 0) |
                     ((bool)Fs20NetworkSurfaces.Hooked.GetValue(x) ? 2 : 0) | (x.GetComponent<Fs20HookFairing>()?.Overloaded == true ? 4 : 0))).ToArray() };
@@ -213,11 +225,12 @@ namespace Japensou.NuclearOption.VortexConventional
         }
         private void Animate(float deltaTime)
         {
-            if (!received) return;
+            if (!received || target.Slats.Length != tSlats.Length + cSlats.Length || target.Hooks.Length != hooks.Length) return;
             float step = Mathf.Min(deltaTime, .1f) * 2f;
             for (int i = 0; i < tSlats.Length; i++)
             {
                 var mechanism = tSlats[i];
+                if (mechanism == null || !Attached(mechanism)) continue;
                 float value = Mathf.MoveTowards(mechanism.Deployment, target.Slats[i], step);
                 Fs20NetworkSurfaces.TDeployment.SetValue(mechanism, value);
                 foreach (var slat in (Fs20TSlat[])Fs20NetworkSurfaces.TSlats.GetValue(mechanism))
@@ -226,6 +239,7 @@ namespace Japensou.NuclearOption.VortexConventional
             for (int i = 0; i < cSlats.Length; i++)
             {
                 var mechanism = cSlats[i];
+                if (mechanism == null || !Attached(mechanism)) continue;
                 float value = Mathf.MoveTowards((float)Fs20NetworkSurfaces.Position.GetValue(mechanism), target.Slats[tSlats.Length+i], step);
                 Fs20NetworkSurfaces.Position.SetValue(mechanism, value);
                 foreach (var moving in (Array)Fs20NetworkSurfaces.Moving.GetValue(mechanism))
@@ -237,7 +251,7 @@ namespace Japensou.NuclearOption.VortexConventional
             for (int i = 0; i < hooks.Length; i++)
             {
                 var hook = hooks[i];
-                if (!Attached(hook)) continue;
+                if (hook == null || !Attached(hook)) continue;
                 float amount = Mathf.MoveTowards((float)Fs20NetworkSurfaces.Amount.GetValue(hook), target.Hooks[i], step);
                 Fs20NetworkSurfaces.Amount.SetValue(hook, amount);
                 Fs20NetworkSurfaces.Deployed.SetValue(hook, (target.HookFlags[i] & 1) != 0);
