@@ -1,3 +1,4 @@
+using NativeMount = global::NuclearOption.SavedMission.Loadout.Mount;
 using System;
 using System.Collections.Generic;
 using UnityEngine.Rendering;
@@ -30,10 +31,10 @@ namespace Japensou.NuclearOption.VortexConventional
                 postfix: new HarmonyMethod(typeof(Fs20QuadAdapter), nameof(AfterSpawn)));
         }
 
-        private static void AfterSpawn(Hardpoint __instance, Aircraft __0, WeaponMount __1, GameObject __result)
+        private static void AfterSpawn(Hardpoint __instance, Aircraft __0, NativeMount __1, GameObject __result)
         {
-            if (!__result || !__0 || !__1 ||
-                !Fs20QuadRack.Owns(__1) || !__instance.Pylon || __result.transform.Find(AdapterName))
+            if (!__result || !__0 || !__1.WeaponMount ||
+                !Fs20QuadRack.Owns(__1.WeaponMount) || !__instance.Pylon || __result.transform.Find(AdapterName))
                 return;
 
             var rack = __result.transform;

@@ -19,7 +19,7 @@ namespace Japensou.NuclearOption.VortexConventional
         {
             if (Owner != null && Fs20TDamageGate.Allow(Owner, true)) ((IDamageable)Owner).TakeShockwave(origin, a, b);
         }
-        public void Detach(Vector3 velocity, Vector3 angularVelocity) { if (Owner != null) ((IDamageable)Owner).Detach(velocity, angularVelocity); }
+        public void Break(Vector3 velocity, Vector3 angularVelocity) { if (Owner != null) ((IDamageable)Owner).Break(velocity, angularVelocity); }
         public ArmorProperties GetArmorProperties() => Owner == null ? default(ArmorProperties) : ((IDamageable)Owner).GetArmorProperties();
         public Unit GetUnit() => Owner == null ? null : ((IDamageable)Owner).GetUnit();
         public float GetMass() => Owner == null ? 0 : ((IDamageable)Owner).GetMass();

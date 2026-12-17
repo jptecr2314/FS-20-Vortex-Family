@@ -61,22 +61,22 @@ public sealed class Fs20ExSplitControl : MonoBehaviour
         chooseEvadeMode.Invoke(__instance,null);
     }
 
-    static void BreakFromIr(ref GlobalPosition __0, Aircraft ___aircraft, Missile ___evadingMissile)
+    static void BreakFromIr(ref GlobalPosition __0, Aircraft ___aircraft, Missile ___reactingToMissiles)
     {
         if (!Fs20AiGuidance.IsExCombat(___aircraft) ||
-            !defence.TryGetValue(___aircraft,out var state) || !___evadingMissile ||
-            ___evadingMissile!=state.Threat || ___evadingMissile.targetID!=___aircraft.persistentID) return;
+            !defence.TryGetValue(___aircraft,out var state) || !___reactingToMissiles ||
+            ___reactingToMissiles!=state.Threat || ___reactingToMissiles.targetID!=___aircraft.persistentID) return;
 
         var body=___aircraft.CockpitRB();
-        if (!body || !___evadingMissile.rb) return;
+        if (!body || !___reactingToMissiles.rb) return;
         float age=Time.time-state.IrWarningTime;
         float speed=(body.velocity-___aircraft.GetWindVelocity()).magnitude;
         float height=___aircraft.radarAlt;
         if (age<0f || age>2.5f || height<450f || speed<105f || Mathf.Abs(body.transform.forward.y)>.82f) return;
 
-        Vector3 offset=___evadingMissile.transform.position-body.position;
+        Vector3 offset=___reactingToMissiles.transform.position-body.position;
         float range=offset.magnitude;
-        float closure=Vector3.Dot(body.velocity-___evadingMissile.rb.velocity,offset.normalized);
+        float closure=Vector3.Dot(body.velocity-___reactingToMissiles.rb.velocity,offset.normalized);
         if (range<40f || closure<35f) return;
 
         // Bias the existing native evade destination during the close approach

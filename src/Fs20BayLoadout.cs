@@ -20,12 +20,12 @@ namespace Japensou.NuclearOption.VortexConventional
             manager.hardpointSets[1].weaponOptions.Any(w => w != null && w.jsonKey == Fs20AugerMount.Key);
         private static void Normalize(WeaponManager manager, Loadout loadout)
         {
-            if (!Ours(manager) || loadout == null || loadout.weapons.Count <= 2) return;
-            var keys = NormalizeKeys(loadout.weapons.Select(w => w == null ? null : w.jsonKey).ToArray(), manager.hardpointSets.Length);
+            if (!Ours(manager) || loadout == null || loadout.mounts.Count <= 2) return;
+            var keys = NormalizeKeys(loadout.mounts.Select(w => w.WeaponMount?.jsonKey).ToArray(), manager.hardpointSets.Length);
             if (Fs20AugerMount.IsAuger(keys[1]))
-                loadout.weapons[1] = manager.hardpointSets[1].weaponOptions.First(w => w != null && w.jsonKey == Fs20AugerMount.Key);
-            if (keys[2] == null) loadout.weapons[2] = null;
-            if (loadout.weapons.Count > keys.Length) loadout.weapons.RemoveRange(keys.Length, loadout.weapons.Count - keys.Length);
+                loadout.mounts[1] = new Loadout.Mount(manager.hardpointSets[1].weaponOptions.First(w => w != null && w.jsonKey == Fs20AugerMount.Key));
+            if (keys[2] == null) loadout.mounts[2] = default;
+            if (loadout.mounts.Count > keys.Length) loadout.mounts.RemoveRange(keys.Length, loadout.mounts.Count - keys.Length);
         }
 
         [HarmonyPatch(typeof(WeaponSelector), "PopulateOptions")]
@@ -84,10 +84,10 @@ namespace Japensou.NuclearOption.VortexConventional
                 // 0.5.0/1 appended two Auger-only slots after the native ones.
                 // Migrate the paired selection without shifting the hook slot.
                 int first = __0.hardpointSets.Length;
-                if (LegacyPair(__instance.Selected.Select(s => s.Key).ToArray(), first))
-                    __result.weapons[1] = __0.hardpointSets[1].weaponOptions.First(w => w != null && w.jsonKey == Fs20AugerMount.Key);
-                else if (__instance.Selected.Count > 1 && Fs20AugerMount.IsAuger(__instance.Selected[1].Key))
-                    __result.weapons[1] = __0.hardpointSets[1].weaponOptions.First(w => w != null && w.jsonKey == Fs20AugerMount.Key);
+                if (LegacyPair(__instance.Selected.Select(s => (s as SavedWeaponMount)?.Key).ToArray(), first))
+                    __result.mounts[1] = new Loadout.Mount(__0.hardpointSets[1].weaponOptions.First(w => w != null && w.jsonKey == Fs20AugerMount.Key));
+                else if (__instance.Selected.Count > 1 && Fs20AugerMount.IsAuger((__instance.Selected[1] as SavedWeaponMount)?.Key))
+                    __result.mounts[1] = new Loadout.Mount(__0.hardpointSets[1].weaponOptions.First(w => w != null && w.jsonKey == Fs20AugerMount.Key));
                 Normalize(__0, __result);
             }
         }

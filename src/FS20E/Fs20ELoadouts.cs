@@ -1,3 +1,4 @@
+using NativeMount = global::NuclearOption.SavedMission.Loadout.Mount;
 using System;
 using System.Linq;
 using System.Collections.Generic;
@@ -33,9 +34,9 @@ internal static class Fs20ELoadouts
                     set.name == "Internal Cannon" ? "gun_20mm_internal_500" : null;
                 var mount = key == null ? null : set.weaponOptions.FirstOrDefault(w=>w && w.jsonKey==key);
                 if (key!=null && !mount) throw new InvalidOperationException("Missing "+key+" in "+set.name+" for "+name);
-                load.weapons.Add(set == full ? fullChoice : mount);
+                load.mounts.Add(new Loadout.Mount(set == full ? fullChoice : mount));
             }
-            if (load.weapons.Count(w=>w && !w.GunAmmo) < (outside == null ? 1 : 2))
+            if (load.mounts.Count(w=>w.WeaponMount && !w.WeaponMount.GunAmmo) < (outside == null ? 1 : 2))
                 throw new InvalidOperationException("FS-20E bay sets missing for " + name);
             return new StandardLoadout { Name=Prefix+name, loadout=load, FuelRatio=.7f };
         }
@@ -45,7 +46,7 @@ internal static class Fs20ELoadouts
             Preset("IRM-S2", "AAM3_triple_internal_compact", "AAM3_single_internal") };
         parameters.StandardLoadouts = (parameters.StandardLoadouts ?? Array.Empty<StandardLoadout>())
             .Select(p => new StandardLoadout { Name=p.Name, disabled=p.disabled, FuelRatio=p.FuelRatio,
-                loadout=new Loadout { weapons=p.loadout.weapons.Concat(new WeaponMount[]{null}).ToList() } })
+                loadout=new Loadout(p.loadout.mounts.Concat(new[]{Loadout.Mount.Empty}).ToList()) })
             .Concat(presets)
             .Concat(full.weaponOptions.Where(w => w).Select(w => Preset(w.mountName, null, null, w))).ToArray();
     }
@@ -76,13 +77,13 @@ internal static class Fs20ELoadouts
     private static void ScopeCombinedLoadout(WeaponManager manager, Loadout loadout)
     {
         var groups = manager ? manager.hardpointSets : null;
-        var weapons = loadout?.weapons;
+        var weapons = loadout?.mounts;
         if (groups == null || weapons == null) return;
 
         for (int i = 0; i < weapons.Count; i++)
-            if (Fs20EFullBay.IsCombinedMount(weapons[i]) &&
-                (i >= groups.Length || !Fs20EFullBay.AllowsCombinedMount(groups[i], weapons[i])))
-                weapons[i] = null;
+            if (Fs20EFullBay.IsCombinedMount(weapons[i].WeaponMount) &&
+                (i >= groups.Length || !Fs20EFullBay.AllowsCombinedMount(groups[i], weapons[i].WeaponMount)))
+                weapons[i] = default;
     }
 
     [HarmonyPatch(typeof(WeaponSelector), "PopulateOptions")]
@@ -130,18 +131,18 @@ internal static class Fs20ELoadouts
 
     // The family resolves left and right prefabs in its prefix. Place those
     // game models at the two authored pivots in the E's straight central bay.
-    static void FitEModel(Hardpoint __instance,Aircraft __0,WeaponMount __1)
+    static void FitEModel(Hardpoint __instance,Aircraft __0,NativeMount __1)
     {
-        if (!__0 || !__0.definition || !Fs20EPlugin.IsEFamily(__0.definition.jsonKey) || !__1) return;
-        int side=__1.jsonKey=="JP_FS20_INTERNAL_AUGER_L" ? -1 : __1.jsonKey=="JP_FS20_INTERNAL_AUGER_R" ? 1 : 0;
+        if (!__0 || !__0.definition || !Fs20EPlugin.IsEFamily(__0.definition.jsonKey) || !__1.WeaponMount) return;
+        int side=__1.WeaponMount.jsonKey=="JP_FS20_INTERNAL_AUGER_L" ? -1 : __1.WeaponMount.jsonKey=="JP_FS20_INTERNAL_AUGER_R" ? 1 : 0;
         var pos=new Vector3(side*.26f,-1.05f,.0088312f);
         if (side==0)
         {
-            if(__1.jsonKey!="bomb_500_glide_internalx1" || !__instance.part.name.StartsWith("weaponBay_")) return;
+            if(__1.WeaponMount.jsonKey!="bomb_500_glide_internalx1" || !__instance.part.name.StartsWith("weaponBay_")) return;
             side=__instance.part.name.EndsWith("_L") ? -1 : 1;
             pos=new Vector3(side*.4f,-1.03557f,-.15708f);
-            var model=__1.prefab.GetComponentInChildren<MountedMissile>(true);
-            pos-=__1.prefab.transform.InverseTransformPoint(model.transform.position);
+            var model=__1.WeaponMount.prefab.GetComponentInChildren<MountedMissile>(true);
+            pos-=__1.WeaponMount.prefab.transform.InverseTransformPoint(model.transform.position);
         }
         __instance.transform.SetPositionAndRotation(__0.transform.TransformPoint(pos),__0.transform.rotation);
     }
@@ -167,8 +168,8 @@ internal static class Fs20ELoadouts
                     object[] args={__0,preset.Name};
                     if ((bool)saved.Invoke(null,args)) continue;
                     string name=(string)section.Invoke(null,args);
-                    for (int i=0;i<preset.loadout.weapons.Count;i++)
-                        cfg.Bind(name,"Hardpoint_"+i,"","").Value=preset.loadout.weapons[i]?.jsonKey??"";
+                    for (int i=0;i<preset.loadout.mounts.Count;i++)
+                        cfg.Bind(name,"Hardpoint_"+i,"","").Value=preset.loadout.mounts[i].WeaponMount?.jsonKey??"";
                     cfg.Bind(name,"Fuel",1f,"").Value=preset.FuelRatio;
                     cfg.Bind(name,"Saved",false,"").Value=true;
                 }

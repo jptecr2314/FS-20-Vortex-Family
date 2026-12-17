@@ -1,3 +1,4 @@
+using NativeMount = global::NuclearOption.SavedMission.Loadout.Mount;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -141,18 +142,18 @@ namespace Japensou.NuclearOption.Fs20EEscort
         static HardpointSet FindGroup(Aircraft aircraft) =>
             aircraft.weaponManager.hardpointSets.FirstOrDefault(set => set.name == GroupName);
 
-        static bool AllowMount(Hardpoint __instance, Aircraft __0, WeaponMount __1)
+        static bool AllowMount(Hardpoint __instance, Aircraft __0, NativeMount __1)
         {
-            if (!__0 || !__0.definition || !__1) return true;
+            if (!__0 || !__0.definition || !__1.WeaponMount) return true;
             if (__0.definition.jsonKey == Ef20gTanks.AircraftKey &&
                 FindGroup(__0)?.hardpoints.Contains(__instance) == true) return false;
-            return !IsWingtipEcm(__1) || (__0.definition.jsonKey == "JP_FS20_E" &&
+            return !IsWingtipEcm(__1.WeaponMount) || (__0.definition.jsonKey == "JP_FS20_E" &&
                 FindGroup(__0)?.hardpoints.Contains(__instance) == true);
         }
 
-        static void BindMount(Hardpoint __instance, Aircraft __0, WeaponMount __1, GameObject __result)
+        static void BindMount(Hardpoint __instance, Aircraft __0, NativeMount __1, GameObject __result)
         {
-            if (!__result || !IsWingtipEcm(__1)) return;
+            if (!__result || !IsWingtipEcm(__1.WeaponMount)) return;
             var pod = __result.GetComponent<WingtipEcm>();
             pod.owner = __0;
             pod.hardpoint = __instance;
@@ -198,7 +199,7 @@ namespace Japensou.NuclearOption.Fs20EEscort
 
         bool HasAttachedEmitter() => fixedWingtip
             ? !fixedWingtip.IsDetached()
-            : hardpoint != null && IsWingtipEcm(hardpoint.GetMount()) && !hardpoint.part.IsDetached();
+            : hardpoint != null && IsWingtipEcm(hardpoint.GetMount().WeaponMount) && !hardpoint.part.IsDetached();
 
         static Vector3 ReadVector(BinaryReader input) =>
             new Vector3(input.ReadSingle(), input.ReadSingle(), input.ReadSingle());

@@ -1,3 +1,4 @@
+using NativeMount = global::NuclearOption.SavedMission.Loadout.Mount;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -38,7 +39,7 @@ namespace Japensou.NuclearOption.Aam98i
                 prefix: new HarmonyMethod(typeof(Aam98iMounts), nameof(BeforeAvailable)) { priority = Priority.Last });
             harmony.Patch(AccessTools.Method(typeof(WeaponChecker), nameof(WeaponChecker.MountAllowedHardpoint)),
                 prefix: new HarmonyMethod(typeof(Aam98iMounts), nameof(BeforeAvailable)) { priority = Priority.Last });
-            var selection = AccessTools.Inner(typeof(global::NuclearOption.SavedMission.SavedLoadout), "SelectedMount");
+            var selection = typeof(global::NuclearOption.SavedMission.SavedWeaponMount);
             harmony.Patch(AccessTools.Method(selection, "GetWeaponMount"),
                 prefix: new HarmonyMethod(typeof(Aam98iMounts), nameof(BeforeSavedMount)) { priority = Priority.Last });
             harmony.Patch(AccessTools.Method(typeof(WeaponChecker), nameof(WeaponChecker.MountAllowedHQ)),
@@ -311,10 +312,10 @@ namespace Japensou.NuclearOption.Aam98i
         private static void BeforeAvailable(HardpointSet __1) => instance.Ensure(__1);
         private static void BeforeSavedMount(HardpointSet __0) => instance.Ensure(__0);
 
-        private static void BeforePylonMatch(ref WeaponMount __0)
+        private static void BeforePylonMatch(ref NativeMount __0)
         {
-            if (__0 && instance.donors.TryGetValue(__0, out var source))
-                __0 = source;
+            if (__0.WeaponMount && instance.donors.TryGetValue(__0.WeaponMount, out var source))
+                __0 = new NativeMount(source);
         }
 
         private static void AfterMountAllowedHQ(WeaponMount __0, FactionHQ __1, ref bool __result)

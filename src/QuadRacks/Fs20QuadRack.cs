@@ -1,3 +1,4 @@
+using NativeMount = global::NuclearOption.SavedMission.Loadout.Mount;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -49,10 +50,10 @@ namespace Japensou.NuclearOption.VortexConventional
 
         internal static void RegisterFamily(Encyclopedia catalog) => instance?.Register(catalog);
 
-        private static void BeforePylonMatch(ref WeaponMount __0)
+        private static void BeforePylonMatch(ref NativeMount __0)
         {
-            if (__0 && instance.donors.TryGetValue(__0, out var donor))
-                __0 = donor;
+            if (__0.WeaponMount && instance.donors.TryGetValue(__0.WeaponMount, out var donor))
+                __0 = new NativeMount(donor);
         }
 
         private static void AfterMountAllowedHQ(WeaponMount __0, FactionHQ __1, ref bool __result)

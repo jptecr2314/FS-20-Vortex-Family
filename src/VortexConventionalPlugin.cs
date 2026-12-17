@@ -12,7 +12,7 @@ using UnityEngine;
 namespace Japensou.NuclearOption.VortexConventional
 {
     [BepInPlugin(PluginId, "FS-20 Vortex Family", ReleaseVersion)]
-    [BepInDependency("com.nikkorap.blueprinter")]
+    [BepInDependency("com.nikkorap.blueprinter", "2.2.0")]
     [BepInDependency("com.nikkorap.spiny.loadoutpresets", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.offiry.qol", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInIncompatibility(Fs20IdentityMigration.PreviousId)]
@@ -20,7 +20,7 @@ namespace Japensou.NuclearOption.VortexConventional
     public sealed class VortexConventionalPlugin : BaseUnityPlugin
     {
         private const string PluginId = Fs20IdentityMigration.Id;
-        internal const string ReleaseVersion = "0.7.7.9";
+        internal const string ReleaseVersion = "0.7.8.0";
         private const string StockKey = "SmallFighter1";
         private const string VariantKey = "JP_FS20_CTOL";
         private const int PrefabHash = 0x6A20C701;

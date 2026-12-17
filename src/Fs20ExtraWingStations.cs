@@ -137,7 +137,8 @@ namespace Japensou.NuclearOption.VortexConventional
             var point=(Hardpoint)Clone.Invoke(source,null);
             point.transform=transform;point.part=owner;point.HardpointIndex=index;point.Pylon=renderer;
             point.bayDoors=Array.Empty<BayDoor>();point.BuiltInWeapons=Array.Empty<Weapon>();point.BuiltInTurrets=Array.Empty<Turret>();
-            foreach(string name in new[]{"mount","spawnedPrefab"}) Fs20Tuning.Field(typeof(Hardpoint),name).SetValue(point,null);
+            point.mount = default;
+            Fs20Tuning.Field(typeof(Hardpoint),"spawnedPrefab").SetValue(point,null);
             var field=Fs20Tuning.Field(typeof(Hardpoint),"pylonOptions");var options=(Array)field.GetValue(source);var copy=Array.CreateInstance(field.FieldType.GetElementType(),renderer==null?0:options.Length);
             for(int i=0;i<copy.Length;i++) {var option=Clone.Invoke(options.GetValue(i),null);Fs20Tuning.Field(option.GetType(),"renderer").SetValue(option,renderer);copy.SetValue(option,i);}
             field.SetValue(point,copy);return point;
@@ -248,11 +249,11 @@ namespace Japensou.NuclearOption.VortexConventional
         {
             if(manager==null||loadout==null||manager.GetComponentInParent<Fs20ExtraWingStations>(true)==null)return;
             SyncOptions(manager);
-            while(loadout.weapons.Count<manager.hardpointSets.Length)loadout.weapons.Add(null);
+            while(loadout.mounts.Count<manager.hardpointSets.Length)loadout.mounts.Add(default);
             for (int i = 0; i < manager.hardpointSets.Length; i++)
             {
                 var group = manager.hardpointSets[i];
-                if (group != null && group.name == "Wingtip rails" && !group.weaponOptions.Contains(loadout.weapons[i])) loadout.weapons[i] = null;
+                if (group != null && group.name == "Wingtip rails" && !group.weaponOptions.Contains(loadout.mounts[i].WeaponMount)) loadout.mounts[i] = default;
             }
         }
         private static int DisplayRank(string name)
@@ -337,7 +338,7 @@ namespace Japensou.NuclearOption.VortexConventional
             [HarmonyPostfix, HarmonyPriority(Priority.Last)]
             private static void Postfix(HardpointSet __1, List<WeaponMount> __5)
             {
-                if (IsManagedWingtipGroup(__1)) Fs20WingtipOptions.DeduplicateAvailable(__5, __1.weaponMount);
+                if (IsManagedWingtipGroup(__1)) Fs20WingtipOptions.DeduplicateAvailable(__5, __1.mount.WeaponMount);
             }
         }
         // Native PopulateOptions appends its tuple list. Clear only our rail menu,

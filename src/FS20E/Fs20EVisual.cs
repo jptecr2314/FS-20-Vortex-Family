@@ -180,6 +180,13 @@ public static class Fs20EVisual
         foreach(var mat in root.GetComponentsInChildren<Renderer>(true).SelectMany(o=>o.sharedMaterials)
                     .Concat(Resources.FindObjectsOfTypeAll<Material>()))
             if(mat && !bank.ContainsKey(Clean(mat.name))) bank.Add(Clean(mat.name),mat);
+        // The authored cockpit uses the pre-0.35 material key. Bind it to
+        // the donor's actual inner glass before the generic opaque fallback.
+        var innerGlass = root.GetComponentsInChildren<MeshRenderer>(true)
+            .FirstOrDefault(m => m.name == "canopy_int");
+        if (!innerGlass || !innerGlass.sharedMaterial)
+            throw new InvalidDataException("Missing Vortex interior canopy glass");
+        bank["smallFighter1_canopy_int"] = innerGlass.sharedMaterial;
         var result=new Dictionary<string,Material>();
         int count=Count(r,256);
         for(int i=0;i<count;i++)

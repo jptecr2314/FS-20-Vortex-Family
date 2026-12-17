@@ -10,7 +10,6 @@ namespace Japensou.NuclearOption.VortexConventional
         [SerializeField] internal Transform Marker;
         [SerializeField] internal Vector3 DryCenter, PayloadCenter;
         private static readonly FieldInfo Fired = AccessTools.Field(typeof(MountedMissile), "fired");
-        private static readonly FieldInfo Mount = Fs20Tuning.Field(typeof(Hardpoint), "mount");
         private static readonly FieldInfo Spawned = Fs20Tuning.Field(typeof(Hardpoint), "spawnedPrefab");
         private AeroPart part;
         private WeaponManager manager;
@@ -31,7 +30,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 foreach (var hp in manager.hardpointSets.SelectMany(s => s.hardpoints))
                 {
                     if (hp.part != part) continue;
-                    var mount = (WeaponMount)Mount.GetValue(hp);var prefab = (GameObject)Spawned.GetValue(hp);
+                    var mount = hp.GetMount().WeaponMount;var prefab = (GameObject)Spawned.GetValue(hp);
                     if (mount != null && mount.jsonKey.StartsWith("JP_FS20_INTERNAL_AUGER_") && prefab != null)
                         missile = prefab.GetComponentInChildren<MountedMissile>();
                 }

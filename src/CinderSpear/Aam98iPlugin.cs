@@ -68,7 +68,7 @@ namespace Japensou.NuclearOption.Aam98i
                 Object.DestroyImmediate(prefab.GetComponent<ARHSeeker>());
                 var irDatalink = prefab.AddComponent<Aam98iSeeker>();
                 JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(ir), irDatalink);
-                AccessTools.Field(typeof(IRSeeker), "flareRejection").SetValue(irDatalink, FlareRejection);
+                AccessTools.Field(typeof(IRSeeker), "flareRejectionBase").SetValue(irDatalink, FlareRejection);
                 AccessTools.Field(typeof(MissileSeeker), "missile").SetValue(irDatalink, missile);
 
                 var definition = Object.Instantiate(donor);

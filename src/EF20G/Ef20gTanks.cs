@@ -1,3 +1,4 @@
+using NativeMount = global::NuclearOption.SavedMission.Loadout.Mount;
 using System;
 using System.IO;
 using System.Linq;
@@ -49,22 +50,22 @@ namespace Japensou.NuclearOption.Fs20EEscort
 
         static void NormalizeEquipment(Aircraft aircraft, Loadout loadout)
         {
-            if (!aircraft || !aircraft.definition || aircraft.definition.jsonKey != AircraftKey || loadout?.weapons == null)
+            if (!aircraft || !aircraft.definition || aircraft.definition.jsonKey != AircraftKey || loadout?.mounts == null)
                 return;
 
             // Keep the order and length of the saved array. Old snapshots can
             // still contain the selectable tip equipment or the single MJP.
             var groups = aircraft.weaponManager.hardpointSets;
-            for (int i = 0; i < groups.Length && i < loadout.weapons.Count; i++)
+            for (int i = 0; i < groups.Length && i < loadout.mounts.Count; i++)
             {
-                var mount = loadout.weapons[i];
+                var mount = loadout.mounts[i].WeaponMount;
                 if (!mount) continue;
                 string station = groups[i].name;
                 if (station == WingtipEcm.GroupName)
-                    loadout.weapons[i] = null;
+                    loadout.mounts[i] = default;
                 else if (station == EscortPodPlugin.GroupName && mount.jsonKey == EscortPodPlugin.MountKey &&
                     Encyclopedia.WeaponLookup.TryGetValue(EscortPodPlugin.PairKey, out var pair))
-                    loadout.weapons[i] = pair;
+                    loadout.mounts[i] = new Loadout.Mount(pair);
             }
         }
 
@@ -193,14 +194,14 @@ namespace Japensou.NuclearOption.Fs20EEscort
                 Name = preset.Name.Replace("ARAD-116 x2", mount.mountName),
                 disabled = preset.disabled,
                 FuelRatio = preset.FuelRatio,
-                loadout = new Loadout { weapons = preset.loadout.weapons.Select(option => option == source ? mount : option).ToList() }
+                loadout = new Loadout(preset.loadout.mounts.Select(option => option.WeaponMount == source ? new Loadout.Mount(mount) : option).ToList())
             }).ToArray();
             return mount;
         }
 
         internal static bool IsTank(WeaponMount mount) => mount && mount.jsonKey == TankKey;
 
-        static bool AllowMount(Hardpoint __instance, Aircraft __0, WeaponMount __1) => !IsTank(__1) ||
+        static bool AllowMount(Hardpoint __instance, Aircraft __0, NativeMount __1) => !IsTank(__1.WeaponMount) ||
             (__0 && __0.definition && __0.definition.jsonKey == AircraftKey && TankStation(__0)?.hardpoints.Contains(__instance) == true);
 
         static Vector3 ReadVector(BinaryReader input) => new Vector3(input.ReadSingle(), input.ReadSingle(), input.ReadSingle());

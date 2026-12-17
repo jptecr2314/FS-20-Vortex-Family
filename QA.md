@@ -1,3 +1,18 @@
+# FS-20 Vortex Family 0.7.8.0 validation
+
+## Nuclear Option 0.35, Steam build 27462665
+
+Test environment used a separate game profile, Unity 6000.3.28f1, BepInEx 5.4.23.6, Blueprinter 2.2.0, the family and private instrumentation. No standalone weapon or variant plugins were loaded.
+
+- Opened each of the ten added aircraft through the family selector. Verified its preview, catalog key, network index and unique prefab hash. Resolved 864 station and weapon combinations through the native saved-mount lookup. This checks option resolution, not every possible mixed loadout or weapon release.
+- Compared the 0.35 stock wing with the previous reference. Both affected wings gained 14 vertices in the removed hardware region. All retained triangle indices matched, with position and UV differences below 0.000001.
+- In Heartland, flew the E with ten AI aircraft. Checked the A's CinderSpear quad rack, carrier hooks on C, CHS and NA, a combined bay on EX and both external tanks and escort pods on G. Separately flew an EX through climb, turn and recovery.
+- Checked the physical HUD and HMD anchors, HUD overlay and local aircraft binding. Reproduced the opaque inner canopy on E and EX. Confirmed a clear forward view after binding the stock glass. The physical HUD checks cover attachment and activation. They do not cover every symbol, display option or rear-seat transition.
+- Compared the stock B's per-nozzle IR range (1.5 to 6.5) with the variants. The E and G have two such engines. The EX uses 1.2 to 5.2 on each. These are game configuration values, not missile detection distances.
+- Connected to a hidden Steam dedicated server from a client on the same PC. The client received both slat slots per aircraft and recent load data on 262 of 262 vapor layers across all ten AI variants, on first join and after reconnecting.
+
+Two independent PCs, other mod combinations, extended combat and human crew handoffs remain untested. Results below refer to older game versions.
+
 # FS-20 Vortex Family 0.7.7.9 validation
 
 A hidden Steam dedicated server spawned ten AI aircraft. A client on the same PC joined with Blueprinter 2.1.2. In 0.7.7.8 all ten aircraft appeared, but seven sent zero slat positions where the client expected two. Only E, EX and E/F-20G received surface updates.

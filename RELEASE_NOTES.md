@@ -1,19 +1,25 @@
-# FS-20 Vortex Family 0.7.7.9
+# FS-20 Vortex Family 0.7.8.0
 
-**Multiplayer fix for missing wing vapor and slat movement.** If a Vortex looked fine from the cockpit but its wings looked static to other players, this update addresses a synchronization bug that could cause that difference.
+**Cold Front brings a new cockpit renderer, changes to AI and a new loadout format. This update brings all ten Vortex variants to Nuclear Option 0.35.** The stock FS-20B stays in the family selector with its native flight model and vapor.
 
-## What changed
+## What you will notice
 
-- **FS-20A, AHS, C, CHS, T, NA and FQ-20A** now send both slat positions even after the game starts simulating the wings separately. Previously, a missing pair of slat values caused the receiving client to discard the entire update, including the data used to draw vapor.
-- **FS-20E, EX and E/F-20G** keep their existing slat references. The stock **FS-20B** keeps its native effects.
-- Remote animation skips detached parts and checks that the current layout still matches the received update. Flight controls and the vapor settings introduced in 0.7.7.8 are unchanged.
+- **Aircraft selection.** The A and C wing conversion now fits the revised stock mesh. A failed conversion used to prevent several aircraft further down the family tree from appearing. The original paint coordinates and the removal of the VTOL roll posts are preserved.
+- **Cockpit visibility.** The FS-20E, FS-20EX and E/F-20G now take the inner canopy glass directly from the stock Vortex. A renamed material could put an opaque metal panel across the pilot's view. The tandem seats also use the game's new crew indices.
+- **AI and infrared signature.** The EX reads the incoming missile tracked by the new AI when responding to an IR warning. This fixes the startup error in `RunEvadeMode`. The family inherits the updated Vortex nozzle values once. The EX retains its own 20% reduction per engine relative to the E.
+- **Weapons and stores.** The bays, wing stations, quad racks, wingtip ECM, escort pods and external tanks now use the new mount format. Saved weapon selections, station restrictions, store costs and takeoff estimates follow that format. CinderSpear uses the updated native IR seeker settings.
+- **Damage and multiplayer.** Updated collision bounds and damage forwarding for the new physics API. This build keeps the remote slat and condensation synchronization introduced in 0.7.7.9.
 
-## Multiplayer testing
+## Installation
 
-On a private Steam dedicated server with a client on the same PC, the fix brought remote surface updates from **3 of 10 to 10 of 10** AI variants. All ten also passed after reconnecting. A separate run with a 6.5-second delay during the file check delivered fresh data to all 262 vapor layers. A session between two separate PCs remains untested.
+1. Close Nuclear Option. Use game version **0.35**, **BepInEx 5.4.23.6** and [Blueprinter 2.2.0](https://github.com/nikkorap/NOBlueprinter-Releases/releases). Install the dependencies separately.
+2. Update the existing mod in NOMM when the new version appears, or download **FS-20-Vortex-Family.zip** below. For manual installation, update the contents of your existing `BepInEx/plugins/VortexConventional` folder. Keep one copy of the DLL and the complete `BuiltinPaints` folder.
+3. Match the game, mod and dependency versions on the server and every client. Players staying on 0.34.6 should keep [0.7.7.9](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/tag/fs20-v0.7.7.9).
 
-## Updating
+The versioned source ZIP is for developers. **SHA256SUMS.txt** covers both downloads.
 
-**Update the server and every client together.** Use the same mod builds and load order. Close Nuclear Option and update your existing copy through NOMM when 0.7.7.9 appears, or download **FS-20-Vortex-Family.zip** below for manual installation. Keep only one copy installed.
+## Tests on 0.35
 
-Requires Nuclear Option **0.34.6**, BepInEx 5 and Blueprinter **2.1.1 or newer**. The versioned source ZIP is for developers. **SHA256SUMS.txt** covers both ZIPs.
+All ten variants opened from the family selector. The test resolved 864 station and weapon entries, checked the new HUD and HMD connections, and ran the Strike Vortex alongside ten AI aircraft. A private Steam client joined a dedicated server and reconnected on the same PC. All ten remote aircraft received slat updates and all 262 vapor layers had fresh load data on both passes.
+
+A session between separate PCs, extended combat and compatibility with every third-party loadout are still unverified. See the [test notes](https://github.com/jptecr2314/FS-20-Vortex-Family/blob/fs20-v0.7.8.0/QA.md) for scope and limits.

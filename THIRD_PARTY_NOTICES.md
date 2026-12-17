@@ -20,7 +20,7 @@ the installed game. Its cockpit resource also contains adapted panel geometry. T
 - Unity and Mirage assemblies: references from the user's installed game, not bundled.
 - BepInEx 5: https://github.com/BepInEx/BepInEx (LGPL-2.1, upstream license).
 - Harmony: https://github.com/pardeike/Harmony (MIT, upstream license).
-- Blueprinter 2.1.1: nikkorap, https://github.com/nikkorap/NOBlueprinter-Releases.
+- Blueprinter 2.2.0: nikkorap, https://github.com/nikkorap/NOBlueprinter-Releases.
   Required by the aircraft family; installed separately, not redistributed.
 - Microsoft.Net.Compilers.Toolset 4.8.0: Microsoft/Roslyn (MIT), fetched separately
   from NuGet by the optional restore script and verified by SHA-256.

@@ -13,7 +13,7 @@ namespace Japensou.NuclearOption.VortexConventional
         [SerializeField] private Vector3 forcePointInLift;
         [SerializeField] private Bounds storedCollisionBounds;
         [SerializeField] private bool hasStoredCollisionBounds;
-        private static readonly FieldInfo CollisionSize = Fs20Tuning.Field(typeof(UnitPart), "collisionSize");
+        private static readonly FieldInfo CollisionExtents = Fs20Tuning.Field(typeof(UnitPart), "collisionExtents");
         private static readonly FieldInfo CollisionBounds = Fs20Tuning.Field(typeof(UnitPart), "bounds");
         private static readonly FieldInfo Fans = Fs20Tuning.Field(typeof(SwivelDuctSystem), "liftFans");
         private static readonly Type FanType = typeof(SwivelDuctSystem).GetNestedType("LiftFan", BindingFlags.NonPublic);
@@ -40,7 +40,7 @@ namespace Japensou.NuclearOption.VortexConventional
         private void RestoreCollisionBounds()
         {
             if (!hasStoredCollisionBounds || part == null) return;
-            CollisionSize.SetValue(part, storedCollisionBounds.extents);
+            CollisionExtents.SetValue(part, storedCollisionBounds.extents);
             CollisionBounds.SetValue(part, storedCollisionBounds);
         }
 
@@ -178,7 +178,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 fields.velocity = __instance.rb.GetPointVelocity(marker.WorldForcePoint);
                 // UnitPart's protected bounds are not serialized into spawned clones.
                 // Child convex cells cannot populate native GetComponent<Collider>().
-                if (marker.hasStoredCollisionBounds) fields.collisionSize = marker.storedCollisionBounds.extents;
+                if (marker.hasStoredCollisionBounds) fields.collisionExtents = marker.storedCollisionBounds.extents;
             }
         }
 

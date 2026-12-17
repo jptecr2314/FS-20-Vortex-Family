@@ -1,3 +1,4 @@
+using NativeMount = global::NuclearOption.SavedMission.Loadout.Mount;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -53,8 +54,8 @@ namespace Japensou.NuclearOption.Fs20EEscort
                 postfix:new HarmonyMethod(typeof(EscortPodPlugin),nameof(CorrectMountedValue)));
             harmony.Patch(AccessTools.Method(typeof(WeaponChecker),"GetLoadoutFullValue"),
                 postfix:new HarmonyMethod(typeof(EscortPodPlugin),nameof(CorrectLoadoutValue)));
-            harmony.Patch(AccessTools.Method(typeof(WeaponChecker),"MountAllowedCost"),
-                prefix:new HarmonyMethod(typeof(EscortPodPlugin),nameof(CorrectSelectorCost)));
+            harmony.Patch(AccessTools.Method(typeof(WeaponChecker),nameof(WeaponChecker.GetMountCost)),
+                postfix:new HarmonyMethod(typeof(EscortPodPlugin),nameof(CorrectSelectorCost)));
             WingtipEcm.Install(harmony);
             Ef20gTanks.Install(harmony);
         }
@@ -193,26 +194,26 @@ namespace Japensou.NuclearOption.Fs20EEscort
             return pair;
         }
 
-        static bool AllowMount(Hardpoint __instance,Aircraft __0,WeaponMount __1)
+        static bool AllowMount(Hardpoint __instance,Aircraft __0,NativeMount __1)
         {
-            if (__1 && __1.jsonKey == PairKey)
+            if (__1.WeaponMount && __1.WeaponMount.jsonKey == PairKey)
                 return __0 && __0.definition && __0.definition.jsonKey == Ef20gTanks.AircraftKey &&
                     __0.weaponManager.hardpointSets.Any(group => group.name == GroupName && group.hardpoints.Contains(__instance));
-            return !IsEscort(__1) || ReferenceEquals(OriginalRight(__0), __instance);
+            return !IsEscort(__1.WeaponMount) || ReferenceEquals(OriginalRight(__0), __instance);
         }
 
-        static bool SpawnEscortOnRight(HardpointSet __instance,Aircraft __0,WeaponMount __1)
+        static bool SpawnEscortOnRight(HardpointSet __instance,Aircraft __0,NativeMount __1)
         {
-            if (!IsEscort(__1)) return true;
+            if (!IsEscort(__1.WeaponMount)) return true;
             var right=OriginalRight(__0);
             if (right==null || !__instance.hardpoints.Contains(right)) return false;
             // The selector keeps the paired original group. Only the escort load
             // uses the right station; the left pylon stays in its native empty state.
-            __instance.weaponMount=__1;
+            __instance.mount=__1;
             foreach (var point in __instance.hardpoints)
             {
                 if (ReferenceEquals(point,right))
-                    point.ShowPylon(point.SpawnMount(__0,__1));
+                    point.ShowPylon(point.SpawnMount(__0,__1,__instance));
                 else
                     point.ShowPylon(false);
             }
@@ -224,39 +225,35 @@ namespace Japensou.NuclearOption.Fs20EEscort
 
         // The UI normally bills two stores on this group. Escort mounts only one.
         static HardpointSet MountedEscort(WeaponManager manager) =>
-            manager.hardpointSets.FirstOrDefault(group=>IsEscort(group.weaponMount));
+            manager.hardpointSets.FirstOrDefault(group=>IsEscort(group.mount.WeaponMount));
 
         static void CorrectPayloadMass(WeaponManager __instance,ref float __result)
         {
             var group=MountedEscort(__instance);
-            if (group!=null) __result-=(group.hardpoints.Count-1)*group.weaponMount.emptyMass;
+            if (group!=null) __result-=(group.hardpoints.Count-1)*group.mount.WeaponMount.emptyMass;
         }
 
         static void CorrectMountedValue(WeaponManager __instance,ref float __result)
         {
             var group=MountedEscort(__instance);
-            if (group!=null) __result-=(group.hardpoints.Count-1)*group.weaponMount.emptyCost;
+            if (group!=null) __result-=(group.hardpoints.Count-1)*group.mount.WeaponMount.emptyCost;
         }
 
         static void CorrectLoadoutValue(WeaponManager __0,bool __1,ref float __result)
         {
             var load=__0.GetCurrentLoadout();
-            if (load?.weapons==null) return;
-            for (int i=0;i<__0.hardpointSets.Length && i<load.weapons.Count;i++)
+            if (load?.mounts==null) return;
+            for (int i=0;i<__0.hardpointSets.Length && i<load.mounts.Count;i++)
             {
-                var mount=load.weapons[i];
+                var mount=load.mounts[i].WeaponMount;
                 if (IsEscort(mount) && mount.info && (__1 || !mount.info.cargo))
                     __result-=(__0.hardpointSets[i].hardpoints.Count-1)*FullCost(mount);
             }
         }
 
-        static bool CorrectSelectorCost(WeaponMount __0,ref float __2,ref bool __result)
+        static void CorrectSelectorCost(WeaponMount __0,ref float __result)
         {
-            if (!IsEscort(__0)) return true;
-            float cost=FullCost(__0);
-            __result=cost<=__2;
-            if (__result) __2-=cost;
-            return false;
+            if (IsEscort(__0)) __result=FullCost(__0);
         }
 
         static Vector3 Vector(BinaryReader reader) =>

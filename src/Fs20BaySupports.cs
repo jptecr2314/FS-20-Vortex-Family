@@ -30,8 +30,8 @@ namespace Japensou.NuclearOption.VortexConventional
 
         private void Refresh()
         {
-            bool auger = aircraft.loadout != null && aircraft.loadout.weapons.Count > 1 &&
-                Fs20AugerMount.IsAuger(aircraft.loadout.weapons[1]?.jsonKey);
+            bool auger = aircraft.loadout != null && aircraft.loadout.mounts.Count > 1 &&
+                Fs20AugerMount.IsAuger(aircraft.loadout.mounts[1].WeaponMount?.jsonKey);
             if (augerLoaded == auger) return;
             augerLoaded = auger;
             for (int i = 0; i < Brackets.Length; i++)

@@ -151,8 +151,8 @@ internal static class Fs20ESystems
         var front = aircraft.GetComponentsInChildren<Pilot>(true).Single();
         var rear = Object.Instantiate(front.gameObject, front.transform.parent, false).GetComponent<Pilot>();
         rear.name = "pilot_rear";
-        rear.AssignPilotNumber(1);
-        front.AssignPilotNumber(0);
+        rear.AssignPilotNumber(new PilotIndex(1));
+        front.AssignPilotNumber(new PilotIndex(0));
         if (!aircraft.cockpitViewPoint) throw new MissingReferenceException("Missing FS-20 cockpit camera");
         if (!aircraft.cockpitViewPoint.IsChildOf(front.transform)) aircraft.cockpitViewPoint.position += forward;
         front.transform.position += forward;

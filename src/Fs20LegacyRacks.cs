@@ -1,3 +1,4 @@
+using NativeMount = global::NuclearOption.SavedMission.Loadout.Mount;
 using HarmonyLib;
 using UnityEngine;
 
@@ -32,23 +33,23 @@ namespace Japensou.NuclearOption.VortexConventional
         [HarmonyPatch(typeof(Hardpoint), nameof(Hardpoint.SpawnMount))]
         internal static class Spawn
         {
-            private static void Prefix(Hardpoint __instance, Aircraft __0, ref WeaponMount __1)
+            private static void Prefix(Hardpoint __instance, Aircraft __0, ref NativeMount __1)
             {
                 var point = __instance.transform;
                 if (point == null) return;
                 var rack = point.GetComponent<Fs20LegacyRack>();
                 if (rack == null) return;
                 if (__0 == null) return;
-                if (rack.Group == 1 && Fs20AugerMount.IsAuger(__1 == null ? null : __1.jsonKey))
+                if (rack.Group == 1 && Fs20AugerMount.IsAuger(__1.WeaponMount == null ? null : __1.WeaponMount.jsonKey))
                 {
-                    __1 = Fs20AugerMount.ForSide(rack.Side);
+                    __1 = new NativeMount(Fs20AugerMount.ForSide(rack.Side));
                     point.position = __0.transform.TransformPoint(new Vector3(rack.Side * Fs20BaySpec.BombX, Fs20BaySpec.BombY, Fs20BaySpec.BombZ));
                     point.rotation = __0.transform.rotation * Quaternion.AngleAxis(rack.Side * Fs20BaySpec.BombRoll, Vector3.forward);
                     return;
                 }
-                var offset = Offset(rack.Group, __1 == null ? null : __1.jsonKey);
-                bool auger = __0.loadout != null && __0.loadout.weapons.Count > 1 && Fs20AugerMount.IsAuger(__0.loadout.weapons[1]?.jsonKey);
-                string key = __1 == null ? null : __1.jsonKey;
+                var offset = Offset(rack.Group, __1.WeaponMount == null ? null : __1.WeaponMount.jsonKey);
+                bool auger = __0.loadout != null && __0.loadout.mounts.Count > 1 && Fs20AugerMount.IsAuger(__0.loadout.mounts[1].WeaponMount?.jsonKey);
+                string key = __1.WeaponMount == null ? null : __1.WeaponMount.jsonKey;
                 rack.SharedBay = auger && rack.Group == 2;
                 rack.OutwardRail = rack.SharedBay && key == "AAM1_single_internal";
                 if (rack.SharedBay) offset = PairedOffset(key);

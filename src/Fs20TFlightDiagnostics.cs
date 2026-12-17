@@ -60,7 +60,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 BodyRotation = Quaternion.Inverse(transform.rotation) * part.rb.rotation,
                 Normal = transform.InverseTransformDirection(lift.up),
                 Incidence = Mathf.Atan2(-forward.y, forward.z) * Mathf.Rad2Deg,
-                CollisionHalfY = fields.collisionSize.y, WingEffectiveness = fields.wingEffectiveness,
+                CollisionHalfY = fields.collisionExtents.y, WingEffectiveness = fields.wingEffectiveness,
                 SampledVelocity = transform.InverseTransformDirection(fields.velocity), ForceState = (int)fields.hasForce
             };
         }

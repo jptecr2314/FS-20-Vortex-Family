@@ -1,3 +1,11 @@
+# FS-20 Vortex Family 0.7.8.0
+
+- Ported all ten variants to Nuclear Option 0.35 and Blueprinter 2.2.0. Use BepInEx 5.4.23.6 on Unity 6.
+- Restored A and C wing conversion on the new stock mesh, including derived aircraft. Bound the tandem cockpit to the current inner glass and updated the crew seat indices.
+- Adapted the EX AI evasion hook, CinderSpear IR seeker, collision extents and structural damage forwarding to the new game API.
+- Migrated weapons, saved selections, quad racks, bay restrictions, ECM stores, external fuel, costs and load estimates to the native mount system.
+- Retained the stock physical HUD assets and updated stock IR baseline, the EX's relative IR tuning and remote slat and vapor synchronization.
+
 # FS-20 Vortex Family 0.7.7.9
 
 Fixed missing slat and condensation updates on remote A, AHS, C, CHS, T, NA and FQ-20A aircraft. The multiplayer code now uses the aircraft's indexed parts to find the slats after physics separates the wings from the body hierarchy. It also checks for detached parts and layout changes before applying a visual update.

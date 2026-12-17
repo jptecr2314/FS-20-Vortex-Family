@@ -50,7 +50,7 @@ namespace Japensou.NuclearOption.VortexConventional
             if(a.weaponManager!=null)foreach(var set in a.weaponManager.hardpointSets)foreach(var hp in set.hardpoints) {
                 if(hp==null||!seen.Add(hp.HardpointIndex))continue;
                 if(hp.bayDoors!=null&&hp.bayDoors.Any(d=>d!=null&&(float)Fs20Tuning.Field(typeof(BayDoor),"openAmount").GetValue(d)>.001f))return Unknown("Open weapon bay is outside the closed-bay drag model.");
-                var mount=(WeaponMount)Fs20Tuning.Field(typeof(Hardpoint),"mount").GetValue(hp);
+                var mount=hp.GetMount().WeaponMount;
                 var spawned=(GameObject)Fs20Tuning.Field(typeof(Hardpoint),"spawnedPrefab").GetValue(hp);
                 if(mount==null||spawned==null)continue;
                 // Closed internal bays add mass through native bodies, not external drag.

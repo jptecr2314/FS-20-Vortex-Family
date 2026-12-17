@@ -2,14 +2,14 @@
   "id": "fs20vortexfamily",
   "artifact": {
     "fileName": "FS-20-Vortex-Family.zip",
-    "version": "0.7.7.9",
+    "version": "0.7.8.0",
     "category": "preRelease",
     "type": "plugin",
-    "gameVersion": "0.34.6",
+    "gameVersion": "0.35",
     "dependencies": [
       {
         "id": "com.nikkorap.blueprinter",
-        "version": "2.1.1"
+        "version": "2.2.0"
       }
     ]
   }

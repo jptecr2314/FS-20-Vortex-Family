@@ -69,12 +69,12 @@ namespace Japensou.NuclearOption.Fs20EEscort
 
         void ReconcileMounts()
         {
-            if (!pylons.Any(point => Ef20gTanks.IsTank(point.GetMount()))) Released = false;
+            if (!pylons.Any(point => Ef20gTanks.IsTank(point.GetMount().WeaponMount))) Released = false;
             bool changed = false;
             for (int i = 0; i < pylons.Length; i++)
             {
                 var pylon = pylons[i];
-                bool mounted = !Released && pylon.part && !pylon.part.IsDetached() && Ef20gTanks.IsTank(pylon.GetMount());
+                bool mounted = !Released && pylon.part && !pylon.part.IsDetached() && Ef20gTanks.IsTank(pylon.GetMount().WeaponMount);
                 changed |= SetMounted(i, mounted);
             }
             if (changed) aircraft.RecalcFuelCapacity();
@@ -88,7 +88,7 @@ namespace Japensou.NuclearOption.Fs20EEscort
             {
                 var pylon = pylons[i];
                 if (tanks[i].FuelCapacity > 0f &&
-                    (!pylon.part || pylon.part.IsDetached() || !Ef20gTanks.IsTank(pylon.GetMount())))
+                    (!pylon.part || pylon.part.IsDetached() || !Ef20gTanks.IsTank(pylon.GetMount().WeaponMount)))
                 {
                     ReconcileMounts();
                     return;

@@ -1,8 +1,8 @@
-# FS-20 Vortex Family 0.7.7.9
+# FS-20 Vortex Family 0.7.8.0
 
-**Multiplayer fix.** Remote players now receive slat positions and wing vapor data for all ten mod variants. Update the host and all clients to **0.7.7.9** together.
+**Cold Front compatibility.** For Nuclear Option 0.35, install **Blueprinter 2.2.0** and **BepInEx 5.4.23.6** before updating the family. This release restores aircraft registration, the EX evasion hook, inner cockpit glass and weapons selection on the new game build. Update the host and all clients together. For Nuclear Option 0.34.6, keep [0.7.7.9](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/tag/fs20-v0.7.7.9).
 
-**Wing vapor overhaul.** All ten mod variants now use gradual condensation that follows local airflow and moving surfaces. The stock B keeps its original effects. With BepInEx Configuration Manager, adjust **F1 > FS-20 Vortex Family > Vapor > Assumed relative humidity percent** (default 85%). [Download the mod](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.7.7.9/FS-20-Vortex-Family.zip) or read the [release notes](RELEASE_NOTES.md).
+**Wing vapor overhaul.** All ten mod variants now use gradual condensation that follows local airflow and moving surfaces. The stock B keeps its original effects. With BepInEx Configuration Manager, adjust **F1 > FS-20 Vortex Family > Vapor > Assumed relative humidity percent** (default 85%). [Download the mod](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.7.8.0/FS-20-Vortex-Family.zip) or read the [release notes](RELEASE_NOTES.md).
 
 **[FS-20CHS 1:100 scale model](https://github.com/jptecr2314/FS-20-Vortex-Family/tree/fs20chs-print-kit)** · Free, non-commercial 3D printing kit with one-piece and split STLs, a flight stand, and BDF and PALA decals. Download it separately from the game mod.
 
@@ -40,7 +40,7 @@ Offline changes update the selector immediately. Multiplayer uses the host's sel
 
 ## Requirements and installation
 
-Requires Nuclear Option **0.34.6**, **BepInEx 5** and **Blueprinter 2.1.1 or newer**, supplied separately. Close the game before installing. For NOMM, update the existing family entry when the release is available in its catalog. For manual installation, copy the package's plugin contents into the existing VortexConventional plugin directory, preserving configuration and custom paints. Keep exactly one VortexConventional.dll; backups belong outside BepInEx/plugins.
+Requires Nuclear Option **0.35**, **BepInEx 5.4.23.6** and **Blueprinter 2.2.0**, supplied separately. Close the game before installing. For NOMM, update the existing family entry when the release is available in its catalog. For manual installation, copy the package's plugin contents into the existing VortexConventional plugin directory, preserving configuration and custom paints. Keep exactly one VortexConventional.dll. Keep backups outside BepInEx/plugins.
 
 Optional `Install.ps1 -GamePath 'PATH_TO_NUCLEAR_OPTION'` validates the complete paint catalog and keeps rollback files. It reuses an existing family DLL directory, including NOMM's nested layout, and refuses ambiguous multiple copies. It does not launch or close the game. The canonical plugin/catalog ID remains `fs20vortexfamily`; the old standalone Shared Airframes plugin is superseded.
 
