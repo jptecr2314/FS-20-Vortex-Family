@@ -39,6 +39,14 @@ namespace Japensou.NuclearOption.VortexConventional
                 if(t.name=="nozzle"||t.name.StartsWith("nozzle_",StringComparison.Ordinal)||t.name.StartsWith("swivelDuct",StringComparison.Ordinal))return true;
             return false;
         }
+        // Native SetLivery can leave a named property on a URP instance even
+        // when the shader never declared a texture slot. Check the shader contract.
+        private static bool TextureSlot(Material material,string name)
+        {
+            var shader=material.shader;
+            int i=shader==null?-1:shader.FindPropertyIndex(name);
+            return i>=0&&shader.GetPropertyType(i)==UnityEngine.Rendering.ShaderPropertyType.Texture;
+        }
         private void BindSurfaces()
         {
             if(surfaces!=null)return;
@@ -55,7 +63,7 @@ namespace Japensou.NuclearOption.VortexConventional
                         else if(key.StartsWith("SmallFighter1_skin",StringComparison.Ordinal)||key.StartsWith("FS20 CTOL paint SmallFighter1_skin",StringComparison.Ordinal))role=SurfaceRole.Body;
                         else if(key=="LOD"||key.StartsWith("LOD ",StringComparison.Ordinal))role=SurfaceRole.Lod;
                     }
-                    bool livery=material.HasProperty("_Livery"),gloss=material.HasProperty("_Glossiness");
+                    bool livery=TextureSlot(material,"_Livery"),gloss=material.HasProperty("_Glossiness");
                     entries.Add(new SurfaceSlot{renderer=renderer,slot=i,role=role,owner=owner,hasLivery=livery,hasGloss=gloss,originalLivery=livery?material.GetTexture("_Livery"):null,originalGloss=gloss?material.GetFloat("_Glossiness"):0f});
                 }
             }
@@ -81,7 +89,7 @@ namespace Japensou.NuclearOption.VortexConventional
                         // screen textures and all other runtime material properties.
                         if(surface.hasLivery||surface.hasGloss){
                             renderer.GetPropertyBlock(block,slot);
-                            if(surface.hasLivery){material.SetTexture("_Livery",surface.originalLivery);if(surface.originalLivery!=null)block.SetTexture("_Livery",surface.originalLivery);}
+                            if(surface.hasLivery&&TextureSlot(material,"_Livery")){material.SetTexture("_Livery",surface.originalLivery);if(surface.originalLivery!=null)block.SetTexture("_Livery",surface.originalLivery);}
                             if(surface.hasGloss){material.SetFloat("_Glossiness",surface.originalGloss);block.SetFloat("_Glossiness",surface.originalGloss);}
                             renderer.SetPropertyBlock(block,slot);block.Clear();
                         }
@@ -103,7 +111,8 @@ namespace Japensou.NuclearOption.VortexConventional
                     renderer.GetPropertyBlock(block,slot);
                     var texture=wing?prepared.wingTexture:prepared.bodyTexture;
                     foreach(string map in new[]{"_Basecolor","_BaseMap","_Livery","_BasecolorDmg"})
-                        if(material.HasProperty(map)||block.GetTexture(map)!=null){material.SetTexture(map,texture);block.SetTexture(map,texture);}
+                        if(TextureSlot(material,map)){material.SetTexture(map,texture);block.SetTexture(map,texture);}
+                        else if(block.GetTexture(map)!=null)block.SetTexture(map,texture);
                     Finish(material,block);renderer.SetPropertyBlock(block,slot);block.Clear();
                 }
                 renderer.sharedMaterials=slots;

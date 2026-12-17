@@ -5,6 +5,7 @@
 ## What you will notice
 
 - **Aircraft selection.** The A and C wing conversion now fits the revised stock mesh. A failed conversion used to prevent several aircraft further down the family tree from appearing. The original paint coordinates and the removal of the VTOL roll posts are preserved.
+- **Night Attack paint.** Changing the FS-20NA camouflage now checks the texture slots declared by each shader, keeping the optical glass and mechanical parts separate from the painted skin.
 - **Cockpit visibility.** The FS-20E, FS-20EX and E/F-20G now take the inner canopy glass directly from the stock Vortex. A renamed material could put an opaque metal panel across the pilot's view. The tandem seats also use the game's new crew indices.
 - **AI and infrared signature.** The EX reads the incoming missile tracked by the new AI when responding to an IR warning. This fixes the startup error in `RunEvadeMode`. The family inherits the updated Vortex nozzle values once. The EX retains its own 20% reduction per engine relative to the E.
 - **Weapons and stores.** The bays, wing stations, quad racks, wingtip ECM, escort pods and external tanks now use the new mount format. Saved weapon selections, station restrictions, store costs and takeoff estimates follow that format. CinderSpear uses the updated native IR seeker settings.
