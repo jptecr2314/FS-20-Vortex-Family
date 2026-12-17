@@ -1,4 +1,9 @@
-# FS-20 Vortex Family 0.7.8.0
+# FS-20 Vortex Family 0.7.8.1
+
+- Gave the T separate quad rack offsets for AAM-98i, AAM-29, MMR-S3 and AAM-36. The previous position cleared the doors and legs but intersected the moving tyres.
+- The flange cache now distinguishes both the lateral and vertical offsets. Other variants retain their mounts.
+
+## FS-20 Vortex Family 0.7.8.0
 
 - Ported all ten variants to Nuclear Option 0.35 and Blueprinter 2.2.0. Use BepInEx 5.4.23.6 on Unity 6.
 - Restored A and C wing conversion on the new stock mesh, including derived aircraft. Bound the tandem cockpit to the current inner glass and updated the crew seat indices.

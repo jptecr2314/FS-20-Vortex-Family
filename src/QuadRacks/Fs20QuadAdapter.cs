@@ -23,7 +23,7 @@ namespace Japensou.NuclearOption.VortexConventional
             new Vector2( .088f,  .272f), new Vector2( .093f, -.340f),
             new Vector2( .083f, -.675f), new Vector2( .043f, -.779f)
         };
-        private static readonly Dictionary<(Mesh mesh, Matrix4x4 toSocket, float offset), Mesh> Flanges = new();
+        private static readonly Dictionary<(Mesh mesh, Matrix4x4 toSocket, float offset, float drop), Mesh> Flanges = new();
 
         internal static void Install(Harmony harmony)
         {
@@ -50,11 +50,23 @@ namespace Japensou.NuclearOption.VortexConventional
             var cacheMatrix = toSocket;
             for (int i = 0; i < 16; i++)
                 cacheMatrix[i] = Mathf.Round(cacheMatrix[i] * 100000f) * .00001f;
-            // Clear the T's main-gear sweep and leave its middle pylon usable.
-            bool tallGear = __0.definition.jsonKey == "JP_FS20_T";
-            float offset = tallGear ? .15f * Mathf.Sign(__0.transform.InverseTransformPoint(__instance.transform.position).x) : 0;
-            float drop = tallGear ? .325f : 0;
-            var key = (pylon.sharedMesh, cacheMatrix, offset);
+            float offset = 0, drop = 0;
+            if (__0.definition.jsonKey == "JP_FS20_T")
+            {
+                // Measured in the T's inner socket frame on Cold Front. Clear both
+                // the swinging tyre and the neighbouring loaded middle station.
+                // Only the two wider combinations need the extra vertical reach.
+                (offset, drop) = __1.WeaponMount.jsonKey switch
+                {
+                    Fs20QuadRack.Prefix + "JP_AAM98i" => (.380f, .705f),
+                    Fs20QuadRack.Prefix + "AAM2" => (.390f, .655f),
+                    Fs20QuadRack.Prefix + "AAM1" => (.270f, .325f),
+                    Fs20QuadRack.Prefix + "AAM4" => (.340f, .325f),
+                    _ => (.150f, .325f)
+                };
+                offset *= Mathf.Sign(__0.transform.InverseTransformPoint(__instance.transform.position).x);
+            }
+            var key = (pylon.sharedMesh, cacheMatrix, offset, drop);
             if (!Flanges.TryGetValue(key, out var flange))
             {
                 try

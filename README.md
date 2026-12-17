@@ -1,8 +1,10 @@
-# FS-20 Vortex Family 0.7.8.0
+# FS-20 Vortex Family 0.7.8.1
+
+**FS-20T rack clearance.** Each inner quad rack has a new position for the T's moving main wheels. The CinderSpear and Scythe racks sit lower. Leave the standalone Escort Pod and AAM-98i packages disabled, including their separate asset bundles.
 
 **Cold Front compatibility.** For Nuclear Option 0.35, install **Blueprinter 2.2.0** and **BepInEx 5.4.23.6** before updating the family. This release restores aircraft registration, the EX evasion hook, inner cockpit glass and weapons selection on the new game build. Update the host and all clients together. For Nuclear Option 0.34.6, keep [0.7.7.9](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/tag/fs20-v0.7.7.9).
 
-**Wing vapor overhaul.** All ten mod variants now use gradual condensation that follows local airflow and moving surfaces. The stock B keeps its original effects. With BepInEx Configuration Manager, adjust **F1 > FS-20 Vortex Family > Vapor > Assumed relative humidity percent** (default 85%). [Download the mod](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.7.8.0/FS-20-Vortex-Family.zip) or read the [release notes](RELEASE_NOTES.md).
+**Wing vapor overhaul.** All ten mod variants now use gradual condensation that follows local airflow and moving surfaces. The stock B keeps its original effects. With BepInEx Configuration Manager, adjust **F1 > FS-20 Vortex Family > Vapor > Assumed relative humidity percent** (default 85%). See the [release notes](RELEASE_NOTES.md).
 
 **[FS-20CHS 1:100 scale model](https://github.com/jptecr2314/FS-20-Vortex-Family/tree/fs20chs-print-kit)** · Free, non-commercial 3D printing kit with one-piece and split STLs, a flight stand, and BDF and PALA decals. Download it separately from the game mod.
 

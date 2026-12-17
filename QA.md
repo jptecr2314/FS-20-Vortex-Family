@@ -1,4 +1,10 @@
-# FS-20 Vortex Family 0.7.8.0 validation
+# FS-20 Vortex Family 0.7.8.1 validation
+
+## FS-20T rack change
+
+The local fit prototype cleared both main wheels through a sampled extension and retraction with all four quad rack types. Its T tests checked eight physical placements and 32 launches and reloads. An additional static test with eight CinderSpears, adjacent Scimitars and full fuel found about 79 mm of clearance at the closest sampled point over a hangar floor. Suspension movement can reduce that gap. Those checks preceded this version bump.
+
+## Previous 0.7.8.0 coverage
 
 ## Nuclear Option 0.35, Steam build 27462665
 
