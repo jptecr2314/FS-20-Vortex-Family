@@ -1,6 +1,7 @@
 # FS-20 Vortex Family 0.7.8.1
 
 - Gave the T separate quad rack offsets for AAM-98i, AAM-29, MMR-S3 and AAM-36. The previous position cleared the doors and legs but intersected the moving tyres.
+- Clocked the lower CinderSpear fins diagonally and spread their rails on the T to increase runway clearance as the suspension compresses.
 - The flange cache now distinguishes both the lateral and vertical offsets. Other variants retain their mounts.
 
 ## FS-20 Vortex Family 0.7.8.0

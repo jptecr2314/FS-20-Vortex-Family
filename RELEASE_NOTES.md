@@ -4,7 +4,7 @@
 
 With four missiles on each inner pylon, the tyres could pass through the missiles as the gear moved. The T now uses a separate mounting position for each of the four quad loads. The MMR-S3 and AAM-36 racks move outboard. The AAM-29 and AAM-98i racks also sit lower to leave room for the adjacent middle station.
 
-The lower racks reduce ground clearance, especially with eight CinderSpears. Use care during touchdown and when operating on uneven ground. The change keeps the existing payload capacities, mass calculations, weapon IDs and landing gear physics.
+On the T, the lower CinderSpears sit 65 mm farther out on each side of the rack with their fins turned 45 degrees. This raises the lowest fin by about 95 mm without shortening the fins or changing suspension travel. The low racks still reduce ground clearance. Use care during touchdown and when operating on uneven ground. The change keeps the existing payload capacities, mass calculations, weapon IDs and landing gear physics.
 
 ## Using the package
 

@@ -87,6 +87,31 @@ namespace Japensou.NuclearOption.VortexConventional
             adapter.AddComponent<MeshRenderer>().sharedMaterial = oldBody.sharedMaterial;
             oldBody.enabled = false;
             rack.position += __instance.transform.TransformVector(new Vector3(offset, Lift - drop, 0));
+            if (__0.definition.jsonKey == "JP_FS20_T" && __1.WeaponMount.jsonKey == Fs20QuadRack.Prefix + "JP_AAM98i")
+                FitCinderRails(rack);
+        }
+
+        private static void FitCinderRails(Transform rack)
+        {
+            // Move only the spawned T instance. Shared loadout templates serve all variants.
+            // Match the upper fins' diagonal orientation. Widen the lower row so
+            // neighbouring fins clear each other without lowering the crossbeam.
+            foreach (var round in rack.GetComponentsInChildren<MountedMissile>(true))
+            {
+                var body = round.transform;
+                var rail = body.parent;
+                var lateral = rack.TransformVector(Vector3.right) * Mathf.Sign(rack.InverseTransformPoint(body.position).x);
+                if (rail.parent.name == "Outboard lateral rail pair")
+                {
+                    rail.position += lateral * .065f;
+                    body.Rotate(Vector3.forward, 45f, Space.Self);
+                }
+
+                // Seat the native rail against the narrower cylindrical body.
+                var center = body.position;
+                rail.position += lateral * .005f;
+                body.position = center;
+            }
         }
 
         private static float[] MeasureCrown(Mesh mesh, Matrix4x4 toSocket)

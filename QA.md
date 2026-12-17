@@ -2,7 +2,7 @@
 
 ## FS-20T rack change
 
-The local fit prototype cleared both main wheels through a sampled extension and retraction with all four quad rack types. Its T tests checked eight physical placements and 32 launches and reloads. An additional static test with eight CinderSpears, adjacent Scimitars and full fuel found about 79 mm of clearance at the closest sampled point over a hangar floor. Suspension movement can reduce that gap. Those checks preceded this version bump.
+The local fit prototype cleared both main wheels through a sampled extension and retraction with all four quad rack types. Its T tests checked eight physical placements and 32 launches and reloads. An additional static test with eight CinderSpears, adjacent Scimitars and full fuel found about 79 mm of clearance at the closest sampled point over a hangar floor. Suspension movement can reduce that gap. Those checks preceded this version bump. A subsequent controlled touchdown at 2.69 m/s exposed an 18.6 mm pavement intersection with the vertical lower fins, without a gear failure. This candidate changes only the T's mounted CinderSpear rails and fin orientation relative to that first trial. Refer to the accompanying QA receipt for the final observations.
 
 ## Previous 0.7.8.0 coverage
 
