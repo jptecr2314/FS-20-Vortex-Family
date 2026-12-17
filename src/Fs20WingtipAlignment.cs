@@ -97,7 +97,11 @@ namespace Japensou.NuclearOption.VortexConventional
         internal static class Attach
         {
             [HarmonyPrefix, HarmonyPriority(Priority.Last)]
-            private static void Prefix(MountedMissile __instance, Aircraft __0, Hardpoint __1, WeaponMount __2) => Align(__instance, __0, __1, __2);
+            private static void Prefix(MountedMissile __instance, Aircraft __0, Hardpoint __1, WeaponMount __2)
+            {
+                if (!Fs20QuadAdapter.FitCinderRail(__instance, __0, __1, __2))
+                    Align(__instance, __0, __1, __2);
+            }
         }
     }
 }

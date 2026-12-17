@@ -87,31 +87,39 @@ namespace Japensou.NuclearOption.VortexConventional
             adapter.AddComponent<MeshRenderer>().sharedMaterial = oldBody.sharedMaterial;
             oldBody.enabled = false;
             rack.position += __instance.transform.TransformVector(new Vector3(offset, Lift - drop, 0));
-            if (__0.definition.jsonKey == "JP_FS20_T" && __1.WeaponMount.jsonKey == Fs20QuadRack.Prefix + "JP_AAM98i")
-                FitCinderRails(rack);
         }
 
-        private static void FitCinderRails(Transform rack)
+        // Hardpoint.SpawnMount registers each weapon before its postfix fits the flange.
+        // Fit the rails here, before MountedMissile caches localPosition for rearming.
+        internal static bool FitCinderRail(MountedMissile round, Aircraft aircraft, Hardpoint point, WeaponMount mount)
         {
-            // Move only the spawned T instance. Shared loadout templates serve all variants.
+            if (!mount || mount.jsonKey != Fs20QuadRack.Prefix + "JP_AAM98i" ||
+                !aircraft || !aircraft.definition || aircraft.definition.jsonKey != "JP_FS20_T" ||
+                !point || !point.GetSpawnedPrefab() || !Fs20QuadRack.Owns(mount))
+                return false;
+
+            var rack = point.GetSpawnedPrefab().transform;
+            var body = round.transform;
+            var rail = body.parent;
+            if (!rail || !rail.parent || rail.parent.parent != rack)
+                return false;
+            if (rack.Find(AdapterName))
+                return true; // Already fitted on this live mount.
+
             // Match the upper fins' diagonal orientation. Widen the lower row so
             // neighbouring fins clear each other without lowering the crossbeam.
-            foreach (var round in rack.GetComponentsInChildren<MountedMissile>(true))
+            var lateral = rack.TransformVector(Vector3.right) * Mathf.Sign(rack.InverseTransformPoint(body.position).x);
+            if (rail.parent.name == "Outboard lateral rail pair")
             {
-                var body = round.transform;
-                var rail = body.parent;
-                var lateral = rack.TransformVector(Vector3.right) * Mathf.Sign(rack.InverseTransformPoint(body.position).x);
-                if (rail.parent.name == "Outboard lateral rail pair")
-                {
-                    rail.position += lateral * .065f;
-                    body.Rotate(Vector3.forward, 45f, Space.Self);
-                }
-
-                // Seat the native rail against the narrower cylindrical body.
-                var center = body.position;
-                rail.position += lateral * .005f;
-                body.position = center;
+                rail.position += lateral * .065f;
+                body.Rotate(Vector3.forward, 45f, Space.Self);
             }
+
+            // Seat the native rail against the narrower cylindrical body.
+            var center = body.position;
+            rail.position += lateral * .005f;
+            body.position = center;
+            return true;
         }
 
         private static float[] MeasureCrown(Mesh mesh, Matrix4x4 toSocket)
