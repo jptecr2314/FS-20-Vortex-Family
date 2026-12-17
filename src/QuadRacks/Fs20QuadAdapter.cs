@@ -95,7 +95,7 @@ namespace Japensou.NuclearOption.VortexConventional
         {
             if (!mount || mount.jsonKey != Fs20QuadRack.Prefix + "JP_AAM98i" ||
                 !aircraft || !aircraft.definition || aircraft.definition.jsonKey != "JP_FS20_T" ||
-                !point || !point.GetSpawnedPrefab() || !Fs20QuadRack.Owns(mount))
+                point == null || !point.GetSpawnedPrefab() || !Fs20QuadRack.Owns(mount))
                 return false;
 
             var rack = point.GetSpawnedPrefab().transform;
