@@ -23,6 +23,8 @@ public sealed class Fs20ECrew : MonoBehaviour
 
     internal static void Install(Harmony harmony)
     {
+        Fs20Startup.Install(harmony);
+        Fs20EStrikeHud.Install(harmony);
         harmony.Patch(AccessTools.Method(typeof(TacScreen), "Initialize"),
             prefix: new HarmonyMethod(typeof(Fs20EPilotPanel), nameof(Fs20EPilotPanel.ReleaseDisplay)),
             postfix: new HarmonyMethod(typeof(Fs20ECrew), nameof(OnNativeDisplay)));
@@ -107,8 +109,15 @@ public sealed class Fs20ECrew : MonoBehaviour
         if (showingFailure || !outside.enabled || !nativeCamera || !nativeCamera.targetTexture ||
             Time.unscaledTime < nextRefresh) return;
         nextRefresh = Time.unscaledTime + .25f;
-        nativeCamera.Render();
-        Graphics.Blit(nativeCamera.targetTexture, rearFrame);
+        // Blit changes the global render target. Never leave the rear MFD
+        // selected when the crew ejects or the player changes aircraft.
+        var previous = RenderTexture.active;
+        try
+        {
+            nativeCamera.Render();
+            Graphics.Blit(nativeCamera.targetTexture, rearFrame);
+        }
+        finally { RenderTexture.active = previous; }
     }
 
     void OnDisabled(Unit _) => Unbind();

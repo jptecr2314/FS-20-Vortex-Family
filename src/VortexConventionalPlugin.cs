@@ -7,6 +7,7 @@ using HarmonyLib;
 using Japensou.NuclearOption.Aam98i;
 using Japensou.NuclearOption.SharedAirframes;
 using Mirage;
+using NuclearOption.PhysicalHUD;
 using UnityEngine;
 
 namespace Japensou.NuclearOption.VortexConventional
@@ -199,7 +200,9 @@ namespace Japensou.NuclearOption.VortexConventional
             harmony.PatchAll(typeof(Fs20TPartPhysics.PointVelocity));
             harmony.PatchAll(typeof(Fs20TPartPhysics.ApplyMoment));
             harmony.PatchAll(typeof(Fs20TFlightDiagnostics.BaselineInputs));
-            harmony.PatchAll(typeof(VtolGauge));
+            harmony.PatchAll(typeof(PhysicalVtolApps));
+            harmony.PatchAll(typeof(CanvasVtolApps));
+            harmony.PatchAll(typeof(PhysicalVtolGaugeBinding));
             harmony.PatchAll(typeof(VtolGaugeBinding));
             harmony.PatchAll(typeof(Fs20FamilyMenu.InitializePatch));
             harmony.PatchAll(typeof(Fs20FamilyMenu.RefreshPatch));
@@ -480,35 +483,68 @@ namespace Japensou.NuclearOption.VortexConventional
             Fs20VtolGeometry.Remove(root);
         }
 
-        [HarmonyPatch(typeof(NozzleGauge), "Refresh")]
-        private static class VtolGauge
+        // Cold Front has independent 3D and canvas HUD managers. Their lists
+        // drive visor docking, the startup checklist and automatic 2D fallback.
+        // A missing INozzleGauge alone only stops updates and leaves the default
+        // NOZZLE 0 artwork on the glass. Filter the instance, never the B asset.
+        private static bool ConventionalHud(Aircraft owner)
         {
-            private static bool Prefix(NozzleGauge __instance)
-            {
-                if (!GameManager.GetLocalAircraft(out var local) || local == null || (local.GetComponent<Fs20FlightController>() == null && local.GetComponent<Fs20ConventionalAirframe>() == null))
-                    return true;
-                // HUDAppManager retains serialized references to these widgets.
-                // Hide the VTOL gauge while preserving the manager's app list.
-                if (__instance.GetComponent<Fs20HiddenGauge>() == null)
-                    __instance.gameObject.AddComponent<Fs20HiddenGauge>();
-                __instance.gameObject.SetActive(false);
-                return false;
-            }
+            if (!owner || !owner.definition) return false;
+            var key = owner.definition.jsonKey;
+            return key != StockKey && key != Fs20TAirframe.Key &&
+                   Array.IndexOf(Fs20VariantPolicy.Keys, key) >= 0 &&
+                   !owner.GetComponent<SwivelDuctSystem>();
         }
 
-        [HarmonyPatch(typeof(NozzleGauge), "Initialize")]
+        private static bool VtolOnly(Behaviour app) =>
+            app is NozzleGauge || app is PhysicalNozzleGauge ||
+            app is HoverIndicator || app is PhysicalHoverIndicator;
+
+        private static void RemoveVtolReadouts<T>(Aircraft owner, ref T[] apps) where T : Behaviour
+        {
+            if (apps == null || !ConventionalHud(owner) || !Array.Exists(apps, a => VtolOnly(a))) return;
+            foreach (var app in apps)
+                if (app && VtolOnly(app)) app.gameObject.SetActive(false);
+            apps = apps.Where(a => !VtolOnly(a)).ToArray();
+        }
+
+        [HarmonyPatch(typeof(PhysicalHUDAppManager), "RebuildSupportedTypes")]
+        private static class PhysicalVtolApps
+        {
+            // Called directly after GetComponentsInChildren(true), before
+            // app lookup, HMD docking and PhysicalLoadingScreen see the list.
+            private static void Prefix(PhysicalHUDAppManager __instance, ref PhysicalHUDApp[] ___apps) =>
+                RemoveVtolReadouts(__instance.Aircraft, ref ___apps);
+        }
+
+        [HarmonyPatch(typeof(HUDAppManager), nameof(HUDAppManager.EvaluateGranularFallback))]
+        private static class CanvasVtolApps
+        {
+            // Do not let the legacy fallback switch a removed widget back on.
+            private static void Prefix(Aircraft ___aircraft, ref HUDApp[] ___apps) =>
+                RemoveVtolReadouts(___aircraft, ref ___apps);
+        }
+
+        // The T retains the B's swivel duct under a different root name.
+        // Both gauges use the same named-part lookup in the original game.
+        [HarmonyPatch(typeof(NozzleGauge), nameof(NozzleGauge.Initialize))]
         private static class VtolGaugeBinding
         {
-            private static void Postfix(NozzleGauge __instance, Aircraft __0, string ___sourceName, ref INozzleGauge ___system)
-            {
-                if (___sourceName != StockKey || __0 == null || __0.GetComponent<Fs20TFlightController>() == null)
-                    return;
+            private static void Postfix(Aircraft __0, string ___sourceName, ref INozzleGauge ___system) =>
+                BindSwivel(__0, ___sourceName, ref ___system);
+        }
 
-                // The native source-name lookup expects the original B prefab name.
-                ___system = __0.GetComponent<SwivelDuctSystem>();
-                if (__instance.GetComponent<Fs20HiddenGauge>() != null)
-                    __instance.gameObject.SetActive(true);
-            }
+        [HarmonyPatch(typeof(PhysicalNozzleGauge), nameof(PhysicalNozzleGauge.Initialize))]
+        private static class PhysicalVtolGaugeBinding
+        {
+            private static void Postfix(Aircraft __0, string ___sourceName, ref INozzleGauge ___system) =>
+                BindSwivel(__0, ___sourceName, ref ___system);
+        }
+
+        private static void BindSwivel(Aircraft owner, string source, ref INozzleGauge system)
+        {
+            if (source == StockKey && owner && owner.definition && owner.definition.jsonKey == Fs20TAirframe.Key)
+                system = owner.GetComponent<SwivelDuctSystem>();
         }
 
         private static void RemoveEquipment(Transform root, string path, float mass, params string[] hardware)
@@ -595,10 +631,6 @@ namespace Japensou.NuclearOption.VortexConventional
             if (updated.Count != available.Length)
                 HangarTypes.SetValue(hangar, updated.ToArray());
         }
-    }
-
-    public sealed class Fs20HiddenGauge : MonoBehaviour
-    {
     }
 }
 

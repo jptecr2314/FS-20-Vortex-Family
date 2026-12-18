@@ -7,6 +7,10 @@ using UnityEngine;
 public sealed class Fs20EDifferentialThrust : MonoBehaviour
 {
     [SerializeField] Turbojet left, right;
+    internal Turbojet Left => left;
+    internal Turbojet Right => right;
+    internal static bool RunningHardware(Turbojet jet) => jet && Operable(jet);
+    internal static bool Failed(Turbojet jet) => !RunningHardware(jet) || jet.engineFire;
     static readonly AccessTools.FieldRef<Turbojet, bool> Operable = AccessTools.FieldRefAccess<Turbojet, bool>("operable");
     static readonly AccessTools.FieldRef<Turbojet, bool> HasFuel = AccessTools.FieldRefAccess<Turbojet, bool>("hasFuel");
 

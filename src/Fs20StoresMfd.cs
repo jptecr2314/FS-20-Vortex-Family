@@ -36,6 +36,8 @@ namespace Japensou.NuclearOption.VortexConventional
             internal int BaySide;
         }
 
+        internal static Texture2D TwinProfile => FrontProfile.Get().Sprite.texture;
+
         private sealed class FrontProfile
         {
             private static FrontProfile cached;

@@ -18,6 +18,7 @@ internal sealed class Fs20EPilotCanvas : IDisposable
     internal readonly RenderTexture Texture;
     internal readonly string FontName;
     readonly TMP_FontAsset font;
+    readonly int displayLayer;
     readonly GameObject rig;
     readonly Camera camera;
     readonly RectTransform root;
@@ -45,8 +46,11 @@ internal sealed class Fs20EPilotCanvas : IDisposable
             for(int i=ni;i<images.Count;i++)images[i].gameObject.SetActive(false);
         }
     }
-    internal Fs20EPilotCanvas(TMP_FontAsset source)
+    internal Fs20EPilotCanvas(TMP_FontAsset source, int layer)
     {
+        // Cold Front's URP renderer filters the old unused layer (30), even
+        // with the camera mask set. Follow this cockpit's native UI canvas.
+        displayLayer=layer;
         font=source;FontName=font.name;
         var theme=global::NuclearOption.UIStyleSystem.ThemeManager.Active?.ColorTheme;
         if(theme!=null)
@@ -56,7 +60,7 @@ internal sealed class Fs20EPilotCanvas : IDisposable
         }
         rig=new GameObject("FS-20E fixed instrument compositor");
         var sheet=new GameObject("Three permanent windows",typeof(RectTransform),typeof(Canvas));
-        sheet.layer=30;sheet.transform.SetParent(rig.transform,false);
+        sheet.layer=displayLayer;sheet.transform.SetParent(rig.transform,false);
         root=(RectTransform)sheet.transform;root.pivot=new Vector2(0,1);root.sizeDelta=new Vector2(W,H);
         root.position=new Vector3(20000,-20000,40000+20*(slot++%2048));
         var canvas=sheet.GetComponent<Canvas>();canvas.renderMode=RenderMode.WorldSpace;
@@ -67,7 +71,7 @@ internal sealed class Fs20EPilotCanvas : IDisposable
         var eye=new GameObject("FS-20E private instrument camera");eye.transform.SetParent(rig.transform,false);
         camera=eye.AddComponent<Camera>();eye.transform.position=root.position+new Vector3(W/2f,-H/2f,-5);
         camera.orthographic=true;camera.orthographicSize=H/2f;camera.nearClipPlane=.1f;camera.farClipPlane=10;
-        camera.cullingMask=1<<30;camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=Black;
+        camera.cullingMask=1<<displayLayer;camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=Black;
         camera.targetTexture=Texture;camera.aspect=(float)Texture.width/Texture.height;
         camera.ResetProjectionMatrix();camera.allowHDR=false;camera.allowMSAA=false;camera.enabled=false;
         canvas.worldCamera=camera;
@@ -76,7 +80,7 @@ internal sealed class Fs20EPilotCanvas : IDisposable
     static Color32 Opaque(Color color,Color32 fallback)=>color.r+color.g+color.b<.05f?fallback:(Color32)new Color(color.r,color.g,color.b,1);
     RectTransform Rect(string name,Transform parent)
     {
-        var go=new GameObject(name,typeof(RectTransform));go.layer=30;go.transform.SetParent(parent,false);
+        var go=new GameObject(name,typeof(RectTransform));go.layer=displayLayer;go.transform.SetParent(parent,false);
         var r=(RectTransform)go.transform;r.anchorMin=r.anchorMax=r.pivot=new Vector2(0,1);return r;
     }
     void Place(RectTransform r,float x,float y,float w,float h)
@@ -95,6 +99,26 @@ internal sealed class Fs20EPilotCanvas : IDisposable
             r.gameObject.AddComponent<RectMask2D>();group=new Group{bounds=bounds,root=r};groups.Add(bounds,group);
         }
     }
+    // Temporary startup graphics use one fixed aperture. Drop their retained
+    // objects on handover so regular flight never traverses the scan strokes.
+    internal Fs20EStartupWire MountWire(int x, int y, int w, int h)
+    {
+        var rect = Rect("Strike Vortex self-test", group.root);
+        rect.gameObject.AddComponent<CanvasRenderer>();
+        Place(rect, x, y, w, h);
+        var model = rect.gameObject.AddComponent<Fs20EStartupWire>();
+        model.raycastTarget = false;
+        return model;
+    }
+
+    internal void ReleaseClip(RectInt bounds)
+    {
+        if (!groups.TryGetValue(bounds, out var layer)) return;
+        layer.root.gameObject.SetActive(false);
+        UnityEngine.Object.Destroy(layer.root.gameObject);
+        groups.Remove(bounds);
+    }
+
     internal enum TextSide { Left, Center, Right }
 
     internal void Text(float x, float y, float width, float height, string value, int size, Color32 color,
@@ -174,7 +198,7 @@ internal sealed class Fs20EPilotCanvas : IDisposable
             UnityEngine.Object.Destroy(tacticalOverlay.gameObject);
             tacticalOverlay = null;
         }
-        if (camera) camera.cullingMask = 1 << 30;
+        if (camera) camera.cullingMask = 1 << displayLayer;
     }
 
     internal void Commit()

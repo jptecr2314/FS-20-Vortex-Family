@@ -1,8 +1,12 @@
 # FS-20 Vortex Family 0.7.8.1
 
-**FS-20T rack clearance.** Each inner quad rack has a new position for the T's moving main wheels. The CinderSpear and Scythe racks sit lower. Leave the standalone Escort Pod and AAM-98i packages disabled, including their separate asset bundles.
+[Download 0.7.8.1](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.7.8.1/FS-20-Vortex-Family.zip) · [Release notes](RELEASE_NOTES.md) · [Test results](QA.md)
 
-**Cold Front compatibility.** For Nuclear Option 0.35, install **Blueprinter 2.2.0** and **BepInEx 5.4.23.6** before updating the family. This release restores aircraft registration, the EX evasion hook, inner cockpit glass and weapons selection on the new game build. Update the host and all clients together. For Nuclear Option 0.34.6, keep [0.7.7.9](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/tag/fs20-v0.7.7.9).
+**New cockpit startup.** All ten added aircraft load their own JPTSA_OS profiles. The E, EX and G use synchronized three-screen checks. The E and EX display left and right thrust and afterburner status separately on the visor and 2D HUD. Conventional models no longer show VTOL indicators. The stock B retains its native displays.
+
+**FS-20T rack clearance.** The four inner quad racks now clear the moving wheels in the tested gear cycle. Revised CinderSpear rail spacing and fin orientation also increase ground clearance. Disable the separate Escort Pod and AAM-98i packages, including their asset bundles.
+
+**Cold Front compatibility.** Use Nuclear Option 0.35, Blueprinter 2.2.0 and BepInEx 5.4.23.6. Update the host and every client together.
 
 **Wing vapor overhaul.** All ten mod variants now use gradual condensation that follows local airflow and moving surfaces. The stock B keeps its original effects. With BepInEx Configuration Manager, adjust **F1 > FS-20 Vortex Family > Vapor > Assumed relative humidity percent** (default 85%). See the [release notes](RELEASE_NOTES.md).
 

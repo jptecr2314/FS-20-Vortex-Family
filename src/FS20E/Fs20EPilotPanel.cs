@@ -48,6 +48,20 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
     Aircraft craft;
     Fs20EPilotCanvas canvas;
     Fs20EPilotPages pages;
+    Fs20EStartup startup;
+    internal float VisorTime => startup != null && startup.Active ? startup.VisorTime : float.PositiveInfinity;
+    bool bootGlass;
+    int bindFrame;
+    CanvasGroup waking;
+    float wakeUntil;
+
+    internal void BindStartup(BootHandler boot, TMP_Text title, TMP_Text console, RawImage video, List<GameObject> groups)
+    {
+        if (!craft || canvas == null || !tacticalScreen || !boot || !title || !console || !video ||
+            !boot.transform.IsChildOf(tacticalScreen.transform)) return;
+        startup = new Fs20EStartup(boot, title, console, video, groups, craft);
+        nextDraw = 0;
+    }
     Material custom,native;
     Airbase[] fields;
     Airbase field;
@@ -323,7 +337,7 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
         }
 
         SetMaterial();
-        if (targetVisible && !ShowingFailure) ShowTargetViewport(tacticalScreen, TargetSensor(craft));
+        if (targetVisible && !ShowingFailure && !bootGlass) ShowTargetViewport(tacticalScreen, TargetSensor(craft));
         nextDraw = 0;
     }
 
@@ -385,7 +399,7 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
         if (!panel || panel.craft != ___aircraft)
             return;
 
-        if (__0.enabled && !panel.ShowingFailure && __0.camMode != TargetCam.CamMode.landingMode)
+        if (__0.enabled && !panel.bootGlass && !panel.ShowingFailure && __0.camMode != TargetCam.CamMode.landingMode)
             panel.ShowTargetViewport(__instance, TargetSensor(___aircraft));
         else
             panel.CloseTargetViewport();
@@ -455,7 +469,8 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
     {
         StopPages();
         craft = owner;
-        canvas = new Fs20EPilotCanvas(font);
+        bindFrame = Time.frameCount;
+        canvas = new Fs20EPilotCanvas(font, DisplayCanvas(screen).gameObject.layer);
         pages = new Fs20EPilotPages(canvas);
         custom = new Material(dark)
         {
@@ -534,10 +549,11 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
     void SetMaterial()
     {
         var failure = PoweredFailureMaterial;
-        lens.GetComponent<MeshFilter>().sharedMesh = failure ? failureLens : tacticalAtlas != null ? singleLens : stockLens;
+        bool merged = bootGlass || tacticalAtlas != null;
+        lens.GetComponent<MeshFilter>().sharedMesh = failure ? failureLens : merged ? singleLens : stockLens;
         lens.sharedMaterials = failure ? new[]{failure} : powered ? new[]
         {
-            tacticalAtlas != null ? custom : native,
+            merged ? custom : native,
             custom
         }
 
@@ -556,30 +572,61 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
             StopPages();
             return;
         }
+        if (startup != null && startup.Advance()) nextDraw = 0;
         if (!craft || !craft.rb || !GameManager.IsLocalAircraft(craft) || !lens || !lens.enabled || !lens.gameObject.activeInHierarchy)
         {
             SetSingleRender(false);
             return;
         }
+        // Cockpit.Initialize can precede BootHandler.Start by one frame.
+        if (startup == null && Time.frameCount == bindFrame) return;
         bool hasPower = craft.Ignition || (craft.GetPowerSupply()?.GetChargeKJ() ?? 0) > 1;
         // A missing reference supplies no damage evidence. Keep a confirmed
         // loss if the detached part is later removed from the scene.
         if (datalinkPart)
             confirmedNoseLoss = datalinkPart.IsDetached();
         var page = hasPower && confirmedNoseLoss && failureLens && GameAssets.i ? GameAssets.i.BSOD : null;
-        if (hasPower != powered || page != failurePage)
+        // Wait on this seat's handler. A running aircraft, other player or another
+        // aircraft's boot must never blank our panel. A real nose loss wins.
+        // The donor powers its waiting terminal before the main bus comes up.
+        // Reserve this exception for an intact cockpit at the initial prompt.
+        if (!confirmedNoseLoss && startup != null && startup.Waiting) hasPower = true;
+        bool showBoot = hasPower && !page && startup != null && startup.Active;
+        if (startup != null && !startup.Active)
+        {
+            waking = startup.Reveal;
+            wakeUntil = Time.time + 1;
+            startup.Release(canvas);
+            startup = null;
+        }
+        if (hasPower != powered || page != failurePage || bootGlass != showBoot)
         {
             powered = hasPower;
             failurePage = page;
-            if (ShowingFailure) SetSingleRender(false);
+            bootGlass = showBoot;
+            if (ShowingFailure || bootGlass) SetSingleRender(false);
             SetMaterial();
             nextDraw = 0;
         }
         if (ShowingFailure) return;
 
+        // The stock canvas groups pulse after BootHandler disables itself.
+        // Mirror that real pulse on the custom glass, then stop sampling it.
+        if (wakeUntil > 0)
+        {
+            bool done = !waking || Time.time >= wakeUntil;
+            float gain = done ? 1 : Mathf.Clamp01(waking.alpha);
+            custom.SetColor("_EmissionColor", Color.white * gain);
+            if (done) { waking = null; wakeUntil = 0; }
+        }
         float now = Time.unscaledTime;
         if (now < nextDraw)
             return;
+        if (bootGlass)
+        {
+            nextDraw = now + startup.Draw(canvas, craft, jets);
+            return;
+        }
         SetSingleRender(powered && singleRenderRequested);
         if (!powered) return;
         nextDraw = now + .10f;
@@ -617,6 +664,10 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
     {
         enabled = false;
         failurePage = null;
+        startup = null;
+        waking = null;
+        wakeUntil = 0;
+        bootGlass = false;
         CloseTargetViewport();
         tacticalAtlas?.Dispose();
         tacticalAtlas = null;

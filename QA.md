@@ -1,8 +1,26 @@
 # FS-20 Vortex Family 0.7.8.1 validation
 
-## FS-20T rack change
+## Cockpit and network checks
 
-The local fit prototype cleared both main wheels through a sampled extension and retraction with all four quad rack types. Its T tests checked eight physical placements and 32 launches and reloads. An additional static test with eight CinderSpears, adjacent Scimitars and full fuel found about 79 mm of clearance at the closest sampled point over a hangar floor. Suspension movement can reduce that gap. Those checks preceded this version bump. A subsequent controlled touchdown at 2.69 m/s exposed an 18.6 mm pavement intersection with the vertical lower fins, without a gear failure. This candidate changes only the T's mounted CinderSpear rails and fin orientation relative to that first trial. Refer to the accompanying QA receipt for the final observations.
+Nuclear Option 0.35 build 27462665, Unity 6000.3.28f1, BepInEx 5.4.23.6 and Blueprinter 2.2.0. Public packaging updates documentation only. The 0.7.8.1 plugin matches the tested rc10 DLL byte for byte.
+
+- Eleven ground starts covered the ten added variants and the original FS-20B. Checks included throttle or ignition, display power, visor activation, final screen pulse and switching from the 3D HUD to the 2D HUD and back. The added aircraft showed JPTSA_OS and .jprfl. The B retained KRMKA_OS and .kprfl. The shared startup template was unchanged. A separate formatter check covered the spelling ending in the digit 1.
+- E and EX both reached all 13 segments on each engine during startup. The EX air start included a pull, negative G, asymmetric commands and a forced left engine failure. Sampled loads included +6.06 G and -2.37 G. The side-specific warning preceded ASYM. The E flight check used the preceding rc9 build. The EX change shares the E readouts without changing flight controls.
+- The rear display texture refreshed in external view for the E, EX and G before returning to the cockpit. No second player operated the rear seat. The FQ-20A ran last after the test rig timed out waiting for it to despawn. This test did not validate drone ejection.
+- A private dedicated Steam server and client on one PC completed two connections. The first test fixture attempted to spawn aircraft before an airbase was assigned. After the fixture waited for a joinable base, the same package replicated all ten variants on both passes. No separate-PC, extended combat or third-party mod compatibility claim is made.
+
+## FS-20T quad racks
+
+The rack changes were exercised on the earlier 0.7.8.1 rack build. The four loadouts used full fuel and adjacent middle stores. Both main wheels were sampled through extension and retraction. The mesh check covered 7,586 wheel samples and 91,062 mesh pairs without detected rack or missile intersections. The eight controlled touchdowns produced no recorded damage or gear failure.
+
+| Inner quad store | Normal descent (m/s) | Firm descent (m/s) | Minimum clearance, normal / firm (mm) |
+| --- | ---: | ---: | ---: |
+| AAM-98i CinderSpear | 1.43 | 2.69 | 118.8 / 77.3 |
+| MMR-S3 | 1.41 | 2.67 | 501.0 / 457.7 |
+| AAM-29 Scythe | 1.42 | 2.68 | 185.4 / 135.3 |
+| AAM-36 Scimitar | 1.41 | 2.68 | 550.7 / 503.7 |
+
+Before the fin change, a 2.69 m/s touchdown put the lower fins 18.6 mm into the runway. Eight CinderSpear launches and reloads after the rail correction showed at most 1.53 mm of offset against a 3 mm test tolerance. These discrete checks do not cover rough terrain, banked arrivals or extreme impacts.
 
 ## Previous 0.7.8.0 coverage
 

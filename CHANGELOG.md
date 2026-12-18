@@ -1,5 +1,8 @@
 # FS-20 Vortex Family 0.7.8.1
 
+- Added JPTSA_OS startup profiles for the ten mod aircraft and a synchronized three-screen sequence on the E, EX and G. Restored custom instrument rendering on Cold Front.
+- Added separate left and right thrust, afterburner and fault indicators plus signed AoA and G scales on the E and EX.
+- Removed stray VTOL indicators from conventional cockpits and restored the T's swivel angle in both HUD modes.
 - Gave the T separate quad rack offsets for AAM-98i, AAM-29, MMR-S3 and AAM-36. The previous position cleared the doors and legs but intersected the moving tyres.
 - Clocked the lower CinderSpear fins diagonally and spread their rails on the T to increase runway clearance as the suspension compresses.
 - The flange cache now distinguishes both the lateral and vertical offsets. Other variants retain their mounts.
