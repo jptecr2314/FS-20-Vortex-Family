@@ -1,3 +1,7 @@
+# FS-20 Vortex Family 0.7.8.3
+
+Fixed persistent black skies and white streaks on the FS-20E, FS-20EX and E/F-20G. Their front MFD render texture now fits the game window while preserving its 4:3 layout.
+
 # FS-20 Vortex Family 0.7.8.2
 
 ## Joining a mission in progress

@@ -64,7 +64,8 @@ internal sealed class Fs20EPilotCanvas : IDisposable
         root=(RectTransform)sheet.transform;root.pivot=new Vector2(0,1);root.sizeDelta=new Vector2(W,H);
         root.position=new Vector3(20000,-20000,40000+20*(slot++%2048));
         var canvas=sheet.GetComponent<Canvas>();canvas.renderMode=RenderMode.WorldSpace;
-        Texture=new RenderTexture(W*3/2,H*3/2,24,RenderTextureFormat.ARGB32)
+        int units=TargetUnits();
+        Texture=new RenderTexture(units*4,units*3,24,RenderTextureFormat.ARGB32)
         {name="FS-20E fixed MFDs / native SDF",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp,
             useMipMap=true,autoGenerateMips=true,antiAliasing=1};
         Texture.Create();
@@ -201,6 +202,26 @@ internal sealed class Fs20EPilotCanvas : IDisposable
         if (camera) camera.cullingMask = 1 << displayLayer;
     }
 
+    // The physical glass and vector layout stay 1448 x 1086. A larger
+    // offscreen camera can grow URP's shared reference size past the game
+    // viewport, breaking the quarter-size cloud pass even after ejection.
+    // Preserve the 4:3 projection and the old 1.5x ceiling on large screens.
+    static int TargetUnits() => Math.Max(1,Math.Min(W*3/8,Math.Min(Screen.width/4,Screen.height/3)));
+
+    void FitViewport()
+    {
+        int units=TargetUnits();
+        if(Texture.width==units*4 && Texture.height==units*3)return;
+        // Reuse the texture object referenced by the glass and tactical view.
+        // The panel is redrawn immediately, including after a window resize.
+        camera.targetTexture=null;
+        Texture.Release();
+        Texture.width=units*4;
+        Texture.height=units*3;
+        Texture.Create();
+        camera.targetTexture=Texture;
+    }
+
     internal void Commit()
     {
         foreach(var g in groups.Values)g.End();
@@ -208,6 +229,7 @@ internal sealed class Fs20EPilotCanvas : IDisposable
         // The Monarch renders each instrument target explicitly. The offscreen
         // camera must also draw when a hidden/minimized game skips its normal
         // presentation pass. This remains GPU-only and runs at the panel's 10 Hz.
+        FitViewport();
         Canvas.ForceUpdateCanvases();camera.Render();
     }
     public void Dispose()

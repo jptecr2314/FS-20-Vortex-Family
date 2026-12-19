@@ -1,8 +1,8 @@
-# FS-20 Vortex Family 0.7.8.2
+# FS-20 Vortex Family 0.7.8.3
 
-[Download 0.7.8.2](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.7.8.2/FS-20-Vortex-Family.zip) · [Release notes](RELEASE_NOTES.md) · [Test results](QA.md)
+[Download 0.7.8.3](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.7.8.3/FS-20-Vortex-Family.zip) · [Release notes](RELEASE_NOTES.md) · [Test results](QA.md)
 
-**0.7.8.2** addresses duplicate map loads on dedicated servers and empty E/F-20G presets in the Mission Editor.
+**0.7.8.3** fixes the black sky and white streaks that could appear when starting the FS-20E, FS-20EX or E/F-20G. Close the game completely before updating.
 
 **Cockpit startup.** All ten added aircraft load their own JPTSA_OS profiles. The E, EX and G use synchronized three-screen checks. The E and EX display left and right thrust and afterburner status separately on the visor and 2D HUD. Conventional models no longer show VTOL indicators. The stock B retains its native displays.
 

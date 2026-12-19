@@ -1,3 +1,19 @@
+# 0.7.8.3 cockpit graphics regression
+
+Offline Nuclear Option build 27525286, Unity 6000.3.28f1, Direct3D 11, Radeon RX 9070 XT, BepInEx 5.4.23.6 and Blueprinter 2.2.0. Each package started in a fresh process. The test used instrumented cockpit starts and aircraft changes on the ground.
+
+At 1280 × 720, both 0.7.8.0 and 0.7.8.2 produced a RenderPass attachment mismatch (543 × 407 versus 320 × 180). The world went dark on the EX and stayed dark on returning to the B.
+
+| Window | Start order on 0.7.8.3 | Observed result |
+| --- | --- | --- |
+| 1280 × 720 | B → EX → B → E → G | Outside view visible, 960 × 720 front display on the two-seaters |
+| 1600 × 900 | EX → B | EX visor and instruments readable, stock B controls restored |
+| 1920 × 1080 | E → G → EX → B | Outside view visible, 1440 × 1080 front display on the two-seaters |
+
+All 11 starts completed without the render errors. The 720p and 1080p comparison used offscreen requests through the game camera stack. The 720p capture omitted the helmet overlay and the 1080p readback inverted that layer. The separate 900p HUD check used the standard capture orientation for the helmet texture.
+
+Tested DLL SHA-256: 546521c8b7fc88f2524fceab249b027545f94a991b77cc767a052617025fc8a0. Only documentation changed in the installer after these tests. No in-flight resolution changes, VR, other GPUs or multiplayer sessions were tested in this round.
+
 # 0.7.8.2 validation scope
 
 Check dedicated server admission before and after map rotation, disconnect and rejoin, all ten aircraft replicas and the 29 seven-slot G presets. Save, reopen and play the mission. The results below apply only to the earlier build. Two independent Steam accounts and remote WSO operation require a separate test.
