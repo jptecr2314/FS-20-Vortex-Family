@@ -1,3 +1,7 @@
+# 0.7.8.2 validation scope
+
+Check dedicated server admission before and after map rotation, disconnect and rejoin, all ten aircraft replicas and the 29 seven-slot G presets. Save, reopen and play the mission. The results below apply only to the earlier build. Two independent Steam accounts and remote WSO operation require a separate test.
+
 # FS-20 Vortex Family 0.7.8.1 validation
 
 ## Cockpit and network checks

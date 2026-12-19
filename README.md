@@ -1,8 +1,10 @@
-# FS-20 Vortex Family 0.7.8.1
+# FS-20 Vortex Family 0.7.8.2
 
-[Download 0.7.8.1](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.7.8.1/FS-20-Vortex-Family.zip) · [Release notes](RELEASE_NOTES.md) · [Test results](QA.md)
+[Download 0.7.8.2](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.7.8.2/FS-20-Vortex-Family.zip) · [Release notes](RELEASE_NOTES.md) · [Test results](QA.md)
 
-**New cockpit startup.** All ten added aircraft load their own JPTSA_OS profiles. The E, EX and G use synchronized three-screen checks. The E and EX display left and right thrust and afterburner status separately on the visor and 2D HUD. Conventional models no longer show VTOL indicators. The stock B retains its native displays.
+**0.7.8.2** addresses duplicate map loads on dedicated servers and empty E/F-20G presets in the Mission Editor.
+
+**Cockpit startup.** All ten added aircraft load their own JPTSA_OS profiles. The E, EX and G use synchronized three-screen checks. The E and EX display left and right thrust and afterburner status separately on the visor and 2D HUD. Conventional models no longer show VTOL indicators. The stock B retains its native displays.
 
 **FS-20T rack clearance.** The four inner quad racks now clear the moving wheels in the tested gear cycle. Revised CinderSpear rail spacing and fin orientation also increase ground clearance. Disable the separate Escort Pod and AAM-98i packages, including their asset bundles.
 

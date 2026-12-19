@@ -74,6 +74,7 @@ namespace Japensou.NuclearOption.VortexConventional
             Fs20NetworkSurfaces.Install(harmony);
             foreach (var patch in new[] { typeof(MenuGate), typeof(ClientGate), typeof(HostGate), typeof(TransportClientGate), typeof(TransportServerGate),
                 typeof(ServerAdmission), typeof(ClientAdmission),
+                typeof(MapRotation), typeof(IndividualMap), typeof(MapBroadcast),
                 typeof(ServerDisconnected), typeof(ClientDisconnected), typeof(ServerStopped), typeof(StockPolicy), typeof(FlapPolicy), typeof(FlightAuthority), typeof(HookForceAuthority), typeof(BayMassAuthority) })
                 harmony.PatchAll(patch);
             logger.LogInfo("FS-20 experimental multiplayer hooks ready. Modded sessions enabled: " + enabled.Value);
@@ -140,6 +141,7 @@ namespace Japensou.NuclearOption.VortexConventional
         private static void ClearServer()
         {
             foreach (var peer in peers.Values) peer.Reject("Server stopped.");
+            awaitingBroadcast = null;
             peers.Clear();serverOnline = false;serverDigest = null;serverHandler = null;serverVariants = Fs20VariantPolicy.All;
         }
         private static void Register(MessageHandler handler, bool server)
@@ -296,6 +298,57 @@ namespace Japensou.NuclearOption.VortexConventional
                 return __exception;
             }
         }
+        // Dedicated LoadNext brackets a rotation with Waiting and All. MapKey
+        // becomes available earlier, while the same map is still loading.
+        private static NetworkManagerNuclearOption awaitingBroadcast;
+
+        [HarmonyPatch(typeof(NetworkManagerNuclearOption), "SendLoadWaitingMessage")]
+        private static class MapRotation
+        {
+            private static void Prefix(NetworkManagerNuclearOption __instance)
+            {
+                if (serverOnline) awaitingBroadcast = __instance;
+            }
+        }
+
+        [HarmonyPatch(typeof(NetworkManagerNuclearOption), "SendLoadMapMessageOne")]
+        private static class IndividualMap
+        {
+            private static bool Prefix(NetworkManagerNuclearOption __instance, INetworkPlayer __0)
+            {
+                if (!serverOnline || __0.IsHost || !ReferenceEquals(awaitingBroadcast, __instance)) return true;
+                // Keep native index assignment and player accounting. Only the
+                // redundant unicast is deferred to the upcoming native broadcast.
+                logger.LogDebug("FS-20 admission during rotation: waiting for map broadcast.");
+                return false;
+            }
+        }
+
+        [HarmonyPatch(typeof(NetworkManagerNuclearOption), "SendLoadMapMessageAll")]
+        private static class MapBroadcast
+        {
+            private static bool Prefix(NetworkManagerNuclearOption __instance)
+            {
+                if (!serverOnline || !ReferenceEquals(awaitingBroadcast, __instance)) return true;
+                awaitingBroadcast = null;
+
+                // Mirage authentication can finish before the FS-20 handshake.
+                // If that handshake crosses this boundary, only admitted players
+                // get the map now. The others get the regular single send from
+                // OnServerAuthenticated after compatibility and index assignment.
+                if (serverAdmissions.Count == 0) return true;
+                foreach (var player in __instance.Server.AuthenticatedPlayers)
+                {
+                    if (player.IsHost) continue;
+                    if (serverAdmissions.Contains(player) || !Accepted(player))
+                        player.SceneIsReady = false;
+                    else
+                        __instance.SendLoadMapMessageOne(player);
+                }
+                return false;
+            }
+        }
+
         [HarmonyPatch(typeof(NetworkManagerNuclearOption), "OnServerAuthenticated")]
         private static class ServerAdmission
         {

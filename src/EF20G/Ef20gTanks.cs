@@ -137,7 +137,7 @@ namespace Japensou.NuclearOption.Fs20EEscort
             release.Rearmable = false;
             group.weaponOptions = group.weaponOptions.Concat(new[] { tank }).ToList();
             var pair = EscortPodPlugin.BuildPair(aircraft);
-            var arad = BuildFourArad(aircraft, holder.transform);
+            var arad = BuildFourArad(aircraft, holder.transform, source.aircraftParameters.StandardLoadouts);
             WingtipEcm.AddFixedPair(aircraft);
             foreach (var mount in new[] { tank, pair, arad })
                 if (Encyclopedia.WeaponLookup.ContainsKey(mount.jsonKey))
@@ -159,7 +159,7 @@ namespace Japensou.NuclearOption.Fs20EEscort
             return definition;
         }
 
-        static WeaponMount BuildFourArad(Aircraft aircraft, Transform holder)
+        static WeaponMount BuildFourArad(Aircraft aircraft, Transform holder, StandardLoadout[] donorPresets)
         {
             var bay = aircraft.weaponManager.hardpointSets.Single(group => group.name == "Full internal bay");
             var source = bay.weaponOptions.Single(mount => mount && mount.jsonKey == "JP_FS20E_FULL_ARM1_internalx2");
@@ -189,7 +189,9 @@ namespace Japensou.NuclearOption.Fs20EEscort
             bay.hardpoints.Single().transform.GetComponent<Fs20EFullBayStation>().EnableAradFour();
             bay.weaponOptions = bay.weaponOptions.Select(option => option == source ? mount : option).ToList();
             var parameters = aircraft.definition.aircraftParameters;
-            parameters.StandardLoadouts = parameters.StandardLoadouts.Select(preset => new StandardLoadout
+            // Unity clones the inspector data, not the E's runtime mount lists.
+            // Copy each live donor list before applying G-only station changes.
+            parameters.StandardLoadouts = donorPresets.Select(preset => new StandardLoadout
             {
                 Name = preset.Name.Replace("ARAD-116 x2", mount.mountName),
                 disabled = preset.disabled,
