@@ -1,3 +1,16 @@
+# FS-20 Vortex Family 0.7.9.3 · Rear crew station
+
+- Added Pilot and WSO selection, in-flight rear-seat requests, station release and reconnect support on the E, EX and E/F-20G.
+- Added the rear copy of the pilot's physical panel with independent tactical, flight, stores and systems pages. The pilot supplies the rear station's engine and electrical readings over the network.
+- Added single-player WSO sorties with an AI pilot. F9 opens crew functions and Alt allows direct page selection on the lower displays.
+- Included the AI refueling orbit from the 0.7.9.2 test build in this public update.
+
+# FS-20 Vortex Family 0.7.9.2 · AI tanker orbit
+
+- AI tankers enter a circular hold when fuel starts flowing. A long approach or the edge of the map can trigger the turn earlier. The hold stays anchored to the map during repeated attempts.
+- AI receivers match the bank and relative motion of the tanker in the turn. The contact tests, flow rate, reserve and breakaway limits of the hose are unchanged.
+- The receiver HUD shows the tanker's bank direction and angle during a turn. Both human pilots retain control.
+
 # FS-20 Vortex Family 0.7.9.1 · IR warnings and multiplayer feedback
 
 The AAM-98i CinderSpear now uses the same IR alert key as the native IRM-S2. It still uses datalink guidance before infrared handoff. The native warning system decides when the missile is detected.

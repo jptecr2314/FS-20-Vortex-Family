@@ -21,7 +21,7 @@ namespace Japensou.NuclearOption.VortexConventional
     public sealed class VortexConventionalPlugin : BaseUnityPlugin
     {
         private const string PluginId = Fs20IdentityMigration.Id;
-        internal const string ReleaseVersion = "0.7.9.1";
+        internal const string ReleaseVersion = "0.7.9.3";
         private const string StockKey = "SmallFighter1";
         private const string VariantKey = "JP_FS20_CTOL";
         private const int PrefabHash = 0x6A20C701;
@@ -136,6 +136,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 Logger.LogError("E/F-20G equipment hooks unavailable: " + error);
             }
             Fs20VariantAvailability.Install(harmony);
+            global::Vortex.StrikeCrew.Fs20Multicrew.Install(this, Config, Logger);
             try { cinderSpear = new CinderSpear(harmony, Logger, transform); }
             catch (Exception error) { Logger.LogError("Integrated CinderSpear hooks unavailable: " + error); }
             try { Fs20QuadRack.Install(harmony, Logger, transform); }

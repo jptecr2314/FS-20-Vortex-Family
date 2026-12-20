@@ -1,3 +1,11 @@
+# 0.7.9.3 rear station test plan
+
+Use isolated profiles in Heartland. Pick each two-seat variant using the family selector and choose WSO. Check native Fly, AI departure, the shared physical deck, the left and right MFDs, the wide tactical display and HMD. Check focus after returning from the map, navigation from mapped input and Alt across all eight tabs, radar and flare state, independent escape and continued AI flight. In multiplayer, check rear-seat permission, boarding, radar replication, disconnect, rejoin and release. Confirm the plugin loads once without a companion crew DLL. Preserve a copy of the inputs and mission logs. Repeat a sortie over two separate Steam connections before drawing conclusions about remote-session reliability.
+
+# 0.7.9.2 local AI tanker evaluation
+
+Use the same version on every peer. The orbit is flown by the authoritative AI pilot. Check turn entry after contact, an approach close to the map edge and a prolonged wait before contact. Compare bank, heading, fuel delivery and hose retraction. These checks use an isolated Heartland mission with controlled initial positions and free flight physics. The test pilot and telemetry recorder are excluded from the plugin. Offline checks cannot establish remote pilot handling or network timing.
+
 # 0.7.9.0 local buddy flight evaluation
 
 Revision 4 adds experimental network service. Use the same installer on both ends. The private test rig uses separate server and client processes on one machine. Computer-driven cockpit inputs do not establish human handling, and local transport does not cover high latency or packet loss. Check the accompanying evaluation report for actual scenario results and open issues.

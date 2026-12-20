@@ -1,12 +1,26 @@
-# FS-20 Vortex Family 0.7.9.1
+# FS-20 Vortex Family 0.7.9.3
 
-Buddy refueling preview • Nuclear Option 0.35.1 • BepInEx 5.4.23.6 • Blueprinter 2.2.0
+Pre-release · Nuclear Option 0.35.2 · BepInEx 5.4.23.6 · Blueprinter 2.2.0
 
-The AAM-98i CinderSpear now uses the same IR alert key as the native IRM-S2. It still uses datalink guidance before infrared handoff. The native warning system decides when the missile is detected.
+## Fly as a crew
 
-After Steam authentication the join screen identifies the FS-20 compatibility check. If the connection closes during that check, the client gets a failure message. The client now completes native setup before acknowledging the host. Use this version on both sides and compare the active plugins, definitions and load order if a connection is refused. The host's BepInEx/LogOutput.log records mismatches.
+Two people can now fly the **FS-20E Strike Vortex**, **FS-20EX** or **E/F-20G** together. The pilot flies the aircraft. The weapons systems officer (WSO) has a separate view, radar controls, target designation, guided weapons and countermeasures.
 
-Use the complete VortexConventional folder. Remove the separate FS20Buddy.dll prototype from the active plugin tree before loading. Keep the existing game and mission profiles backed up. The pod is built into the family DLL. For private network tests use this exact package on every machine. The host assigns slots, checks the pilot and controls fuel flow. Cockpit readouts may lag during contact. Remote aircraft and the hose can update at different times. Use the MFD and the delivered fuel count to confirm transfer.
+* **Start together.** Select the same team and two-seat variant. Choose Pilot and WSO in the aircraft selector. The pilot launches the sortie. For a solo flight, keep Pilot selected.
+* **Join in flight.** The pilot selects **F9 → Open rear seat**. A teammate without an aircraft selects **F9 → Find a rear seat**. The pilot can keep flying while the other player joins or leaves.
+* **Fly with AI.** In single player, choose WSO and press **Fly** at a compatible base. An AI pilot takes off from the hangar.
+* **Work from the back seat.** The rear cockpit uses the front panel's geometry, bezels, switches and glass. Its upper display keeps the tactical picture and designation visible. Hold **Alt** to select a tab on either lower display, or use the mapped MFD controls. Choose **FLT** for flight data, **TAC** for tracks, **STRS** for stores or **SYS** for engine and electrical indications. In multiplayer the pilot supplies RPM, thrust, fire warnings and charge. Stale readings clear after 1.5 seconds.
+* **Manage the station.** Press **F9** for systems and weapons. **Focus MFDs** returns to the displays. **Leave aircraft** releases the seat. **Eject** starts the escape sequence. The menu key is configurable.
+
+## Refuel in a turn
+
+An AI tanker starts a gradual orbit as fuel begins flowing. It can start earlier near a map edge or after a long approach. The orbit stays anchored to the map, and AI receivers follow the tanker's bank and relative motion. If you're receiving fuel, watch the bank cue on the HUD. **BANK L 12°** means the tanker is banking twelve degrees left. Match its turn and speed, and keep the probe in the basket. Player tankers keep manual control.
+
+## Update from 0.7.9.1
+
+Download **FS-20-Vortex-Family.zip** and close the game. Replace the complete **BepInEx/plugins/VortexConventional** folder with the one from the archive. Keep a backup outside the plugin tree. Disable any separate FS20Buddy prototype. The rear station and refueling system are included in the family plugin. No additional crew mod is required.
+
+Use the same package on the host and every client. The host checks the family version and definitions. For a refused connection, compare the host and client plugin lists and check the host's BepInEx/LogOutput.log. Multiplayer remains experimental. Local tests on one PC cannot confirm behavior between two independent Steam accounts or on high-latency connections.
 
 ## Buddy refueling
 
@@ -20,7 +34,7 @@ Once both systems are extended, the center marks the basket and the diamond show
 
 **AI dispatch** uses the mission's own AI launch opportunities. A request or an unengaged AI receiver with 16–38% fuel can trigger a sortie. An existing tanker is preferred. A new one requires a free AI slot, an eligible friendly base and aircraft above the faction reserve. There is no free spawn. Free Flight with no AI launch budget needs a preplaced tanker or a player-operated pod. Missions with scripted takeoffs and missions without native dispatch may require manual placement. In F1, AI dispatch and AI receivers can be disabled separately.
 
-An AI tanker climbs, joins the track, assigns one receiver at a time and extends the hose on a steady leg. Priority accounts for fuel, waiting time, player requests and distance. Aircraft with comparable needs prefer nearby tankers so they can stay in formation. A receiving AI aims for 82% fuel, then exits to the left. A low donor reserve, long idle period, launch or approach timeout, missed basket, high relative speed, damage or threat may interrupt service. Monitor fuel and divert before an unsafe wait. Automatic flight uses the game autopilot and a limited acceleration assist on the receiving AI during formation. No automatic flight assistance is applied to a player by this feature.
+An AI tanker climbs, joins the track, assigns one receiver at a time and extends the hose once steady. Its target speed is 160 m/s and its nominal orbit radius is 10.5 km. Leave room to turn. A tanker already too close to a boundary may still overshoot it. Priority accounts for fuel, waiting time, player requests and distance. Aircraft with comparable needs prefer nearby tankers so they can stay in formation. A receiving AI aims for 82% fuel, then exits to the left. A low donor reserve, long idle period, launch or approach timeout, missed basket, high relative speed, damage or threat may interrupt service. Monitor fuel and divert before an unsafe wait. Automatic flight uses the game autopilot and a limited acceleration assist on the receiving AI during formation. No automatic flight assistance is applied to a player by this feature.
 
 Waiting AI aircraft stage to the right and above the tanker when one is available. The thresholds are gameplay tuning. Network support is experimental. The stock B and ten added models can carry the pod. Physical fit, flight handling, pilot proficiency, weather, traffic and map boundaries still vary. Use matching versions on the server and all clients. The private network bench uses two processes on a single PC. Expect more movement over high-latency links.
 

@@ -242,6 +242,62 @@ namespace Vortex.Buddy
             p.SwitchState(p.AILandingState);
             Log("RTB "+a.definition.code);
         }
+        // World-space station, independent of floating-origin shifts. A service
+        // turn starts tangent to the existing run and keeps its handedness.
+        sealed class Station
+        {
+            const float Radius=10500f;
+            readonly Vector2 limits;
+            Vector3 center;
+            int side;
+            float roll;
+            public bool Active=>side!=0;
+            public Station(){
+                var map=UnityEngine.Object.FindFirstObjectByType<MapSettings>();
+                if(map&&map.MapSize.x>0&&map.MapSize.y>0)limits=map.MapSize*.5f;
+            }
+            static Vector3 Position(Aircraft a){
+                var p=a.transform.GlobalPosition();
+                return new Vector3(p.x,0,p.z);
+            }
+            float Margin(Vector3 p)=>limits.x<=0?float.PositiveInfinity:
+                Mathf.Min(limits.x-Mathf.Abs(p.x),limits.y-Mathf.Abs(p.z));
+            public bool NearEdge(Aircraft a){
+                var p=Position(a);
+                return Margin(p+Flat(a.rb.linearVelocity)*3400)<Radius+2500;
+            }
+            public bool SafeJoin(Aircraft receiver)=>Margin(Position(receiver))>Radius+3000;
+            public void Leave(){side=0;roll=0;}
+            public void Begin(Aircraft a){
+                if(Active)return;
+                var f=Flat(a.rb.linearVelocity);
+                if(f.sqrMagnitude<.5f)return;
+                var lateral=Vector3.Cross(Vector3.up,f)*Radius;
+                // Half of the roll-in distance, including the native pilot's lag.
+                var p=Position(a)+f*1350;
+                float right=Margin(p+lateral),left=Margin(p-lateral);
+                side=right<Radius+2000 && (left>right || (left==right&&Vector3.Dot(p,lateral)>0))?-1:1;
+                center=p+lateral*side;
+                if(limits.x>0){
+                    float x=Mathf.Max(0,limits.x-Radius-1800),z=Mathf.Max(0,limits.y-Radius-1800);
+                    center.x=Mathf.Clamp(center.x,-x,x);
+                    center.z=Mathf.Clamp(center.z,-z,z);
+                }
+            }
+            public Vector3 Course(Aircraft a,Vector3 f,out float bank){
+                var offset=Position(a)-center;
+                float radial=offset.magnitude;
+                var v=Vector3.ProjectOnPlane(a.rb.linearVelocity,Vector3.up);
+                var normal=radial>1?offset/radial:-side*Vector3.Cross(Vector3.up,f);
+                float outward=Vector3.Dot(v,normal);
+                // Curvature feed-forward plus damping for cross-track error.
+                float accel=v.sqrMagnitude/Radius+(radial-Radius)*.00085f+outward*.055f;
+                float demand=Mathf.Clamp(Mathf.Atan2(accel,9.81f)*Mathf.Rad2Deg,5,18);
+                roll=Mathf.MoveTowards(roll,demand,Time.fixedDeltaTime);
+                bank=roll;
+                return Quaternion.AngleAxis(side*roll*.15f,Vector3.up)*f;
+            }
+        }
         sealed class Sortie
         {
             internal readonly BuddyHose h;
@@ -249,7 +305,8 @@ namespace Vortex.Buddy
             internal Aircraft r;
             readonly bool manual;
             Vector3 track,exitOffset,trim;
-            float altitude,started,last,assigned,clearAt,turnAt;
+            readonly Station station;
+            float altitude,started,last,assigned,clearAt;
             bool wet,final,joining;
             float lostAt;
 
@@ -259,7 +316,8 @@ namespace Vortex.Buddy
                 h=reel;d=h.Donor;manual=Human(d);
                 track=Flat(d.rb.linearVelocity);
                 altitude=Mathf.Max(2100,d.transform.GlobalPosition().y);
-                started=last=Time.time;turnAt=started+105;
+                started=last=Time.time;
+                if(!manual&&Authority)station=new Station();
                 Log("on station "+d.definition.code);
             }
             internal void Clear(string reason){
@@ -279,7 +337,7 @@ namespace Vortex.Buddy
                         }
                     }
                 }
-                probe=null;r=null;trim=exitOffset=Vector3.zero;wet=joining=final=false;lostAt=0;last=Time.time;clearAt=last+10;turnAt=Mathf.Max(turnAt,last+28);wing.Reset();
+                probe=null;r=null;trim=exitOffset=Vector3.zero;wet=joining=final=false;lostAt=0;last=Time.time;clearAt=last+10;wing.Reset();
             }
             internal bool Tick(){
                 float now=Time.time;
@@ -292,9 +350,13 @@ namespace Vortex.Buddy
                 }
                 if(manual&&(!h.Offering||!PilotInControl(d)))return false;
                 if(!manual&&r&&!callers.Contains(r)&&Human(r)&&Vector3.Distance(d.transform.position,r.transform.position)>1250){Clear("RECEIVER LEFT");return true;}
-                if(!manual&&now>turnAt&&!r&&now>clearAt&&!waiting.Keys.Any(a=>a&&a.NetworkHQ==d.NetworkHQ)){track=-track;turnAt=now+105;}
                 var v=d.rb.linearVelocity;
-                bool steady=Mathf.Abs(d.transform.right.y)<.14f&&Mathf.Abs(v.y)<7&&v.magnitude>113&&v.magnitude<212;
+                // Only a managed AI turn has a wider bank envelope. Retain
+                // the normal roll, speed, altitude and hose breakaway checks.
+                bool circling=station!=null&&station.Active;
+                bool steady=Mathf.Abs(d.transform.right.y)<(circling?.39f:.14f)&&
+                    (!circling||Mathf.Abs(Vector3.Dot(d.rb.angularVelocity,d.transform.forward))<.12f)&&
+                    Mathf.Abs(v.y)<7&&v.magnitude>113&&v.magnitude<212;
                 if(!r&&!ReferenceEquals(r,null)){Clear("RECEIVER LOST");return true;}
                 if(!r&&now>=clearAt){
                     var pick=h.Receiver;
@@ -304,15 +366,24 @@ namespace Vortex.Buddy
                        near.NetworkHQ==d.NetworkHQ&&!hold.ContainsKey(near)&&!Assigned(near)&&near.GetFuelLevel()<.99f&&
                        Vector3.Distance(near.transform.position,d.transform.position)<170)pick=near;
                     if(pick){
-                        r=pick;waiting.Remove(r);assigned=now;h.Cleared=manual?null:r;turnAt=now+135;
-                        if(!manual&&(r.transform.position-d.transform.position).sqrMagnitude>6000*6000){
+                        r=pick;waiting.Remove(r);assigned=now;h.Cleared=manual?null:r;
+                        if(station!=null&&(!circling||station.SafeJoin(r))&&(r.transform.position-d.transform.position).sqrMagnitude>6000*6000){
                             // Offset intercept, then roll out along the receiver's course.
+                            station.Leave();
                             joining=true;
                             altitude=Mathf.Clamp(r.transform.GlobalPosition().y,2100,5000);
                         }
                         Log("assigned "+r.definition.code+" to "+d.definition.code);
                         if(GameManager.IsLocalAircraft(d))Tell(r.definition.code+" JOINING / HOLD 160 M/S");
                     }
+                }
+                if(station!=null&&!station.Active){
+                    // Intercept a distant in-bounds receiver first. Do not
+                    // chase one off the chart or roll abruptly in the basket.
+                    bool edge=station.NearEdge(d);
+                    if(joining&&edge&&r&&!station.SafeJoin(r))joining=false;
+                    bool longWait=now-(r?assigned:last)>65;
+                    if(!joining&&(h.Flowing||edge||longWait))station.Begin(d);
                 }
                 if(!r){if(!manual&&h.Commanded)h.Trail(false);return true;}
                 if(!Air(r)||(Human(r)&&!PilotInControl(r))||r.NetworkHQ!=d.NetworkHQ||Danger(r)||(!Human(r)&&(!Bot(r)||!receive.Value))||
@@ -352,7 +423,9 @@ namespace Vortex.Buddy
                     if(manual)return false;
                     var climb=Mathf.Clamp((altitude-d.transform.GlobalPosition().y)*.16f,-12,25);
                     if(d.radarAlt<650)climb=30;
-                    lead.Aim(d,track*(joining?210:160)+Vector3.up*climb,false);
+                    float bank=55;
+                    var course=station!=null&&station.Active?station.Course(d,f,out bank):track;
+                    lead.Aim(d,course*(joining?210:160)+Vector3.up*climb,false,bank);
                     return true;
                 }
                 if(!r||!Air(d)||Danger(d)||!h.isActiveAndEnabled||(manual&&!h.Offering))return false;
@@ -376,6 +449,7 @@ namespace Vortex.Buddy
                     if(h.Flowing){
                         if(exitOffset==Vector3.zero)exitOffset=d.transform.InverseTransformDirection(h.Coupler-origin);
                         gap=d.transform.TransformDirection(exitOffset+Vector3.forward*.85f)+origin-tip;
+                        if(station!=null&&station.Active)trim=Vector3.MoveTowards(trim,Vector3.zero,Time.fixedDeltaTime*.35f);
                         want=v+Vector3.ClampMagnitude(gap*.85f,1.3f)+Vector3.ProjectOnPlane(trim,axis);
                     }else{
                         float close=Mathf.Clamp((axial+.045f)*.76f,-2,Mathf.Clamp(axial*.22f,.38f,8));
@@ -393,7 +467,18 @@ namespace Vortex.Buddy
                     if(range>1400&&behind<100)want=Vector3.ClampMagnitude(dif.normalized*205+v*.35f,280);
                     want.y=Mathf.Clamp(want.y,-45,45);
                 }
-                wing.Aim(a,want,range<360&&behind>15);
+                bool closeFormation=range<360&&behind>15;
+                float matchBank=0;
+                var centripetal=Vector3.zero;
+                if(closeFormation&&station!=null&&station.Active){
+                    // A station aft of the tanker has a different velocity
+                    // in a turn. Match it even before the probe is seated.
+                    var omega=Vector3.up*d.rb.angularVelocity.y;
+                    want+=Vector3.Cross(omega,-dif);
+                    centripetal=Vector3.Cross(omega,v);
+                    matchBank=-Mathf.Asin(Mathf.Clamp(d.transform.right.y,-1,1))*Mathf.Rad2Deg;
+                }
+                wing.Aim(a,want,closeFormation,matchBank:matchBank,feedForward:centripetal);
                 return true;
             }
         }
@@ -404,14 +489,20 @@ namespace Vortex.Buddy
             bool valid;
             readonly HashSet<Rigidbody> bodies=new HashSet<Rigidbody>();
             public void Reset(){power=.45f;valid=false;compensation=Vector3.zero;}
-            public void Aim(Aircraft a,Vector3 want,bool close){
+            public void Aim(Aircraft a,Vector3 want,bool close,float bank=55,float matchBank=0,Vector3 feedForward=default){
                 var v=a.rb.linearVelocity;
                 var speed=v.magnitude;
                 var error=want-v;
                 float dv=want.magnitude-speed;
                 var direction=want.normalized;
+                if(close){
+                    bank=Mathf.Clamp(Mathf.Abs(matchBank)*1.14f,3,19);
+                    // Lead along the banked wing plane so the turn cue
+                    // doesn't become an unintended pitch-up command.
+                    direction=Quaternion.AngleAxis(matchBank*.18f,a.transform.up)*direction;
+                }
                 var goal=a.transform.GlobalPosition()+direction*2500;
-                a.autopilot.AutoAim(goal,true,close,false,.65f,close?3:55,false,300,Vector3.zero);
+                a.autopilot.AutoAim(goal,true,close,false,.65f,bank,false,300,Vector3.zero);
                 float dt=Time.fixedDeltaTime;
                 power=Mathf.Clamp(power+Mathf.Clamp(dv,-10,10)*dt*.012f,.02f,1);
                 var input=a.GetInputs();
@@ -421,7 +512,7 @@ namespace Vortex.Buddy
                 // never move a transform, overwrite velocity or skip the latch test.
                 if(close&&valid&&Vector3.Dot(v.normalized,direction)>.97f){
                     var accel=(v-previous)/dt;
-                    var desired=Vector3.ClampMagnitude(error*3.6f,5);
+                    var desired=Vector3.ClampMagnitude(error*3.6f+feedForward,5);
                     compensation=Vector3.ClampMagnitude(compensation+(desired-accel)*Mathf.Clamp01(dt*16),6);
                     bodies.Clear();
                     bodies.Add(a.rb);

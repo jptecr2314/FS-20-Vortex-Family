@@ -74,6 +74,8 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
     Material failurePage;
     bool ShowingFailure => failurePage;
     internal Material PoweredFailureMaterial => failurePage;
+    internal Material PoweredAtlas => powered ? custom : null;
+    [SerializeField] internal Mesh rearFailureLens;
     TMP_Text clock;
     public int Frames { get; private set; }
     public bool FixedLayout=>true;
@@ -232,7 +234,7 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
         if(decks.Length!=2)throw new InvalidDataException("Missing FS-20E front cockpit layers");
         var source=decks.Single(f=>!f.name.StartsWith("FS-20E cockpit camera ",StringComparison.Ordinal));
         var original=source.GetComponent<MeshRenderer>().sharedMaterial;
-        Mesh singleGlass, failureGlass = null;
+        Mesh singleGlass, failureGlass = null, rearFailure = null;
         UnitPart cameraPart = null;
         if (Fs20EPlugin.IsEFamily(plane.definition.jsonKey))
         {
@@ -265,11 +267,15 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
             front.sharedMesh = Build("FS-20E pilot glass / fixed displays", map, new[]{nativeLens,telemetryLens});
             RemapNativeTiles(nativeLens, telemetryLens, out stockTiles, out singleTiles);
             singleGlass = Build("FS-20E pilot glass / single atlas", map, new[]{nativeLens,telemetryLens});
+            var rearMap = source.transform.worldToLocalMatrix * plane.transform.localToWorldMatrix;
+            Vortex.StrikeCrew.Fs20WsoCockpitGeometry.Fit(plane, source,
+                Build("FS-20E rear glass / operator atlas", rearMap, new[]{telemetryLens}));
             if (cameraPart)
             {
                 var bsod = GameAssets.i ? GameAssets.i.BSOD : null;
                 var page = bsod && bsod.HasProperty("_EmissionMap") ? bsod.GetTexture("_EmissionMap") : null;
                 RemapFailureDisplays(telemetryLens, page);
+                rearFailure = Build("FS-20E rear glass / datalink failure", rearMap, new[]{telemetryLens});
                 failureGlass = Build("FS-20E family pilot glass / datalink failure", map, new[]{telemetryLens});
             }
             if(stream.Position!=stream.Length)throw new InvalidDataException("Trailing FS-20E display data");
@@ -279,6 +285,7 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
         controller.stockLens = front.sharedMesh;
         controller.singleLens = singleGlass;
         controller.failureLens = failureGlass;
+        controller.rearFailureLens = rearFailure;
         controller.datalinkPart = cameraPart;
         controller.nativeTiles = stockTiles;
         controller.atlasTiles = singleTiles;

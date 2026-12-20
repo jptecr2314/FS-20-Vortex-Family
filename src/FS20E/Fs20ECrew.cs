@@ -1,25 +1,19 @@
 using System;
 using System.Linq;
-using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
 
-// The stock TacScreen is owned by the local HUD. Share its rendered page
-// with the rear panel without spawning another camera on every aircraft.
+// The pilot owns the native feed. The external repeater can sample the
+// pilot atlas directly, while the WSO owns the cockpit layer independently.
 public sealed class Fs20ECrew : MonoBehaviour
 {
-    const string RearFace = "FS-20E FS-20E | rear display faces";
-    static readonly FieldInfo NativeTexture = AccessTools.Field(typeof(TacScreen), "renderTexture");
-    static readonly FieldInfo NativeMaterial = AccessTools.Field(typeof(TacScreen), "screenMaterial");
-    [SerializeField] MeshRenderer outside, cockpit;
+    const string RearFace = "FS-20E " + Vortex.StrikeCrew.Fs20WsoCockpitGeometry.Face;
+    [SerializeField] MeshRenderer outside;
     [SerializeField] Material unpowered;
-    Material live;
+    Material shown;
     Aircraft owner;
     Fs20EPilotPanel pilotPanel;
-    bool showingFailure;
-    Camera nativeCamera;
-    RenderTexture rearFrame;
-    float nextRefresh;
+    Mesh normalGlass;
 
     internal static void Install(Harmony harmony)
     {
@@ -47,7 +41,6 @@ public sealed class Fs20ECrew : MonoBehaviour
         var component = craft.gameObject.AddComponent<Fs20ECrew>();
         component.enabled = false;
         component.outside = exterior;
-        component.cockpit = cockpit;
         var standby = new Material(exterior.sharedMaterial) {name = "FS-20E rear display off"};
         standby.DisableKeyword("_EMISSION");
         standby.SetTexture("_BaseMap", Texture2D.blackTexture);
@@ -55,7 +48,7 @@ public sealed class Fs20ECrew : MonoBehaviour
         standby.SetColor("_EmissionColor", Color.black);
         component.unpowered = standby;
         // Both renderers use the same authored face and stock view switching.
-        // The cockpit-layer copy always shows the unlit physical screen.
+        // The WSO takes over only its cockpit copy while seated.
         cockpit.sharedMaterial = exterior.sharedMaterial = standby;
     }
 
@@ -63,28 +56,10 @@ public sealed class Fs20ECrew : MonoBehaviour
     {
         var panel = __0 ? __0.GetComponent<Fs20ECrew>() : null;
         if (!panel || !CombatHUD.i || CombatHUD.i.aircraft != __0) return;
-        var texture = NativeTexture.GetValue(__instance) as RenderTexture;
-        var source = NativeMaterial.GetValue(__instance) as Material;
-        var cam = AccessTools.Field(typeof(TacScreen), "cam").GetValue(__instance) as Camera;
-        if (!texture || !source || !cam || cam.targetTexture != texture) return;
         panel.Unbind();
-        // The native UI remains initialized in chase view but the stock
-        // camera can leave its shared target blank there. Keep a small,
-        // aircraft-local copy for the outside material between refreshes.
-        int width = Mathf.Min(768, texture.width);
-        panel.rearFrame = new RenderTexture(width, Mathf.Max(1, width*texture.height/texture.width),
-            0, RenderTextureFormat.ARGB32) {name="FS-20E rear instrument frame", filterMode=FilterMode.Bilinear};
-        panel.rearFrame.Create();
-        panel.nativeCamera = cam;
-        panel.live = new Material(source) {name = "FS-20E rear native display"};
-        panel.live.SetTexture("_BaseMap", panel.rearFrame);
-        panel.live.SetTexture("_EmissionMap", panel.rearFrame);
-        panel.live.SetColor("_BaseColor", Color.white);
-        panel.live.SetColor("_EmissionColor", Color.white);
-        panel.live.EnableKeyword("_EMISSION");
-        panel.outside.sharedMaterial = panel.live;
         panel.owner = __0;
         panel.pilotPanel = __0.GetComponent<Fs20EPilotPanel>();
+        panel.normalGlass = panel.outside.GetComponent<MeshFilter>().sharedMesh;
         panel.owner.onDisableUnit += panel.OnDisabled;
         panel.owner.onEject += panel.Unbind;
         panel.enabled = true;
@@ -93,31 +68,19 @@ public sealed class Fs20ECrew : MonoBehaviour
 
     void LateUpdate()
     {
-        if (owner && CombatHUD.i && CombatHUD.i.aircraft != owner)
+        if (!owner || !pilotPanel || !CombatHUD.i || CombatHUD.i.aircraft != owner)
         {
             Unbind();
             return;
         }
-        if (!outside || !owner || !GameManager.IsLocalAircraft(owner)) return;
-        var failure = pilotPanel ? pilotPanel.PoweredFailureMaterial : null;
-        if ((bool)failure != showingFailure)
-        {
-            showingFailure = failure;
-            outside.sharedMaterial = failure ? failure : live;
-            if (cockpit) cockpit.sharedMaterial = failure ? failure : unpowered;
-        }
-        if (showingFailure || !outside.enabled || !nativeCamera || !nativeCamera.targetTexture ||
-            Time.unscaledTime < nextRefresh) return;
-        nextRefresh = Time.unscaledTime + .25f;
-        // Blit changes the global render target. Never leave the rear MFD
-        // selected when the crew ejects or the player changes aircraft.
-        var previous = RenderTexture.active;
-        try
-        {
-            nativeCamera.Render();
-            Graphics.Blit(nativeCamera.targetTexture, rearFrame);
-        }
-        finally { RenderTexture.active = previous; }
+        if (!outside || !outside.enabled) return;
+        var fault = pilotPanel.PoweredFailureMaterial;
+        var page = fault ? fault : pilotPanel.PoweredAtlas;
+        if (!page) page = unpowered;
+        if (shown == page) return;
+        outside.GetComponent<MeshFilter>().sharedMesh = fault ? pilotPanel.rearFailureLens : normalGlass;
+        outside.sharedMaterials = fault ? new[]{fault} : new[]{page,page,page};
+        shown = page;
     }
 
     void OnDisabled(Unit _) => Unbind();
@@ -132,14 +95,13 @@ public sealed class Fs20ECrew : MonoBehaviour
             owner.onEject -= Unbind;
             owner = null;
         }
-        if (outside) outside.sharedMaterial = unpowered;
-        if (cockpit) cockpit.sharedMaterial = unpowered;
-        showingFailure = false;
+        if (outside && normalGlass)
+        {
+            outside.GetComponent<MeshFilter>().sharedMesh = normalGlass;
+            outside.sharedMaterials = new[]{unpowered,unpowered,unpowered};
+        }
+        shown = null;
         pilotPanel = null;
-        if (live) Destroy(live);
-        if (rearFrame) { rearFrame.Release(); Destroy(rearFrame); }
-        live = null;
-        rearFrame = null;
-        nativeCamera = null;
+        normalGlass = null;
     }
 }

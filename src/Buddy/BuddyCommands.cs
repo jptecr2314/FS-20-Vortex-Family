@@ -118,7 +118,12 @@ namespace Vortex.Buddy
             var d=s.d;
             var delta=d.transform.position-a.transform.position;
             float range=delta.magnitude;
-            if(h.Flowing)return $"REFUEL   /   CONNECTED   +{h.Delivered:F0} KG\nFUEL   {a.GetFuelLevel()*100:F1}%    MATCH SPEED";
+            if(h.Flowing){
+                // Read the actual attitude of the replicated tanker on both peers.
+                float bank=-Mathf.Asin(Mathf.Clamp(d.transform.right.y,-1,1))*Mathf.Rad2Deg;
+                string cue=Mathf.Abs(bank)<2?"MATCH SPEED":$"BANK {(bank<0?"L":"R")} {Mathf.Abs(bank):F0}°";
+                return $"REFUEL   /   CONNECTED   +{h.Delivered:F0} KG\nFUEL   {a.GetFuelLevel()*100:F1}%    {cue}";
+            }
             if(range<100&&h.PaidOut==1&&h.Commanded&&p&&p.Ready&&p.Extension>=1){
                 var tip=h.MeasureTip(a,p.Tip,out float gap,out float closure,out bool fast);
                 string x=Mathf.Abs(tip.x)<.05f?"L/R OK":(tip.x>0?"R ":"L ")+Mathf.Abs(tip.x).ToString("F1");

@@ -1,5 +1,5 @@
 {
-  "version": "0.7.9.1",
+  "version": "0.7.9.3",
   "folder": "VortexConventional",
   "dll": "VortexConventional.dll",
   "parent": false,
@@ -194,7 +194,22 @@
     "src/Buddy/BuddyWheel.cs",
     "src/Buddy/BuddyCommands.cs",
     "src/Buddy/BuddyScope.cs",
-    "src/Buddy/BuddyNetwork.cs"
+    "src/Buddy/BuddyNetwork.cs",
+    "src/WSO/Fs20CameraLifetime.cs",
+    "src/WSO/Fs20CrewMatchmaking.cs",
+    "src/WSO/Fs20CrewSelector.cs",
+    "src/WSO/Fs20Multicrew.DeathFeed.cs",
+    "src/WSO/Fs20Multicrew.Ejection.cs",
+    "src/WSO/Fs20Multicrew.SinglePlayer.cs",
+    "src/WSO/Fs20Multicrew.cs",
+    "src/WSO/Fs20RearEjection.cs",
+    "src/WSO/Fs20WsoCockpitGeometry.cs",
+    "src/WSO/Fs20WsoControls.cs",
+    "src/WSO/Fs20WsoDisplay.cs",
+    "src/WSO/Fs20WsoHmd.cs",
+    "src/WSO/Fs20WsoMfdNavigation.cs",
+    "src/WSO/Fs20WsoPointer.cs",
+    "src/WSO/Fs20WsoView.cs"
   ],
   "resources": [
     {
