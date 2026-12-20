@@ -1,6 +1,10 @@
-# FS-20 Vortex Family 0.7.9.0
+# FS-20 Vortex Family 0.7.9.1
 
 Buddy refueling preview • Nuclear Option 0.35.1 • BepInEx 5.4.23.6 • Blueprinter 2.2.0
+
+The AAM-98i CinderSpear now uses the same IR alert key as the native IRM-S2. It still uses datalink guidance before infrared handoff. The native warning system decides when the missile is detected.
+
+After Steam authentication the join screen identifies the FS-20 compatibility check. If the connection closes during that check, the client gets a failure message. The client now completes native setup before acknowledging the host. Use this version on both sides and compare the active plugins, definitions and load order if a connection is refused. The host's BepInEx/LogOutput.log records mismatches.
 
 Use the complete VortexConventional folder. Remove the separate FS20Buddy.dll prototype from the active plugin tree before loading. Keep the existing game and mission profiles backed up. The pod is built into the family DLL. For private network tests use this exact package on every machine. The host assigns slots, checks the pilot and controls fuel flow. Cockpit readouts may lag during contact. Remote aircraft and the hose can update at different times. Use the MFD and the delivered fuel count to confirm transfer.
 

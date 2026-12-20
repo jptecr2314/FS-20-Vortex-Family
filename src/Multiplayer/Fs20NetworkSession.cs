@@ -13,6 +13,7 @@ using Mirage.Authentication;
 using Mirage.Serialization;
 using NuclearOption.Networking;
 using NuclearOption.Networking.Authentication;
+using NuclearOption.Networking.Lobbies;
 using UnityEngine;
 using Channel = Mirage.Channel;
 
@@ -56,6 +57,9 @@ namespace Japensou.NuclearOption.VortexConventional
         private static byte serverFlaps;
         private static ushort serverVariants = Fs20VariantPolicy.All;
         private static string notice;
+        private static INetworkPlayer checkingClient;
+        private static string checkFailure;
+        private static int clientAttempt;
         internal static bool BuddyHost => serverOnline;
         internal static bool SessionActive => serverOnline || clientPolicy.Active;
         internal static bool ClientAccepted => clientPolicy.Active;
@@ -176,9 +180,12 @@ namespace Japensou.NuclearOption.VortexConventional
         }
         private static void ReceiveClient(INetworkPlayer player, Fs20CompatibilityMessage message)
         {
+            if (!ReferenceEquals(checkingClient, player)) { player.Disconnect();return; }
             if (message.Phase != 1 || clientDigest == null || !clientPolicy.Offer(message.Protocol, message.Digest, message.Nonce, message.Stock, message.Flaps, message.Variants))
-            { Reject(Fs20NetworkPolicy.Mismatch);player.Disconnect();return; }
-            message.Phase = 2;player.Send(message, Channel.Reliable);
+            {
+                checkFailure = Fs20NetworkPolicy.Mismatch;
+                player.Disconnect();
+            }
         }
         private static async UniTask<bool> WaitForCompatibility(INetworkPlayer player, CancellationToken token)
         {
@@ -230,24 +237,50 @@ namespace Japensou.NuclearOption.VortexConventional
             {
                 // Leave NetworkAuthenticatorNuclearOption.OnClientConnected (including
                 // Steam ticket acquisition, callbacks and password handling) untouched.
+                checkingClient = player;
+                JoinLobbyOverlay.Open(JoinProgress.Joining("Checking FS-20 Family " + VortexConventionalPlugin.ReleaseVersion + " with host"));
                 Register(manager.Client.MessageHandler, false);
                 clientPolicy.Begin(digest);
                 player.Send(new Fs20CompatibilityMessage { Protocol = Fs20NetworkPolicy.Protocol, Phase = 0,
                     Digest = digest, Nonce = Guid.NewGuid().ToByteArray() }, Channel.Reliable);
                 float deadline = Time.realtimeSinceStartup + Fs20NetworkPolicy.TimeoutMilliseconds / 1000f;
-                while (player.IsConnected && player.IsAuthenticated && ReferenceEquals(digest, clientDigest) && Time.realtimeSinceStartup < deadline)
+                while (player.IsConnected && player.IsAuthenticated && ReferenceEquals(checkingClient, player) && ReferenceEquals(digest, clientDigest) && Time.realtimeSinceStartup < deadline)
                 {
                     if (clientPolicy.OfferReceived && clientPolicy.Authenticate(true))
                     {
-                        AccessTools.Method(typeof(NetworkManagerNuclearOption), "OnClientAuthenticated").Invoke(manager, new object[] { player });return;
+                        // Prepare the native client before letting the server send the map.
+                        AccessTools.Method(typeof(NetworkManagerNuclearOption), "OnClientAuthenticated").Invoke(manager, new object[] { player });
+                        if (!ReferenceEquals(checkingClient, player) || !player.IsConnected || !player.IsAuthenticated) return;
+                        player.Send(new Fs20CompatibilityMessage {
+                            Protocol = Fs20NetworkPolicy.Protocol, Phase = 2, Digest = digest, Nonce = clientPolicy.Nonce,
+                            Stock = clientPolicy.SharedStock, Flaps = clientPolicy.FlapMode, Variants = clientPolicy.Variants
+                        }, Channel.Reliable);
+                        checkingClient = null;
+                        logger.LogInfo("FS-20 host compatibility confirmed. Waiting for native map.");
+                        return;
                     }
-                    await UniTask.Delay(100, ignoreTimeScale: true);
+                    await UniTask.Yield();
                 }
-                if (!ReferenceEquals(digest, clientDigest) || !player.IsConnected) return;
-                Reject("The host did not confirm this FS-20 build. Use matching mod installations.");player.Disconnect();
+                if (!ReferenceEquals(digest, clientDigest) || !ReferenceEquals(checkingClient, player) || !player.IsConnected) return;
+                checkFailure = "FS-20 check timed out. Check the host and client mod versions.";
+                player.Disconnect();
             }
-            catch (Exception error) { logger?.LogError("FS-20 client admission failed: " + error);player.Disconnect(); }
+            catch (Exception error)
+            {
+                logger?.LogError("FS-20 client admission failed: " + error);
+                if (ReferenceEquals(checkingClient, player)) checkFailure = "FS-20 verification failed. See BepInEx/LogOutput.log.";
+                player.Disconnect();
+            }
             finally { clientAdmissions.Remove(player); }
+        }
+
+        private static async UniTask ShowCheckFailure(int attempt, string reason)
+        {
+            // The native disconnect listener can replace the overlay in this frame.
+            // Never reopen a failed join over a retry or a local game.
+            await UniTask.Yield(PlayerLoopTiming.LastPostLateUpdate);
+            if (attempt != clientAttempt || serverOnline || clientDigest != null) return;
+            JoinLobbyOverlay.Open(JoinProgress.Fail(reason));
         }
 
         [HarmonyPatch(typeof(MainMenu), "SelectMultiplayer")]
@@ -271,6 +304,9 @@ namespace Japensou.NuclearOption.VortexConventional
             {
                 // The native duplicate-connect exception must leave an active session alone.
                 if (__instance.Active) return true;
+                clientAttempt++;
+                checkingClient = null;
+                checkFailure = null;
                 clientPolicy.Reset();
                 return PrepareTransport(out clientDigest);
             }
@@ -378,7 +414,23 @@ namespace Japensou.NuclearOption.VortexConventional
         [HarmonyPatch(typeof(NetworkAuthenticatorNuclearOption), "OnServerDisconnected")]
         private static class ServerDisconnected { private static void Postfix(INetworkPlayer __0) { if (peers.TryGetValue(__0, out var p)) p.Reject("Disconnected.");peers.Remove(__0); } }
         [HarmonyPatch(typeof(NetworkAuthenticatorNuclearOption), "OnClientDisconnected")]
-        private static class ClientDisconnected { private static void Postfix() { clientPolicy.Reset();clientDigest = null;clientHandler = null; } }
+        private static class ClientDisconnected
+        {
+            private static void Postfix(ClientStoppedReason __0)
+            {
+                // Only a session that already passed native auth belongs to this check.
+                var reason = checkFailure;
+                if (checkingClient != null && reason == null && __0 != ClientStoppedReason.LocalConnectionClosed &&
+                    __0 != ClientStoppedReason.ConnectingCancel && __0 != ClientStoppedReason.HostModeStopped)
+                    reason = "Connection lost during FS-20 check. Compare mod versions and load order with the host.";
+                checkingClient = null;
+                checkFailure = null;
+                clientPolicy.Reset();clientDigest = null;clientHandler = null;
+                if (reason == null) return;
+                logger.LogWarning(reason + " (" + __0 + ")");
+                ShowCheckFailure(clientAttempt, reason).Forget();
+            }
+        }
         [HarmonyPatch(typeof(NetworkAuthenticatorNuclearOption), "OnStopServer")]
         private static class ServerStopped { private static void Postfix() => ClearServer(); }
         [HarmonyPatch(typeof(SharedAirframeStock), "get_Enabled")]

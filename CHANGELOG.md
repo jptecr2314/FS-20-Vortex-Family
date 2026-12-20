@@ -1,3 +1,9 @@
+# FS-20 Vortex Family 0.7.9.1 · IR warnings and multiplayer feedback
+
+The AAM-98i CinderSpear now uses the same IR alert key as the native IRM-S2. It still uses datalink guidance before infrared handoff. The native warning system decides when the missile is detected.
+
+After Steam authentication the join screen identifies the FS-20 compatibility check. If the connection closes during that check, the client gets a failure message. The client now completes native setup before acknowledging the host. Use this version on both sides and compare the active plugins, definitions and load order if a connection is refused. The host's BepInEx/LogOutput.log records mismatches.
+
 # FS-20 Vortex Family 0.7.9.0 · buddy refueling preview
 
 This version adds a probe alignment page to the tactical MFD during buddy refueling. The HUD and MFD now use the same basket axis and closure measurement.

@@ -13,7 +13,7 @@ namespace Japensou.NuclearOption.Aam98i
         public int DatalinkUpdates { get; private set; }
         public float HandoffDistance { get; private set; }
 
-        public override string GetSeekerType() => "IR / Datalink";
+        // Inherit the native IR key. ThreatList and countermeasures use it for exact lookup.
 
         public override void Initialize(Unit target, GlobalPosition fallback)
         {
