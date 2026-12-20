@@ -19,6 +19,13 @@ internal static class SurfaceChecks
         state.Lift[0]=float.NaN;Invalid(()=>state.Encode());state.Lift[0]=float.PositiveInfinity;Invalid(()=>state.Encode());state.Lift[0]=12f;
         state.Area[0]=-1;Invalid(()=>state.Encode());state.Area[0]=3;
         state.PartIds[1]=0;Invalid(()=>state.Encode());state.PartIds[1]=23;
+        Check(Fs20SurfaceMessage.NativeSlat(-.05f)==0f);
+        Check(Fs20SurfaceMessage.NativeSlat(.62f)==.62f);
+        Check(Fs20SurfaceMessage.NativeSlat(1.23f)==1f);
+        Invalid(()=>Fs20SurfaceMessage.NativeSlat(float.NaN));
+        Invalid(()=>Fs20SurfaceMessage.NativeSlat(float.PositiveInfinity));
+        Invalid(()=>Fs20SurfaceMessage.NativeSlat(float.NegativeInfinity));
+        state.Slats[0]=-0.01f;Invalid(()=>state.Encode());
         state.Slats[0]=1.01f;Invalid(()=>state.Encode());state.Slats[0]=0;
         state.HookFlags[0]=8;Invalid(()=>state.Encode());state.HookFlags[0]=7;
         state.NetId=0;Invalid(()=>state.Encode());state.NetId=57;

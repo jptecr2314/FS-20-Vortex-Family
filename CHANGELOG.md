@@ -1,3 +1,11 @@
+# FS-20 Vortex Family 0.7.9.0 · buddy refueling preview
+
+This version adds a probe alignment page to the tactical MFD during buddy refueling. The HUD and MFD now use the same basket axis and closure measurement.
+
+It also adds REFUEL to the native radial menu. Select your role, operate the probe or hose and clear one receiver at a time. The HUD shows rendezvous data, alignment, closure and transferred fuel. New profiles use no extra shortcut by default.
+
+Integrated the probe, two fuel cells, hose and drogue, buddy requests, AI dispatch and receiver guidance. Added queue management, separate tanker and receiver settings, disconnect logic and return to base. Restricted the store to the inboard pair. Added host-managed multiplayer refueling, receiver queues, fuel replication, probe and hose state, and the AAR director in the tactical display. The reel tracks actual closure through small multiplayer interpolation jumps. Nearby pairs are preferred for similar fuel requests. High-lift devices now send their effective deployment, so a native actuator command beyond full extension no longer stops multiplayer surface updates. See RELEASE_NOTES.md for controls and current limits.
+
 # FS-20 Vortex Family 0.7.8.3
 
 Fixed persistent black skies and white streaks on the FS-20E, FS-20EX and E/F-20G. Their front MFD render texture now fits the game window while preserving its 4:3 layout.
@@ -330,4 +338,5 @@ Single-player FS-20A and FS-20C variants alongside the stock B, with a native-st
 0.4.2 aligns the C slat hinge axes with its enlarged wings throughout deployment. A/C no longer render the residual lift-fan casing, drive shaft or wing VTOL feeder pipes; shared engine intake ducts and skin are retained. Existing mass budgets and engine settings are unchanged. Mesh selectors were checked against licensed native geometry; this revision still needs an in-game visual check.
 
 0.4.1 added single-player-only entry/transport guards. 0.4.0 merged aircraft and shared-stock code into one plugin. F1 Inventory > Shared airframe stock selects pooled or separate native counters without changing A/B/C availability. Legacy standalone plugin is incompatible and must be removed.
+
 

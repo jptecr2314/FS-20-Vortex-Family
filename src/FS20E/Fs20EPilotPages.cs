@@ -145,10 +145,11 @@ internal sealed class Fs20EPilotPages : IDisposable
     void Tactical(Aircraft craft, string clock, string targetMode, bool metric)
     {
         c.Clip(166,157,1118,319);
-        string[] labels={"TAC","RADAR","STORES","SYS"};
-        for(int i=0;i<4;i++)Framed(238,165+i*35,73,26,labels[i],17,i==1&&!radarOn?Amber:Green);
+        bool aar=Vortex.Buddy.BuddyScope.Showing(craft);
+        string[] labels={"TAC",aar?"AAR":"RADAR","STORES","SYS"};
+        for(int i=0;i<4;i++)Framed(238,165+i*35,73,26,labels[i],17,i==1&&!aar&&!radarOn?Amber:Green);
         c.Box(321,157,329,319,Rule);
-        c.Text(334, 157, 245, 21, "TSD / " + (targetMode ?? (radarOn ? "RADAR" : "STBY")), 16, Green);
+        c.Text(334, 157, 245, 21, "TSD / " + (aar?"AAR":targetMode ?? (radarOn ? "RADAR" : "STBY")), 16, Green);
         c.Text(589, 157, 51, 21, Deg(heading), 16, Dim, TextSide.Right);
         c.Clip(659,157,132,319);
         c.Text(660, 157, 129, 32, string.IsNullOrWhiteSpace(clock) ? "--:--:--" : clock.Trim(), 22, Green, TextSide.Center);

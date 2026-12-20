@@ -21,7 +21,7 @@ namespace Japensou.NuclearOption.VortexConventional
     public sealed class VortexConventionalPlugin : BaseUnityPlugin
     {
         private const string PluginId = Fs20IdentityMigration.Id;
-        internal const string ReleaseVersion = "0.7.8.3";
+        internal const string ReleaseVersion = "0.7.9.0";
         private const string StockKey = "SmallFighter1";
         private const string VariantKey = "JP_FS20_CTOL";
         private const int PrefabHash = 0x6A20C701;
@@ -110,6 +110,7 @@ namespace Japensou.NuclearOption.VortexConventional
             }
 
             harmony = new Harmony(PluginId);
+            global::Vortex.Buddy.BuddyPlugin.Install(harmony, Config);
             try
             {
                 Fs20SinglePlayer.Install(harmony, Logger);
@@ -234,6 +235,7 @@ namespace Japensou.NuclearOption.VortexConventional
         private void OnGUI() => Fs20SinglePlayer.DrawNotice();
         private void Update()
         {
+            global::Vortex.Buddy.BuddyOps.Update();
             if (!refreshInventory)
                 return;
             refreshInventory = false;
@@ -320,6 +322,8 @@ namespace Japensou.NuclearOption.VortexConventional
             catch (Exception error) { instance.Logger.LogError("E/F-20G registration failed: " + error); }
             try { instance.cinderSpear?.Register(__0); }
             catch (Exception error) { instance.Logger.LogError("Integrated CinderSpear registration failed: " + error); }
+            try { global::Vortex.Buddy.BuddyPlugin.Register(__0); }
+            catch (Exception error) { instance.Logger.LogError("Buddy setup failed: " + error); }
             try { Fs20QuadRack.RegisterFamily(__0); }
             catch (Exception error) { instance.Logger.LogError("FS-20 quad rack registration failed: " + error); }
         }

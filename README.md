@@ -1,6 +1,26 @@
-# FS-20 Vortex Family 0.7.8.3
+# FS-20 Vortex Family 0.7.9.0
 
-[Download 0.7.8.3](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.7.8.3/FS-20-Vortex-Family.zip) · [Release notes](RELEASE_NOTES.md) · [Test results](QA.md)
+Buddy refueling preview • Nuclear Option 0.35.1 • BepInEx 5.4.23.6 • Blueprinter 2.2.0
+
+Use the complete VortexConventional folder. Remove the separate FS20Buddy.dll prototype from the active plugin tree before loading. Keep the existing game and mission profiles backed up. The pod is built into the family DLL. For private network tests use this exact package on every machine. The host assigns slots, checks the pilot and controls fuel flow. Cockpit readouts may lag during contact. Remote aircraft and the hose can update at different times. Use the MFD and the delivered fuel count to confirm transfer.
+
+## Buddy refueling
+
+**Probe alignment on the MFD.** With an assigned partner inside 400 m, the radar window switches to AAR RX (receiving) or AAR TX (supplying). Target and landing video take priority. The radar view returns when service ends. No extra key is required.
+
+Once both systems are extended, the center marks the basket and the diamond shows the probe tip as seen facing forward. Steer the tip toward the center. The numbers give its lateral and vertical offsets in meters. Beyond the one-meter ring a chevron points to the tip. GAP shows the remaining distance and positive M/S means closing. Amber calls for a correction. Wait for CONNECTED and the increasing kilogram count to confirm transfer.
+
+**As a receiver**, fly a family aircraft with the gear up. Open the native radial menu and hold **REFUEL** for 0.4 seconds. Center the stick, point to **Request Refueling** and release. If you released on REFUEL, reopen the wheel within five seconds. **Cancel Request** leaves the queue. **Disconnect** ends transfer. **Extend Probe** is optional. **Retract Probe** also cancels an active approach. The F1 shortcut is unbound on fresh profiles. Existing custom bindings are kept. Follow the reported bearing, range, altitude and ground speed. Move behind the tanker and line up with the hose under its left wing. The probe opens on your right. Approach from behind with less than 3 m/s relative speed. The close-in readout gives the direction to move, remaining distance and closure. Once connected, move forward another meter or two at walking pace to put some slack in the reel, then match the tanker’s speed. Fall back gently to disconnect. The pilot retains control. In single-player, a player aircraft already in position behind a free tanker can also join without using the shortcut.
+
+**As a tanker**, equip Buddy refueling on the inner wing pylons. The two stores carry up to 650 kg each. The cannon stays available. Fly straight above 500 m AGL at about 160 m/s, gear up. Use **REFUEL → Available for Refueling** to accept a join. Select **Deploy Hose** to trail the left drogue. Once it is fully out and the receiver is assigned, hold level and select **Clear for Contact**. The HUD shows receiver range and fuel delivered. **Breakaway** directs the receiver away and reels in. **End Service** also closes the station. The BUDDY trigger can still toggle the hose. Avoid banking, sudden speed changes or descending into terrain. The store cannot pump below 35% of usable tank capacity. The maximum transfer rate is 12 kg/s.
+
+**AI dispatch** uses the mission's own AI launch opportunities. A request or an unengaged AI receiver with 16–38% fuel can trigger a sortie. An existing tanker is preferred. A new one requires a free AI slot, an eligible friendly base and aircraft above the faction reserve. There is no free spawn. Free Flight with no AI launch budget needs a preplaced tanker or a player-operated pod. Missions with scripted takeoffs and missions without native dispatch may require manual placement. In F1, AI dispatch and AI receivers can be disabled separately.
+
+An AI tanker climbs, joins the track, assigns one receiver at a time and extends the hose on a steady leg. Priority accounts for fuel, waiting time, player requests and distance. Aircraft with comparable needs prefer nearby tankers so they can stay in formation. A receiving AI aims for 82% fuel, then exits to the left. A low donor reserve, long idle period, launch or approach timeout, missed basket, high relative speed, damage or threat may interrupt service. Monitor fuel and divert before an unsafe wait. Automatic flight uses the game autopilot and a limited acceleration assist on the receiving AI during formation. No automatic flight assistance is applied to a player by this feature.
+
+Waiting AI aircraft stage to the right and above the tanker when one is available. The thresholds are gameplay tuning. Network support is experimental. The stock B and ten added models can carry the pod. Physical fit, flight handling, pilot proficiency, weather, traffic and map boundaries still vary. Use matching versions on the server and all clients. The private network bench uses two processes on a single PC. Expect more movement over high-latency links.
+
+## Previous family features
 
 **0.7.8.3** fixes the black sky and white streaks that could appear when starting the FS-20E, FS-20EX or E/F-20G. Close the game completely before updating.
 
@@ -77,3 +97,4 @@ After building, run `python tools/package_release.py PATH_TO_OUTPUT` to create t
 The old 6.0.7 number was a numbering error. Users on that old line must explicitly select/reinstall a 0.x family version once; normal updates then advance through 0.7.5 and later 1.x releases. Old releases do not need to be deleted. GitHub availability and NOMM catalog approval are separate steps.
 
 MIT applies to the author's contributions only. See LICENSE, THIRD_PARTY_NOTICES.md and AI_ASSISTANCE.md for dependencies, derived-content boundaries and AI assistance. The separate NO Manual Tailhook plugin is optional and is not bundled.
+

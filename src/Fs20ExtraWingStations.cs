@@ -183,13 +183,14 @@ namespace Japensou.NuclearOption.VortexConventional
             mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();return mesh;
         }
 
+        static bool InnerOnly(WeaponMount m) => Fs20QuadRack.IsFamilyQuad(m) || (m && m.jsonKey == global::Vortex.Buddy.BuddyPlugin.Key);
         internal static void SyncOptionLists(HardpointSet[] groups)
         {
             if (groups == null) return;
             var inner = groups.FirstOrDefault(group => group != null && group.name == "Inner wing pylons");
             var middle = groups.FirstOrDefault(group => group != null && group.name == "Middle wing pylons");
             if (inner?.weaponOptions == null || middle == null) return;
-            if (!inner.weaponOptions.Exists(Fs20QuadRack.IsFamilyQuad))
+            if (!inner.weaponOptions.Exists(InnerOnly))
             {
                 middle.weaponOptions = inner.weaponOptions;
                 return;
@@ -200,13 +201,13 @@ namespace Japensou.NuclearOption.VortexConventional
             int index = 0;
             foreach (var mount in inner.weaponOptions)
             {
-                if (Fs20QuadRack.IsFamilyQuad(mount)) continue;
+                if (InnerOnly(mount)) continue;
                 if (current == null || index >= current.Count || !ReferenceEquals(mount, current[index])) break;
                 index++;
             }
-            if (current == null || index != current.Count || current.Exists(Fs20QuadRack.IsFamilyQuad) ||
-                index != inner.weaponOptions.Count(mount => !Fs20QuadRack.IsFamilyQuad(mount)))
-                middle.weaponOptions = inner.weaponOptions.FindAll(mount => !Fs20QuadRack.IsFamilyQuad(mount));
+            if (current == null || index != current.Count || current.Exists(InnerOnly) ||
+                index != inner.weaponOptions.Count(mount => !InnerOnly(mount)))
+                middle.weaponOptions = inner.weaponOptions.FindAll(mount => !InnerOnly(mount));
         }
         internal static void SyncOptions(WeaponManager manager)
         {

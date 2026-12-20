@@ -1,5 +1,5 @@
 {
-  "version": "0.7.8.3",
+  "version": "0.7.9.0",
   "folder": "VortexConventional",
   "dll": "VortexConventional.dll",
   "parent": false,
@@ -182,7 +182,19 @@
     "src/EF20G/WingtipEcm.cs",
     "src/EF20G/Ef20gTanks.cs",
     "src/EF20G/Ef20gFuel.cs",
-    "src/EF20G/Ef20gTankRelease.cs"
+    "src/EF20G/Ef20gTankRelease.cs",
+    "src/Buddy/BuddyCable.cs",
+    "src/Buddy/BuddyFinish.cs",
+    "src/Buddy/BuddyHose.cs",
+    "src/Buddy/BuddyOps.cs",
+    "src/Buddy/BuddyPortWell.cs",
+    "src/Buddy/BuddyReceiver.cs",
+    "src/Buddy/BuddyStore.cs",
+    "src/Buddy/BuddyVisual.cs",
+    "src/Buddy/BuddyWheel.cs",
+    "src/Buddy/BuddyCommands.cs",
+    "src/Buddy/BuddyScope.cs",
+    "src/Buddy/BuddyNetwork.cs"
   ],
   "resources": [
     {
@@ -348,6 +360,10 @@
     {
       "path": "assets/ef20g/Ef20gTankIcon.png",
       "name": "Ef20gTankIcon.png"
+    },
+    {
+      "path": "build/BuddyFinish.bin",
+      "name": "BuddyFinish.bin"
     }
   ]
 }

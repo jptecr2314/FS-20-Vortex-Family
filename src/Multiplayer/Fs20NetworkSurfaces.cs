@@ -188,7 +188,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 Lift = samples.Select(l => l.SourceOwner.IsDetached() || !loads.TryGetValue(l.SourceOwner, out var sample) || Time.fixedTime-sample.Time > .15f ? 0f : sample.Lift).ToArray(),
                 Area = samples.Select(l => loads.TryGetValue(l.SourceOwner, out var sample) ? sample.Area : 0f).ToArray(),
                 Slats = tSlats.Select(x => x == null ? 0f : x.Deployment)
-                    .Concat(cSlats.Select(x => x == null ? 0f : (float)Fs20NetworkSurfaces.Position.GetValue(x))).ToArray(),
+                    .Concat(cSlats.Select(x => x == null ? 0f : Fs20SurfaceMessage.NativeSlat((float)Fs20NetworkSurfaces.Position.GetValue(x)))).ToArray(),
                 Hooks = hooks.Select(x => (float)Fs20NetworkSurfaces.Amount.GetValue(x)).ToArray(),
                 HookFlags = hooks.Select(x => (byte)(((bool)Fs20NetworkSurfaces.Deployed.GetValue(x) ? 1 : 0) |
                     ((bool)Fs20NetworkSurfaces.Hooked.GetValue(x) ? 2 : 0) | (x.GetComponent<Fs20HookFairing>()?.Overloaded == true ? 4 : 0))).ToArray() };

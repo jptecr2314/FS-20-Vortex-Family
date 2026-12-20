@@ -15,6 +15,11 @@ $managed=Join-Path $GamePath 'NuclearOption_Data/Managed'
 $core=Join-Path $GamePath 'BepInEx/core'
 $out=Join-Path $PSScriptRoot ('build/BepInEx/plugins/'+$spec.folder)
 New-Item -ItemType Directory -Path $out -Force|Out-Null
+$baker=Join-Path $PSScriptRoot 'build/BakeBuddyFinish.exe'
+& $Compiler /nologo /target:exe /langversion:latest /optimize+ /deterministic+ "/out:$baker" "$PSScriptRoot/tools/BakeBuddyFinish.cs"
+if($LASTEXITCODE){throw 'Buddy baker compilation failed'}
+& $baker "$PSScriptRoot/build/BuddyFinish.bin"
+if($LASTEXITCODE){throw 'Buddy finish bake failed'}
 $references=$spec.managed|ForEach-Object {Join-Path $managed $_}
 $references+=@('BepInEx.dll','0Harmony.dll')|ForEach-Object {Join-Path $core $_}
 if($spec.parent){

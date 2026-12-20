@@ -56,6 +56,7 @@ namespace Japensou.NuclearOption.VortexConventional
         private static byte serverFlaps;
         private static ushort serverVariants = Fs20VariantPolicy.All;
         private static string notice;
+        internal static bool BuddyHost => serverOnline;
         internal static bool SessionActive => serverOnline || clientPolicy.Active;
         internal static bool ClientAccepted => clientPolicy.Active;
         internal static ushort VariantMask => serverOnline ? serverVariants : clientPolicy.Active ? clientPolicy.Variants : Fs20VariantAvailability.LocalMask;
@@ -72,6 +73,7 @@ namespace Japensou.NuclearOption.VortexConventional
             Writer<Fs20CompatibilityMessage>.Write = Fs20CompatibilitySerialization.Write;
             Reader<Fs20CompatibilityMessage>.Read = Fs20CompatibilitySerialization.Read;
             Fs20NetworkSurfaces.Install(harmony);
+            global::Vortex.Buddy.BuddyOps.InstallNetwork();
             foreach (var patch in new[] { typeof(MenuGate), typeof(ClientGate), typeof(HostGate), typeof(TransportClientGate), typeof(TransportServerGate),
                 typeof(ServerAdmission), typeof(ClientAdmission),
                 typeof(MapRotation), typeof(IndividualMap), typeof(MapBroadcast),
@@ -154,6 +156,7 @@ namespace Japensou.NuclearOption.VortexConventional
             if (server) { handler.RegisterHandler<Fs20CompatibilityMessage>(ReceiveServer, allowUnauthenticated: false);serverHandler = handler; }
             else { handler.RegisterHandler<Fs20CompatibilityMessage>(ReceiveClient, allowUnauthenticated: false);clientHandler = handler; }
             Fs20NetworkSurfaces.Register(handler, server);
+            global::Vortex.Buddy.BuddyOps.RegisterNetwork(handler, server);
         }
         private static void ReceiveServer(INetworkPlayer player, Fs20CompatibilityMessage message)
         {

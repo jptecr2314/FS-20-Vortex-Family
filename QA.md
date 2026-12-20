@@ -1,3 +1,16 @@
+# 0.7.9.0 local buddy flight evaluation
+
+Revision 4 adds experimental network service. Use the same installer on both ends. The private test rig uses separate server and client processes on one machine. Computer-driven cockpit inputs do not establish human handling, and local transport does not cover high latency or packet loss. Check the accompanying evaluation report for actual scenario results and open issues.
+
+Revision 3 checks the probe marker against the measured probe and drogue position, then checks fuel transfer, disconnect, stowage and radar restoration in both roles. The private capture rig renders the native tactical camera before reading the cockpit in the offscreen session. It is excluded from the installer.
+
+Revision 2 checks the native wheel in Free Flight with simulated control axes and release. The player tanker must offer service and authorize the assigned receiver. The receiver has a separate cancellation and disconnect path. Test receipts live alongside the local candidate.
+
+Development runs used the private Free Flight - Heartland offline profile on Nuclear Option 0.35.1, Assembly-CSharp 04AF2C0A, BepInEx 5.4.23.6 and Blueprinter 2.2.0. The private test plugin is not shipped. It sets initial aircraft positions and fuel and can drive player controls. The hose simulation, relative motion, probe, latch checks, fuel transactions and AI are in the family assembly.
+
+A two-AI development sortie started 205 m apart. C delivered 1567.2 kg to E, separated at about 82% receiver fuel and entered the native landing pattern. A separate dispatch test called the faction deployment opportunity with zero then one allowed AI, after a player request. One stock B equipped with Buddy taxied, took off and passed 1100 m AGL. The player-state tests used simulated inputs. The local evaluation report distinguishes those runs from the final build. Do not extrapolate these results to an entire campaign, every pairing, actual human handling, multiplayer or completed runway recovery.
+
+## Older regression record
 # 0.7.8.3 cockpit graphics regression
 
 Offline Nuclear Option build 27525286, Unity 6000.3.28f1, Direct3D 11, Radeon RX 9070 XT, BepInEx 5.4.23.6 and Blueprinter 2.2.0. Each package started in a fresh process. The test used instrumented cockpit starts and aircraft changes on the ground.

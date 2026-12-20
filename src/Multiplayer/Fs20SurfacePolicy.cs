@@ -11,6 +11,14 @@ namespace Japensou.NuclearOption.VortexConventional
         internal uint NetId, Sequence;
         internal byte[] PartIds, HookFlags;
         internal float[] Lift, Area, Slats, Hooks;
+        // The game adds an incidence term to the speed schedule. Both the
+        // native area and pose use clamped Lerp, so the effective deployment
+        // saturates even if the raw actuator position passes the stop.
+        internal static float NativeSlat(float position)
+        {
+            if (!Finite(position)) throw new FormatException("Non-finite FS-20 actuator position.");
+            return Math.Max(0f, Math.Min(1f, position));
+        }
         internal byte[] Encode()
         {
             Validate();
