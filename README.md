@@ -126,7 +126,7 @@ The host and each client compute a fresh compatibility signature for each connec
 ./build.ps1 -GamePath 'PATH_TO_NUCLEAR_OPTION'
 ```
 
-The ordered `build-spec.json` lists every compiled source and resource. The optional compiler restorer verifies the pinned Roslyn package; pass `-Compiler 'PATH_TO_CSC.EXE'` to use an existing compatible compiler. Game, Unity, BepInEx and Blueprinter assemblies are referenced from your local installation and are not distributed. The build output includes all required paint bundles. Historical authoring/test scripts can contain fixed local paths; read their prerequisites and never run them blindly against a player's installed game.
+The ordered `build-spec.json` lists every compiled source and resource. The compiler restorer verifies Roslyn 4.8.0. You can also pass `-Compiler 'PATH_TO_CSC.EXE'` with the matching net472 toolset. The release builder uses Roslyn with stable virtual source paths. To reproduce the shipped DLL, use the game assemblies from build 27560655 and BepInEx 5.4.23.6 on Windows. The game, Unity and loader assemblies are supplied separately. Blueprinter is required at runtime. The build output includes all required paint bundles. Historical authoring/test scripts can contain fixed local paths; read their prerequisites and never run them blindly against a player's installed game.
 
 After building, run `python tools/package_release.py PATH_TO_OUTPUT` to create the NOMM ZIP. Add `--sources` from a clean Git checkout to archive the same source revision.
 

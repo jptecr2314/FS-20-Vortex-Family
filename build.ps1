@@ -27,15 +27,19 @@ if($spec.parent){
  $references+=$VortexAssembly
 }
 foreach($file in $references){if(!(Test-Path -LiteralPath $file)){throw "Required local dependency not found: $file"}}
-$argsList=@('/nologo','/target:library','/langversion:latest','/nostdlib+','/deterministic+',('/pathmap:'+$PSScriptRoot+'=/_/src'),('/out:'+(Join-Path $out $spec.dll)))
-$argsList+=$references|ForEach-Object {'/reference:'+$_}
-$argsList+=$spec.sources|ForEach-Object {Join-Path $PSScriptRoot $_}
+$roslyn=Split-Path (Resolve-Path -LiteralPath $Compiler).Path
+$builder=Join-Path $PSScriptRoot 'build/CompileFamily.exe'
+$libs='Microsoft.CodeAnalysis','Microsoft.CodeAnalysis.CSharp','System.Collections.Immutable','System.Reflection.Metadata','System.Memory'|ForEach-Object {"/reference:$roslyn/$_.dll"}
+$facade=Join-Path $env:windir 'Microsoft.NET/Framework64/v4.0.30319/netstandard.dll'
+& $Compiler /nologo /target:exe /langversion:latest /deterministic+ "/out:$builder" "/reference:$facade" @libs "$PSScriptRoot/tools/CompileFamily.cs"
+if($LASTEXITCODE){throw 'Family compiler build failed'}
+$argsList=@($references)+@('--sources')+@($spec.sources)+@('--resources')
 foreach($resource in $spec.resources){
  $file=Join-Path $PSScriptRoot $resource.path
  if(!(Test-Path -LiteralPath $file)){throw "Authored geometry resource missing: $file"}
- $argsList+='/resource:'+$file+','+$resource.name
+ $argsList+=@($resource.path,$resource.name)
 }
-& $Compiler @argsList
+& $builder $roslyn $PSScriptRoot (Join-Path $out $spec.dll) @argsList
 if($LASTEXITCODE -ne 0){throw 'Build failed'}
 foreach($name in @('README.md','THIRD_PARTY_NOTICES.md','AI_ASSISTANCE.md','CHANGELOG.md','RELEASE_NOTES.md','QA.md','meta.json')){
  Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $out -Force

@@ -3,6 +3,7 @@
 * **Multiplayer.** A local display plugin can now differ between players if it leaves the shared catalog and network components unchanged. Keep the game, family package, Blueprinter DLL and simulation content aligned across the session. Update the host and clients together.
 * **Mission Editor.** Select **Buddy refueling** under **Inner wing pylons** to preview both pods. The left pod houses the hose. Fuel transfer activates when you fly.
 * **Installation.** Run `.\Install.ps1 -GamePath "C:\Path\To\Nuclear Option" -CheckOnly` from the extracted runtime folder to check your installation without changing any files. Replace the example path with your game directory.
+* **Source build.** The public build script uses the same Roslyn settings and virtual source paths as the tested DLL.
 
 # FS-20 Vortex Family 0.7.9.3 · Rear crew station
 
