@@ -1,3 +1,18 @@
+# 0.7.9.4 test results
+
+Nuclear Option 0.35.3, build 27560655, BepInEx 5.4.23.6. The published runtime uses the tested family DLL with SHA-256 D94C6F98667A8B2B3E89E504968D365DBC630D89F6493264950F2AA4905E37E6.
+
+* A private dedicated Steam server and local client with an extra inert plugin on the client completed two connections. The ten family aircraft replicated on each connection. A 0.7.9.3 client saw an incompatibility message. A separate mission recorded fuel transfer in eleven AI pairs. These runs used Blueprinter 2.2.0 on one PC.
+* The editor test selected and cleared the Buddy pair, saved the mission and reloaded it in another process. Each of the eleven models including the original B had two pods, two tanks and one hose in flight. The editor tests used internal game methods.
+* The offline comparison with Blueprinter 2.2.0 and 2.2.2 checked material settings on all eleven models. Visual checks covered the external canopy on the B, C and E, and the pilot view and condensation in a pull on the E.
+* Separate tests with simulated catalog entries checked incompatible weapon order, seats and shared definitions. They do not establish how every third-party mod behaves online. No test used two independent Steam accounts or measured internet latency.
+
+# 0.7.9.4 network and pod preview checks
+
+Use a private session with clean profiles. Verify connection and rejoin with one UI-only test plugin on the client. Repeat with different weapon definitions and with the previous family package. Expect both mismatched sessions to fail. Leave native authentication in place. Compare the ordered weapon lists and network components on all eleven aircraft. Confirm the host variant policy and crew permissions after joining.
+
+In the Mission Editor, select the buddy pair on each supported aircraft. Change loadouts twice. Confirm the left fairing and right shell remain visible, no live hose or extra fuel cells exist, and both models disappear after clearing the station. Save, reload and fly. Confirm two live tanks and one left hose. Repeat the native IR warning test against the E. These instructions describe the intended coverage. A simulated state check does not demonstrate the rendered result.
+
 # 0.7.9.3 rear station test plan
 
 Use isolated profiles in Heartland. Pick each two-seat variant using the family selector and choose WSO. Check native Fly, AI departure, the shared physical deck, the left and right MFDs, the wide tactical display and HMD. Check focus after returning from the map, navigation from mapped input and Alt across all eight tabs, radar and flare state, independent escape and continued AI flight. In multiplayer, check rear-seat permission, boarding, radar replication, disconnect, rejoin and release. Confirm the plugin loads once without a companion crew DLL. Preserve a copy of the inputs and mission logs. Repeat a sortie over two separate Steam connections before drawing conclusions about remote-session reliability.

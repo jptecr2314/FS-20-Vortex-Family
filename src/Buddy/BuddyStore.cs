@@ -27,7 +27,8 @@ namespace Vortex.Buddy
         static bool Allow(Hardpoint __instance, Aircraft __0, Loadout.Mount __1, HardpointSet __2){
             var m=__1.WeaponMount;
             if(!m || m.jsonKey!=Key)return true;
-            return BuddyOps.ActiveWorld && __0 && __0.definition && Family.Contains(__0.definition.jsonKey) &&
+            return (BuddyOps.ActiveWorld || GameManager.gameState == GameState.Editor) &&
+               __0 && __0.definition && Family.Contains(__0.definition.jsonKey) &&
                __2!=null && __2.name=="Inner wing pylons" &&
                __2.hardpoints.Contains(__instance) && __2.weaponOptions.Contains(m);
         }
@@ -115,12 +116,15 @@ namespace Vortex.Buddy
             Left=plane.transform.InverseTransformPoint(point.transform.position).x<0f;
             var shell=transform.Find(Left?"Left":"Right");
             shell.gameObject.SetActive(true);
+            // The editor needs the visible shell and fairing, never a live
+            // hose, fuel cell, transfer endpoint or damage subscription.
+            if(!BuddyOps.ActiveWorld)return;
             // Both the shell and its coordinate frame come from the built-in G tanks.
             // Attach the reel relative to the pylon, not to the donor's aircraft origin.
             Outlet=shell.Find("Outlet");
             if(Left)reel=gameObject.AddComponent<BuddyHose>();
             if(Left)reel.Init(plane,this);
-            if(!point.part || !point.part.rb || Reservoir || !BuddyOps.ActiveWorld)return;
+            if(!point.part || !point.part.rb || Reservoir)return;
             var go=new GameObject("Buddy fuel cell");
             go.SetActive(false);
             go.transform.SetParent(transform,false);

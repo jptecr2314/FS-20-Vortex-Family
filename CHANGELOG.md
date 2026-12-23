@@ -1,3 +1,9 @@
+# FS-20 Vortex Family 0.7.9.4 · Multiplayer compatibility and Buddy pod previews
+
+* **Multiplayer.** A local display plugin can now differ between players if it leaves the shared catalog and network components unchanged. Keep the game, family package, Blueprinter DLL and simulation content aligned across the session. Update the host and clients together.
+* **Mission Editor.** Select **Buddy refueling** under **Inner wing pylons** to preview both pods. The left pod houses the hose. Fuel transfer activates when you fly.
+* **Installation.** Run `.\Install.ps1 -GamePath "C:\Path\To\Nuclear Option" -CheckOnly` from the extracted runtime folder to check your installation without changing any files. Replace the example path with your game directory.
+
 # FS-20 Vortex Family 0.7.9.3 · Rear crew station
 
 - Added Pilot and WSO selection, in-flight rear-seat requests, station release and reconnect support on the E, EX and E/F-20G.
@@ -357,5 +363,3 @@ Single-player FS-20A and FS-20C variants alongside the stock B, with a native-st
 0.4.2 aligns the C slat hinge axes with its enlarged wings throughout deployment. A/C no longer render the residual lift-fan casing, drive shaft or wing VTOL feeder pipes; shared engine intake ducts and skin are retained. Existing mass budgets and engine settings are unchanged. Mesh selectors were checked against licensed native geometry; this revision still needs an in-game visual check.
 
 0.4.1 added single-player-only entry/transport guards. 0.4.0 merged aircraft and shared-stock code into one plugin. F1 Inventory > Shared airframe stock selects pooled or separate native counters without changing A/B/C availability. Legacy standalone plugin is incompatible and must be removed.
-
-

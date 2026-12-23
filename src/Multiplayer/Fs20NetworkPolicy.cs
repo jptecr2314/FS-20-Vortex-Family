@@ -30,9 +30,9 @@ namespace Japensou.NuclearOption.VortexConventional
 
     internal static class Fs20NetworkPolicy
     {
-        internal const byte Protocol = 5;
+        internal const byte Protocol = 6;
         internal const int TimeoutMilliseconds = 10000;
-        internal const string Mismatch = "FS-20 versions, mod definitions or load order differ. Use matching mod installations.";
+        internal const string Mismatch = "FS-20 compatibility mismatch. Match the family ZIP, Blueprinter, aircraft, weapons and load order.";
         internal static bool Same(byte[] a, byte[] b, int size)
         {
             if (a == null || b == null || a.Length != size || b.Length != size) return false;

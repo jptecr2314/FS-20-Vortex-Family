@@ -1,13 +1,34 @@
-param([Parameter(Mandatory=$true)][string]$GamePath,[string]$PackageRoot=$PSScriptRoot)
+param([Parameter(Mandatory=$true)][string]$GamePath,[string]$PackageRoot=$PSScriptRoot,[switch]$CheckOnly)
 $ErrorActionPreference='Stop'
 $game=[IO.Path]::GetFullPath($GamePath);$plugins=Join-Path $game 'BepInEx/plugins'
 if(!(Test-Path -LiteralPath $plugins)){throw 'BepInEx/plugins was not found in GamePath.'}
+if($CheckOnly){
+ # Read assembly names without loading or executing any installed plugin.
+ $core=Join-Path $game 'BepInEx/core/BepInEx.dll'
+ if(!(Test-Path -LiteralPath $core)){throw 'BepInEx core is missing. Install BepInEx 5.4.23.6.'}
+ $loader=[Reflection.AssemblyName]::GetAssemblyName($core).Version
+ if($loader.Major -ne 5 -or $loader -lt [version]'5.4.23.6'){throw "Found BepInEx $loader. Use 5.4.23.6."}
+ $blueprints=@()
+ $families=@()
+ foreach($file in Get-ChildItem -LiteralPath $plugins -File -Filter '*.dll' -Recurse){
+  try{$id=[Reflection.AssemblyName]::GetAssemblyName($file.FullName)}
+  catch [BadImageFormatException]{continue}
+  if($id.Name -eq 'com.nikkorap.blueprinter'){$blueprints+=$id.Version}
+  if($id.Name -eq 'VortexConventional'){$families+=$file}
+  if($id.Name -eq 'Fs20SharedAirframes'){throw 'Obsolete standalone Shared Airframes detected. Use the integrated family package.'}
+ }
+ if($blueprints.Count -ne 1 -or $blueprints[0] -lt [version]'2.2.0.0'){throw "Expected one Blueprinter 2.2.0 or later. Found $($blueprints.Count) matching DLLs ($blueprints)."}
+ if($families.Count -ne 1){throw "Expected one VortexConventional DLL under BepInEx/plugins. Found $($families.Count). Extract the runtime ZIP once, with BuiltinPaints beside the DLL."}
+ $source=$families[0].DirectoryName
+}else{
 $source=Join-Path $PackageRoot 'BepInEx/plugins/VortexConventional'
 if(!(Test-Path -LiteralPath (Join-Path $source 'VortexConventional.dll'))){$source=Join-Path $PackageRoot 'build/BepInEx/plugins/VortexConventional'}
 if(!(Test-Path -LiteralPath (Join-Path $source 'VortexConventional.dll'))){throw 'Build or extract the complete package first.'}
 foreach($process in Get-Process -Name NuclearOption -ErrorAction SilentlyContinue){
  if($process.Path-and[IO.Path]::GetDirectoryName($process.Path)-eq$game){throw 'Close Nuclear Option before installing. The installer will not close it.'}
 }
+}
+if(!(Test-Path -LiteralPath (Join-Path $source 'BuiltinPaints/catalog.json'))){throw 'Missing BuiltinPaints/catalog.json beside VortexConventional.dll. Extract the full runtime ZIP.'}
 $catalog=Get-Content -LiteralPath (Join-Path $source 'BuiltinPaints/catalog.json') -Raw|ConvertFrom-Json
 if($catalog.schemaVersion-ne2-or$catalog.paints.Count-ne12){throw 'Incomplete built-in paint catalog.'}
 $bundles=@(@{file=$catalog.basisFile;hash=$catalog.basisSha256})+@($catalog.paints|ForEach-Object {@{file=$_.bundleFile;hash=$_.bundleSha256}})
@@ -15,6 +36,14 @@ foreach($bundle in $bundles){
  if([string]::IsNullOrWhiteSpace($bundle.file)-or[IO.Path]::GetFileName($bundle.file)-ne$bundle.file-or$bundle.file.Contains('..')){throw 'Invalid paint bundle path.'}
  $path=Join-Path $source ('BuiltinPaints/'+$bundle.file)
  if(!(Test-Path -LiteralPath $path)-or(Get-FileHash -LiteralPath $path).Hash-ne$bundle.hash){throw ('Missing or corrupt paint bundle: '+$bundle.file)}
+}
+if($CheckOnly){
+ $dll=$families[0].FullName
+ $shipped=Join-Path $PackageRoot 'BepInEx/plugins/VortexConventional/VortexConventional.dll'
+ $digest=(Get-FileHash -LiteralPath $dll).Hash
+ if((Test-Path -LiteralPath $shipped) -and $digest -ne (Get-FileHash -LiteralPath $shipped).Hash){throw 'The installed family DLL differs from the selected ZIP.'}
+ [pscustomobject]@{BepInEx=$loader.ToString();Blueprinter=$blueprints[0].ToString();InstalledDll=$dll;SHA256=$digest;VerifiedBundles=$bundles.Count;Scope='Files only. In a mission select FS-20, then a variant. Check the host settings and available hangars.'}
+ return
 }
 $relative=@(Get-ChildItem -LiteralPath $source -File|ForEach-Object Name)+@('BuiltinPaints/catalog.json')+@($bundles|ForEach-Object {'BuiltinPaints/'+$_.file})
 $relative=@($relative|Select-Object -Unique)

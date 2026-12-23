@@ -89,7 +89,7 @@ namespace Japensou.NuclearOption.VortexConventional
         internal static void ConfigureSessions(ConfigFile config)
         {
             enabled = config.Bind("Multiplayer", "Enable matching modded sessions", true,
-                "Experimental. Enable on the host and every client, using matching FS-20 builds, mods and definition order. The host authorizes these aircraft and controls shared stock/flap policy for the session. Restart the session after changing settings.");
+                "Experimental. Enable on the host and every client, using matching FS-20 builds, Blueprinter and aircraft/weapon definitions. Local display plugins can differ. The host authorizes these aircraft and controls shared stock/flap policy for the session. Restart the session after changing settings.");
             // One-time migration: older releases wrote a disabled default.
             // Subsequent explicit opt-outs remain respected.
             var migrated = config.Bind("Multiplayer", "0.7 session default migrated", false,
@@ -422,7 +422,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 var reason = checkFailure;
                 if (checkingClient != null && reason == null && __0 != ClientStoppedReason.LocalConnectionClosed &&
                     __0 != ClientStoppedReason.ConnectingCancel && __0 != ClientStoppedReason.HostModeStopped)
-                    reason = "Connection lost during FS-20 check. Compare mod versions and load order with the host.";
+                    reason = "Connection lost during FS-20 check. Compare the family ZIP, Blueprinter, aircraft and weapons with the host.";
                 checkingClient = null;
                 checkFailure = null;
                 clientPolicy.Reset();clientDigest = null;clientHandler = null;

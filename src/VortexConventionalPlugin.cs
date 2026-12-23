@@ -21,7 +21,7 @@ namespace Japensou.NuclearOption.VortexConventional
     public sealed class VortexConventionalPlugin : BaseUnityPlugin
     {
         private const string PluginId = Fs20IdentityMigration.Id;
-        internal const string ReleaseVersion = "0.7.9.3";
+        internal const string ReleaseVersion = "0.7.9.4";
         private const string StockKey = "SmallFighter1";
         private const string VariantKey = "JP_FS20_CTOL";
         private const int PrefabHash = 0x6A20C701;
@@ -327,6 +327,11 @@ namespace Japensou.NuclearOption.VortexConventional
             catch (Exception error) { instance.Logger.LogError("Buddy setup failed: " + error); }
             try { Fs20QuadRack.RegisterFamily(__0); }
             catch (Exception error) { instance.Logger.LogError("FS-20 quad rack registration failed: " + error); }
+            var missing = Fs20VariantPolicy.Keys.Where(key => !__0.aircraft.Any(d => d && d.jsonKey == key && d.unitPrefab)).ToArray();
+            if (missing.Length != 0)
+                instance.Logger.LogError("FS-20 catalog incomplete. Missing " + string.Join(", ", missing) + ". Check registration errors above.");
+            else
+                instance.Logger.LogInfo("FS-20 catalog ready (10 variants + B). Select the FS-20 tile to open the variant menu. Hangar, mission and host restrictions apply.");
         }
 
         private void RegisterNA(Encyclopedia encyclopedia)

@@ -1,6 +1,12 @@
-# FS-20 Vortex Family 0.7.9.3
+# FS-20 Vortex Family 0.7.9.4
 
-Pre-release · Nuclear Option 0.35.2 · BepInEx 5.4.23.6 · Blueprinter 2.2.0
+**Multiplayer compatibility and Buddy pod previews** · Nuclear Option 0.35.3 · BepInEx 5.4.23.6 · Blueprinter 2.2.0 or later
+
+[Download the game package](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.7.9.4/FS-20-Vortex-Family.zip) · [Installation and controls](https://github.com/jptecr2314/FS-20-Vortex-Family/blob/fs20-v0.7.9.4/README.md) · [Checksums](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.7.9.4/SHA256SUMS.txt)
+
+* **Multiplayer.** A local display plugin can now differ between players if it leaves the shared catalog and network components unchanged. Keep the game, family package, Blueprinter DLL and simulation content aligned across the session. Update the host and clients together.
+* **Mission Editor.** Select **Buddy refueling** under **Inner wing pylons** to preview both pods. The left pod houses the hose. Fuel transfer activates when you fly.
+* **Installation.** Run `.\Install.ps1 -GamePath "C:\Path\To\Nuclear Option" -CheckOnly` from the extracted runtime folder to check your installation without changing any files. Replace the example path with your game directory.
 
 ## Fly as a crew
 
@@ -16,11 +22,11 @@ Two people can now fly the **FS-20E Strike Vortex**, **FS-20EX** or **E/F-20G** 
 
 An AI tanker starts a gradual orbit as fuel begins flowing. It can start earlier near a map edge or after a long approach. The orbit stays anchored to the map, and AI receivers follow the tanker's bank and relative motion. If you're receiving fuel, watch the bank cue on the HUD. **BANK L 12°** means the tanker is banking twelve degrees left. Match its turn and speed, and keep the probe in the basket. Player tankers keep manual control.
 
-## Update from 0.7.9.1
+## Update from 0.7.9.3
 
 Download **FS-20-Vortex-Family.zip** and close the game. Replace the complete **BepInEx/plugins/VortexConventional** folder with the one from the archive. Keep a backup outside the plugin tree. Disable any separate FS20Buddy prototype. The rear station and refueling system are included in the family plugin. No additional crew mod is required.
 
-Use the same package on the host and every client. The host checks the family version and definitions. For a refused connection, compare the host and client plugin lists and check the host's BepInEx/LogOutput.log. Multiplayer remains experimental. Local tests on one PC cannot confirm behavior between two independent Steam accounts or on high-latency connections.
+Use the same package on the host and every client. The host checks the family version and definitions. For a refused connection, compare the family ZIP, Blueprinter and aircraft and weapon packs and check the host's BepInEx/LogOutput.log. Multiplayer remains experimental. Local tests on one PC cannot confirm behavior between two independent Steam accounts or on high-latency connections.
 
 ## Buddy refueling
 
@@ -46,7 +52,7 @@ Waiting AI aircraft stage to the right and above the tanker when one is availabl
 
 **FS-20T rack clearance.** The four inner quad racks now clear the moving wheels in the tested gear cycle. Revised CinderSpear rail spacing and fin orientation also increase ground clearance. Disable the separate Escort Pod and AAM-98i packages, including their asset bundles.
 
-**Cold Front compatibility.** Use Nuclear Option 0.35, Blueprinter 2.2.0 and BepInEx 5.4.23.6. Update the host and every client together.
+**Cold Front compatibility.** Use Nuclear Option 0.35.3, Blueprinter 2.2.0 or later and BepInEx 5.4.23.6. Update the host and every client together.
 
 **Wing vapor overhaul.** All ten mod variants now use gradual condensation that follows local airflow and moving surfaces. The stock B keeps its original effects. With BepInEx Configuration Manager, adjust **F1 > FS-20 Vortex Family > Vapor > Assumed relative humidity percent** (default 85%). See the [release notes](RELEASE_NOTES.md).
 
@@ -84,9 +90,23 @@ Offline changes update the selector immediately. Multiplayer uses the host's sel
 | T | Integrated-delta VTOL, articulated slats and separate wing damage sections | 125 million |
 | NA | Night Attack aircraft with dedicated sensors | 150 million |
 
+## Finding the other variants
+
+Select the **FS-20** tile in a compatible hangar. It opens the family selector. Check **F1 → Variants**, the mission and the host's availability settings. If the tile behaves like the stock aircraft, look for **FS-20 catalog ready** in the current BepInEx log. If the entry is missing, check for loader errors and confirm you extracted the runtime ZIP instead of the source package.
+
+From the extracted installer directory, run the optional file check with the game path on your PC.
+
+```powershell
+.\Install.ps1 -GamePath 'C:\Program Files (x86)\Steam\steamapps\common\Nuclear Option' -CheckOnly
+```
+
+The E/F-20G's fixed wingtip devices help nearby allies automatically within 15 km. For targeted jamming, equip the MJP-67 pair on the outer pylons. The displayed 100 km is the outer edge of the falloff curve. Effectiveness decreases with distance.
+
+The CinderSpear uses datalink first, then infrared guidance. A detected IR approach uses the missile warning system, so a radar lock tone is not expected from its seeker.
+
 ## Requirements and installation
 
-Requires Nuclear Option **0.35**, **BepInEx 5.4.23.6** and **Blueprinter 2.2.0**, supplied separately. Close the game before installing. For NOMM, update the existing family entry when the release is available in its catalog. For manual installation, copy the package's plugin contents into the existing VortexConventional plugin directory, preserving configuration and custom paints. Keep exactly one VortexConventional.dll. Keep backups outside BepInEx/plugins.
+Requires Nuclear Option **0.35**, **BepInEx 5.4.23.6** and **Blueprinter 2.2.0 or later**, supplied separately. Close the game before installing. For NOMM, update the existing family entry when the release is available in its catalog. For manual installation, copy the package's plugin contents into the existing VortexConventional plugin directory, preserving configuration and custom paints. Keep exactly one VortexConventional.dll. Keep backups outside BepInEx/plugins.
 
 Optional `Install.ps1 -GamePath 'PATH_TO_NUCLEAR_OPTION'` validates the complete paint catalog and keeps rollback files. It reuses an existing family DLL directory, including NOMM's nested layout, and refuses ambiguous multiple copies. It does not launch or close the game. The canonical plugin/catalog ID remains `fs20vortexfamily`; the old standalone Shared Airframes plugin is superseded.
 
@@ -115,4 +135,3 @@ After building, run `python tools/package_release.py PATH_TO_OUTPUT` to create t
 The old 6.0.7 number was a numbering error. Users on that old line must explicitly select/reinstall a 0.x family version once; normal updates then advance through 0.7.5 and later 1.x releases. Old releases do not need to be deleted. GitHub availability and NOMM catalog approval are separate steps.
 
 MIT applies to the author's contributions only. See LICENSE, THIRD_PARTY_NOTICES.md and AI_ASSISTANCE.md for dependencies, derived-content boundaries and AI assistance. The separate NO Manual Tailhook plugin is optional and is not bundled.
-
