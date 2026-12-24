@@ -1,9 +1,12 @@
-# FS-20 Vortex Family 0.7.9.4
+# FS-20 Vortex Family 0.8
 
-**Multiplayer compatibility and Buddy pod previews** · Nuclear Option 0.35.3 · BepInEx 5.4.23.6 · Blueprinter 2.2.0 or later
+**Multiplayer inventory, tactical map and AI bay fixes** · Nuclear Option 0.35.4 · BepInEx 5.4.23.6 · Blueprinter 2.2.0 or later
 
-[Download the game package](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.7.9.4/FS-20-Vortex-Family.zip) · [Installation and controls](https://github.com/jptecr2314/FS-20-Vortex-Family/blob/fs20-v0.7.9.4/README.md) · [Checksums](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.7.9.4/SHA256SUMS.txt)
+[Download the game package](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.8/FS-20-Vortex-Family.zip) · [Installation and controls](https://github.com/jptecr2314/FS-20-Vortex-Family/blob/fs20-v0.8/README.md) · [Checksums](https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.8/SHA256SUMS.txt)
 
+* **Multiplayer inventory.** Spent missiles, flare counts and jettisoned E/F-20G tanks stay in sync when you rejoin.
+* **Map and MFD.** An early map request during a multiplayer scene change is ignored until the grid and mission clock are ready. Press the map key again after loading.
+* **Combined bay.** The E, EX and G distribute the load across both sides of the bay even under simplified physics, preventing AI instability during repeated launches.
 * **Multiplayer.** A local display plugin can now differ between players if it leaves the shared catalog and network components unchanged. Keep the game, family package, Blueprinter DLL and simulation content aligned across the session. Update the host and clients together.
 * **Mission Editor.** Select **Buddy refueling** under **Inner wing pylons** to preview both pods. The left pod houses the hose. Fuel transfer activates when you fly.
 * **Installation.** Run `.\Install.ps1 -GamePath "C:\Path\To\Nuclear Option" -CheckOnly` from the extracted runtime folder to check your installation without changing any files. Replace the example path with your game directory.
@@ -22,7 +25,7 @@ Two people can now fly the **FS-20E Strike Vortex**, **FS-20EX** or **E/F-20G** 
 
 An AI tanker starts a gradual orbit as fuel begins flowing. It can start earlier near a map edge or after a long approach. The orbit stays anchored to the map, and AI receivers follow the tanker's bank and relative motion. If you're receiving fuel, watch the bank cue on the HUD. **BANK L 12°** means the tanker is banking twelve degrees left. Match its turn and speed, and keep the probe in the basket. Player tankers keep manual control.
 
-## Update from 0.7.9.3
+## Update from 0.7.9.4
 
 Download **FS-20-Vortex-Family.zip** and close the game. Replace the complete **BepInEx/plugins/VortexConventional** folder with the one from the archive. Keep a backup outside the plugin tree. Disable any separate FS20Buddy prototype. The rear station and refueling system are included in the family plugin. No additional crew mod is required.
 
@@ -52,7 +55,7 @@ Waiting AI aircraft stage to the right and above the tanker when one is availabl
 
 **FS-20T rack clearance.** The four inner quad racks now clear the moving wheels in the tested gear cycle. Revised CinderSpear rail spacing and fin orientation also increase ground clearance. Disable the separate Escort Pod and AAM-98i packages, including their asset bundles.
 
-**Cold Front compatibility.** Use Nuclear Option 0.35.3, Blueprinter 2.2.0 or later and BepInEx 5.4.23.6. Update the host and every client together.
+**Cold Front compatibility.** Use Nuclear Option 0.35.4, Blueprinter 2.2.0 or later and BepInEx 5.4.23.6. Update the host and every client together.
 
 **Wing vapor overhaul.** All ten mod variants now use gradual condensation that follows local airflow and moving surfaces. The stock B keeps its original effects. With BepInEx Configuration Manager, adjust **F1 > FS-20 Vortex Family > Vapor > Assumed relative humidity percent** (default 85%). See the [release notes](RELEASE_NOTES.md).
 

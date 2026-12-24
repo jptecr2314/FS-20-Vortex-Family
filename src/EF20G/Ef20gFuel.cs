@@ -118,6 +118,13 @@ namespace Japensou.NuclearOption.Fs20EEscort
             return true;
         }
 
+        internal void SyncReleased()
+        {
+            if(Released)return;
+            Released=true;
+            ReconcileMounts();
+        }
+
         internal bool ReleasePair(WeaponStation station)
         {
             if (Released || !tanks.Any(tank => tank.FuelCapacity > 0f)) return false;

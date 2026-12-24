@@ -155,7 +155,9 @@ public sealed class Fs20EFullBayStation : MonoBehaviour
         // load to one side's rigidbody.
         var primary = __instance.part;
         var opposite = station.oppositeBay;
-        if (!primary || !opposite || !primary.rb || !opposite.rb || primary.rb == opposite.rb)
+        // Simplified physics shares a rigidbody, but each UnitPart still owns its mass.
+        // Split the payload now so promotion to full physics retains both dry masses.
+        if (!primary || !opposite || primary == opposite || !primary.rb || !opposite.rb)
             return true;
         if (__0 != 0f)
         {

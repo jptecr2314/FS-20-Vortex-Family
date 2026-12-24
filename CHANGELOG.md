@@ -1,3 +1,9 @@
+# FS-20 Vortex Family 0.8 · Multiplayer inventory, tactical map and AI bay fixes
+
+* **Multiplayer inventory.** Spent missiles, flare counts and jettisoned E/F-20G tanks stay in sync when you rejoin.
+* **Map and MFD.** An early map request during a multiplayer scene change is ignored until the grid and mission clock are ready. Press the map key again after loading.
+* **Combined bay.** The E, EX and G distribute the load across both sides of the bay even under simplified physics, preventing AI instability during repeated launches.
+
 # FS-20 Vortex Family 0.7.9.4 · Multiplayer compatibility and Buddy pod previews
 
 * **Multiplayer.** A local display plugin can now differ between players if it leaves the shared catalog and network components unchanged. Keep the game, family package, Blueprinter DLL and simulation content aligned across the session. Update the host and clients together.

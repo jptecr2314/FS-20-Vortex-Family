@@ -1,3 +1,14 @@
+# 0.8 test coverage
+
+Nuclear Option 0.35.4, Steam build 27635720, BepInEx 5.4.23.6 and Blueprinter 2.2.2. Private instrumented sessions on one PC.
+
+## Development builds leading to 0.8
+
+- The inventory and mass fixes passed 143 server/client comparisons across ten family variants and the stock B. One session kept the spent loadout through a reconnect. A second session used the game's rearm routine before reconnecting.
+- A separate mission ran all twelve CinderSpear launches on the E, EX and G. The test commanded the shots. The EX and G used AI flight control. Both sides of each combined bay went from 1,745 kg to 485 kg. This checks mass accounting during launch, not autonomous targeting.
+- An early tactical map request reproduced 104 grid and clock exceptions across both processes. With the loading guard, three early requests left the map closed. Normal opening, clock reads and closing succeeded after loading on the server, client and reconnect. All 66 inventory comparisons passed in that session.
+- These checks used game state and logs. They did not assess individual display pixels, independent Steam accounts, high latency, or third-party combinations.
+
 # 0.7.9.4 test results
 
 Nuclear Option 0.35.3, build 27560655, BepInEx 5.4.23.6. The published runtime uses the tested family DLL with SHA-256 D94C6F98667A8B2B3E89E504968D365DBC630D89F6493264950F2AA4905E37E6.

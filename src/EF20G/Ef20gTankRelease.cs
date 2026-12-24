@@ -53,6 +53,16 @@ namespace Japensou.NuclearOption.Fs20EEscort
                 aircraft.CmdLaunchMissile(station.Number, null, aimpoint);
         }
 
+        internal bool SyncReleased()
+        {
+            if(!fuel||!shell)return false;
+            bool changed=!fuel.Released||ammo!=0||shell.gameObject.activeSelf;
+            fuel.SyncReleased();
+            ammo=0;
+            shell.gameObject.SetActive(false);
+            return changed;
+        }
+
         internal void ReleaseVisual(Aircraft aircraft)
         {
             ammo = 0;

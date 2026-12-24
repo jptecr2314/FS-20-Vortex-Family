@@ -24,9 +24,147 @@ namespace Japensou.NuclearOption.VortexConventional
         internal static bool Family(Aircraft aircraft) => aircraft != null && aircraft.definition != null &&
             Fs20VaporDriver.TemplateKey(aircraft.definition.jsonKey)!=null;
 
+        // Server-only inventory. No client command can award ammunition or fuel.
+        internal struct Inventory { internal byte[] Bytes; }
+        private static readonly AccessTools.FieldRef<MountedMissile,bool> Fired =
+            AccessTools.FieldRefAccess<MountedMissile,bool>("fired");
+        private static readonly Action<MountedMissile> RemoveStore =
+            AccessTools.MethodDelegate<Action<MountedMissile>>(AccessTools.Method(typeof(MountedMissile),"RemoveFromHardpoint"));
+        private static readonly Action<WeaponStation> Notify =
+            AccessTools.MethodDelegate<Action<WeaponStation>>(AccessTools.Method(typeof(WeaponStation),"Updated"));
+
+        static void InstallInventory()
+        {
+            var id=MessagePacker.GetId<Inventory>();
+            if(MessagePacker.MessageTypes.TryGetValue(id,out var other) && other!=typeof(Inventory))
+                throw new InvalidOperationException("FS20 inventory message conflict");
+            MessagePacker.RegisterMessage<Inventory>();
+            Writer<Inventory>.Write=(w,m)=>{w.WriteUInt16((ushort)m.Bytes.Length);w.WriteBytes(m.Bytes,0,m.Bytes.Length);};
+            Reader<Inventory>.Read=r=>{
+                int n=r.ReadUInt16();
+                if(n<7||n>1000||!r.CanReadBytes(n))throw new FormatException("Invalid FS20 inventory");
+                var bytes=new byte[n];r.ReadBytes(bytes,0,n);return new Inventory{Bytes=bytes};
+            };
+        }
+        static bool Supported(Aircraft a) => Family(a) || (a && a.definition && a.definition.jsonKey=="SmallFighter1");
+
+        internal static void SendInventory(Aircraft a, Fs20InventoryState state)
+        {
+            if(Time.unscaledTime<state.NextInventory)return;
+            state.NextInventory=Time.unscaledTime+0.8f;
+            var recipients=(System.Collections.Generic.HashSet<INetworkPlayer>)Observers.GetValue(a.Identity);
+            if(recipients.Count==0 || a.weaponStations==null)return;
+            Inventory msg=default;
+            foreach(var peer in recipients)
+            {
+                if(peer.IsHost||!peer.IsAuthenticated||!Fs20Multiplayer.Accepted(peer))continue;
+                if(msg.Bytes==null)
+                {
+                    using(var stream=new System.IO.MemoryStream())
+                    using(var w=new System.IO.BinaryWriter(stream))
+                    {
+                        w.Write(a.NetId);
+                        w.Write(a.definition.jsonKey);
+                        var flares=state.Dispensers(a);
+                        if(flares.Length>64)return;
+                        w.Write((byte)flares.Length);
+                        foreach(var f in flares)w.Write((ushort)Mathf.Clamp(f.ammo,0,65535));
+                        foreach(var s in a.weaponStations)
+                        {
+                            if(s==null||s.Weapons.Count==0||s.Weapons.Count>255)continue;
+                            var first=s.Weapons[0];
+                            if(!first || !(first is MountedMissile || first is Japensou.NuclearOption.Fs20EEscort.Ef20gTankRelease))continue;
+                            if(s.Weapons.Any(x=>!x||x.GetType()!=first.GetType()))continue;
+                            w.Write((byte)s.Number);
+                            w.Write(s.WeaponInfo.weaponName??"");
+                            w.Write((byte)s.Weapons.Count);
+                            foreach(var item in s.Weapons)w.Write(item.GetAmmoLoaded()>0);
+                        }
+                        if(stream.Length>1000)return;
+                        msg.Bytes=stream.ToArray();
+                    }
+                }
+                peer.Send(msg);
+            }
+        }
+        static void ReceiveInventory(INetworkPlayer peer, Inventory msg)
+        {
+            var client=global::NuclearOption.Networking.NetworkManagerNuclearOption.i.Client;
+            if(!Fs20Multiplayer.ClientAccepted||client.Player!=peer)return;
+            using(var stream=new System.IO.MemoryStream(msg.Bytes))
+            using(var r=new System.IO.BinaryReader(stream))
+            {
+                if(!client.World.TryGetIdentity(r.ReadUInt32(),out var identity))return;
+                var a=identity.GetComponent<Aircraft>();
+                if(!Supported(a)||a.IsServer||a.definition.jsonKey!=r.ReadString()||a.weaponStations==null)return;
+                var flares=Fs20InventoryState.For(a).Dispensers(a);
+                int count=r.ReadByte();
+                for(int i=0;i<count;i++)
+                {
+                    int value=r.ReadUInt16();
+                    if(flares.Length==count)flares[i].ammo=value;
+                }
+                while(stream.Position<stream.Length)
+                {
+                    byte id=r.ReadByte();
+                    string name=r.ReadString();
+                    int n=r.ReadByte();
+                    if(n==0||stream.Length-stream.Position<n)return;
+                    var s=a.weaponStations.FirstOrDefault(x=>x!=null&&x.Number==id);
+                    if(s==null||s.Weapons.Count!=n||s.WeaponInfo.weaponName!=name)
+                    {stream.Position+=n;continue;}
+                    bool dirty=false;
+                    for(int i=0;i<n;i++)
+                    {
+                        bool loaded=r.ReadBoolean();
+                        var item=s.Weapons[i];
+                        if(!item)continue;
+                        if(item is Japensou.NuclearOption.Fs20EEscort.Ef20gTankRelease tank)
+                        {
+                            if(!loaded)dirty|=tank.SyncReleased();
+                            continue;
+                        }
+                        if(!(item is MountedMissile missile))continue;
+                        // Only native rearm may replenish a spent rail. Never launch a replica.
+                        if(!loaded&&!Fired(missile))
+                        {
+                            if(missile.IsAttached())RemoveStore(missile);
+                            Fired(missile)=true;
+                            missile.gameObject.SetActive(false);
+                            dirty=true;
+                        }
+                        if(!loaded&&missile.ammo!=0){missile.ammo=0;dirty=true;}
+                    }
+                    if(dirty){s.AccountAmmo();Notify(s);}
+                }
+            }
+        }
+
+        // Maximize sets mapMaximized before touching the label parents. During
+        // additive load this also starts VirtualMFD's network clock too early.
+        // Reject only this opening attempt, before changing any canvas state.
+        [HarmonyPatch(typeof(DynamicMap), nameof(DynamicMap.Maximize))]
+        private static class MultiplayerMapReady
+        {
+            static readonly AccessTools.FieldRef<GridLabels, GameObject> Major =
+                AccessTools.FieldRefAccess<GridLabels, GameObject>("majorParent");
+            static readonly AccessTools.FieldRef<GridLabels, GameObject> Minor =
+                AccessTools.FieldRefAccess<GridLabels, GameObject>("minorParent");
+
+            static bool Prefix(GridLabels ___gridLabels)
+            {
+                if (GameManager.gameState != GameState.Multiplayer) return true;
+                var mission = MissionManager.i;
+                if (!mission || !mission.Identity || !mission.Identity.IsSpawned || !MapOptions.i)
+                    return false;
+                return !MapOptions.i.showGridLabels ||
+                    (___gridLabels && Major(___gridLabels) && Minor(___gridLabels));
+            }
+        }
+
         internal static void Install(Harmony harmony)
         {
-            int id = MessagePacker.GetId<Fs20SurfaceMessage>();
+            InstallInventory(); int id = MessagePacker.GetId<Fs20SurfaceMessage>();
             if (MessagePacker.MessageTypes.TryGetValue(id, out var other) && other != typeof(Fs20SurfaceMessage))
                 throw new InvalidOperationException("FS-20 surface message ID collision.");
             MessagePacker.RegisterMessage<Fs20SurfaceMessage>();
@@ -39,14 +177,14 @@ namespace Japensou.NuclearOption.VortexConventional
                 var bytes = new byte[length]; reader.ReadBytes(bytes, 0, length); return Fs20SurfaceMessage.Decode(bytes);
             };
             foreach (var patch in new[] { typeof(AircraftTick), typeof(THighLiftAuthority), typeof(CHighLiftAuthority), typeof(HookTickAuthority),
-                typeof(HookDepartureAuthority), typeof(HookDeployAuthority), typeof(CompletedLoads) }) harmony.PatchAll(patch);
+                typeof(HookDepartureAuthority), typeof(HookDeployAuthority), typeof(CompletedLoads), typeof(MultiplayerMapReady) }) harmony.PatchAll(patch);
         }
         internal static void Register(MessageHandler handler, bool server)
         {
             var handlers = (IDictionary)AccessTools.Field(typeof(MessageHandler), "_messageHandlers").GetValue(handler);
             if (handlers.Contains(MessagePacker.GetId<Fs20SurfaceMessage>())) throw new InvalidOperationException("FS-20 surface handler collision.");
             if (server) handler.RegisterHandler<Fs20SurfaceMessage>(ReceiveServer, allowUnauthenticated: false);
-            else handler.RegisterHandler<Fs20SurfaceMessage>(ReceiveClient, allowUnauthenticated: false);
+            else {handler.RegisterHandler<Fs20SurfaceMessage>(ReceiveClient, allowUnauthenticated: false);handler.RegisterHandler<Inventory>(ReceiveInventory,allowUnauthenticated:false); }
         }
         private static void ReceiveServer(INetworkPlayer player, Fs20SurfaceMessage state)
         {
@@ -102,7 +240,9 @@ namespace Japensou.NuclearOption.VortexConventional
         {
             private static void Postfix(Aircraft __instance)
             {
-                if (!Fs20Multiplayer.SessionActive || !Family(__instance) || !__instance.Identity.IsSpawned) return;
+                if (!Fs20Multiplayer.SessionActive || !Supported(__instance) || !__instance.Identity.IsSpawned) return;
+                if(__instance.IsServer)Fs20InventoryState.For(__instance);
+                if(!Family(__instance))return;
                 Bind(__instance).RemoteTick();
             }
         }
@@ -118,9 +258,33 @@ namespace Japensou.NuclearOption.VortexConventional
         private static class HookDeployAuthority { [HarmonyPriority(Priority.First)] private static bool Prefix(TailHook __instance) => !Remote(__instance.unitPart); }
     }
 
+    public sealed class Fs20InventoryState : MonoBehaviour
+    {
+        private Aircraft aircraft;
+        internal static Fs20InventoryState For(Aircraft a)
+        {
+            if(!a.TryGetComponent<Fs20InventoryState>(out var state))
+                state=a.gameObject.AddComponent<Fs20InventoryState>();
+            state.aircraft=a;
+            return state;
+        }
+        void LateUpdate()
+        {
+            if(aircraft && Fs20Multiplayer.SessionActive && aircraft.IsServer && aircraft.Identity.IsSpawned)
+                Fs20NetworkSurfaces.SendInventory(aircraft,this);
+        }
+        internal float NextInventory;
+        private FlareEjector[] flareCache;
+        internal FlareEjector[] Dispensers(Aircraft a)
+        {
+            if(flareCache==null||flareCache.Any(x=>!x))flareCache=a.GetComponentsInChildren<FlareEjector>(true);
+            return flareCache;
+        }
+    }
     public sealed class Fs20NetworkSurfaceState : MonoBehaviour
     {
         private Aircraft aircraft;
+
         private Fs20THighLift[] tSlats = Array.Empty<Fs20THighLift>();
         private HighLiftDevice[] cSlats = Array.Empty<HighLiftDevice>();
         private bool slatsBound;
