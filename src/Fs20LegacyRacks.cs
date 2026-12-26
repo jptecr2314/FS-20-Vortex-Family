@@ -2,7 +2,7 @@ using NativeMount = global::NuclearOption.SavedMission.Loadout.Mount;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     public sealed class Fs20LegacyRack : MonoBehaviour
     {

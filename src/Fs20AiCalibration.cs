@@ -1,9 +1,8 @@
 using System;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
-    // A/C/NA nine-G energy references, revised 2026-11-17. T stays at its installed values. Reference data and
-    // native guidance receipts: D:/Artifacts/fs20-ai-calibration/2026-11-14/.
+    // A/C/NA nine-G energy references, revised 2026-11-17. T stays at its installed values.
     // Landing speeds are native maxWeight references, not touchdown speeds at
     // arbitrary mass. Native AI applies sqrt(currentMass / maxWeight) itself.
     internal static class Fs20AiCalibration

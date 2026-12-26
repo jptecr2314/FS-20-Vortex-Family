@@ -1,6 +1,6 @@
 using System;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Gear-down stick response and rate schedule.
     internal sealed class Fs20LandingEnvelope

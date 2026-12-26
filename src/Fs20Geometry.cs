@@ -4,7 +4,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     internal static class Fs20Geometry
     {

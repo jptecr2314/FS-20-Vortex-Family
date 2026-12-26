@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // No extra UnitPart or network damage IDs: each cell forwards to its
     // existing native wing section, including armour and detachment.

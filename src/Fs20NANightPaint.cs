@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Preserve serialized IDs: standard, hex, photo, desert, black, legacy black, forest hex.
     public enum Fs20NANightScheme { NightGraphite, MidnightBlue, LowContrastCharcoal, PalaNightGraphite, PalaMidnightBlue, PalaLowContrastCharcoal, BdfForestDigital }

@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     internal static class Fs20AugerOptions
     {

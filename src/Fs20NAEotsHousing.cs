@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // A visual housing for the existing ventral EO port, not a new laser/TGP.
     internal static class Fs20NAEotsHousing

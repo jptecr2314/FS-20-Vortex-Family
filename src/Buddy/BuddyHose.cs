@@ -37,6 +37,18 @@ namespace Vortex.Buddy
         bool entered,behind;
         Vector3 contactLoad;
         float takeUp, retry, insertion;
+        internal bool Latched => connected;
+        // Integrate a smooth valve opening after seating. A short frame must
+        // never look like an empty donor just because the valve is still shut.
+        static float ValveSeconds(float t){
+            const float ramp=.4f;
+            t=Mathf.Max(0,t-.1f);
+            if(t>=ramp)return t-.5f*ramp;
+            float u=t/ramp;
+            return ramp*u*u*u*(1f-.5f*u);
+        }
+        static float ValveStep(float elapsed,float dt) =>
+            elapsed>=.5f ? dt : ValveSeconds(elapsed+dt)-ValveSeconds(elapsed);
         public float HoseLength=>cable.Length;
         public float PathLength=>cable.Path;
         public float DragN=>cable.Pull;
@@ -113,7 +125,7 @@ namespace Vortex.Buddy
                 amount=BuddyOps.Limit(from,amount,true,Capacity(from));
                 amount=BuddyOps.Limit(to,amount,false,Capacity(to));
             }
-            if(amount<.002f)return 0;
+            if(amount<=0f)return 0;
             float sent=Credit(to,amount);
             if(sent>0){
                 Debit(from,sent);
@@ -147,7 +159,7 @@ namespace Vortex.Buddy
                 float take=Mathf.Min((t.FuelCapacity-before)*fraction,amount-sent);
                 if(take<=0)continue;
                 if(t.Refuel(Mathf.Clamp01((before+take)/t.FuelCapacity)))sent+=t.fuelMass-before;
-                if(sent>=amount-.001f)break;
+                if(sent>=amount)break;
             }
             return sent;
         }
@@ -365,6 +377,8 @@ namespace Vortex.Buddy
             takeUp=Mathf.MoveTowards(takeUp,desired,dt*(desired>takeUp?3.4f:4.5f));
             float length=PaidOut*(BuddyCable.Reach-takeUp);
             if(connected && (target.magnitude>length+.095f || length-target.magnitude>1.1f))Breakaway();
+            float blend=connected?Mathf.SmoothStep(0,1,(insertion+dt)/.10f):0;
+            if(connected)target=Vector3.Lerp(cable.P[N],target,blend);
             bool guide=entered && !connected;
             if(guide){
                 var correction=Vector3.ProjectOnPlane(target-cable.P[N],forward);
@@ -373,12 +387,13 @@ namespace Vortex.Buddy
             cable.Advance(dt,length,velocity,wind,donor.airDensity,wake,bow,target,guide,connected);
             if(connected){
                 var tangent=(cable.P[N-1]-cable.P[N]).normalized;
-                var residual=cable.Pull*(tangent-airflow.normalized);
+                var residual=blend*cable.Pull*(tangent-airflow.normalized);
                 contactLoad=Vector3.Lerp(contactLoad,Vector3.ClampMagnitude(residual,320f),1-Mathf.Exp(-dt*7));
-                insertion=Mathf.MoveTowards(insertion,1,dt*10);
-                // Hold off the fuel valve until the mechanical latch has closed.
-                if(insertion==1){
-                    float moved=Transfer(donor,Receiver,Rate*dt);
+                float interval=ValveStep(insertion,dt);
+                insertion=Mathf.Min(.5f,insertion+dt);
+                // Skip sub-resolution requests during the initial ramp.
+                if(Rate*interval>=.002f){
+                    float moved=Transfer(donor,Receiver,Rate*interval);
                     if(moved<=0){
                         Tell("TRANSFER COMPLETE");Disconnect();Commanded=false;
                     }else{
@@ -391,7 +406,8 @@ namespace Vortex.Buddy
             forward=cable.Forward;
             Spread(Mathf.Lerp(.265f,1,Mathf.SmoothStep(0,1,(PaidOut-.012f)*5)));
             var joint=origin+cable.P[N];
-            basket.position=connected?(tracking?origin+tracked:ProbeTip):joint-forward*BuddyCable.Head;
+            basket.position=joint-forward*BuddyCable.Head;
+            if(connected && blend>=1)basket.position=tracking?origin+tracked:ProbeTip;
             if(connected)cable.P[N]=(basket.position-origin)+forward*BuddyCable.Head;
             basket.rotation=Quaternion.LookRotation(forward,axis.up);
 

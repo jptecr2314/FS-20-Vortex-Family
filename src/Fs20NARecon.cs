@@ -4,7 +4,7 @@ using HarmonyLib;
 using NuclearOption.Jobs;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // One scheduler for EO and IR; only successful native LoS jobs publish contacts.
     public sealed class Fs20NARecon : MonoBehaviour

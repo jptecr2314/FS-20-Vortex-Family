@@ -7,7 +7,7 @@ using BepInEx.Configuration;
 using BepInEx.Logging;
 using Cysharp.Threading.Tasks;
 using HarmonyLib;
-using Japensou.NuclearOption.SharedAirframes;
+using JpT.NuclearOption.SharedAirframes;
 using Mirage;
 using Mirage.Authentication;
 using Mirage.Serialization;
@@ -17,7 +17,7 @@ using NuclearOption.Networking.Lobbies;
 using UnityEngine;
 using Channel = Mirage.Channel;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // The experimental build substitutes this facade for the offline-only
     // source file. Ordinary builds keep their existing guard unchanged.
@@ -29,15 +29,15 @@ namespace Japensou.NuclearOption.VortexConventional
 
     internal static class Fs20CompatibilitySerialization
     {
-        internal static void Write(NetworkWriter writer, Fs20CompatibilityMessage message)
+        internal static void Write(NetworkWriter writer, VortexCompatibilityTransferRecordV01 message)
         {
             byte[] bytes = message.Encode();writer.WriteBytes(bytes, 0, bytes.Length);
         }
-        internal static Fs20CompatibilityMessage Read(NetworkReader reader)
+        internal static VortexCompatibilityTransferRecordV01 Read(NetworkReader reader)
         {
-            if (!reader.CanReadBytes(Fs20CompatibilityMessage.Length)) throw new FormatException("Truncated FS-20 compatibility packet.");
-            var bytes = new byte[Fs20CompatibilityMessage.Length];reader.ReadBytes(bytes, 0, bytes.Length);
-            return Fs20CompatibilityMessage.Decode(bytes);
+            if (!reader.CanReadBytes(VortexCompatibilityTransferRecordV01.Length)) throw new FormatException("Truncated FS-20 compatibility packet.");
+            var bytes = new byte[VortexCompatibilityTransferRecordV01.Length];reader.ReadBytes(bytes, 0, bytes.Length);
+            return VortexCompatibilityTransferRecordV01.Decode(bytes);
         }
     }
 
@@ -74,8 +74,8 @@ namespace Japensou.NuclearOption.VortexConventional
             localStock = (ConfigEntry<bool>)AccessTools.Field(typeof(SharedAirframeStock), "sharedStock").GetValue(null);
             localFlaps = (ConfigEntry<Fs20FlapMode>)AccessTools.Field(typeof(VortexConventionalPlugin), "flapMode").GetValue(plugin);
             if (localStock == null || localFlaps == null) throw new InvalidOperationException("FS-20 session settings are unavailable.");
-            Writer<Fs20CompatibilityMessage>.Write = Fs20CompatibilitySerialization.Write;
-            Reader<Fs20CompatibilityMessage>.Read = Fs20CompatibilitySerialization.Read;
+            Writer<VortexCompatibilityTransferRecordV01>.Write = Fs20CompatibilitySerialization.Write;
+            Reader<VortexCompatibilityTransferRecordV01>.Read = Fs20CompatibilitySerialization.Read;
             Fs20NetworkSurfaces.Install(harmony);
             global::Vortex.Buddy.BuddyOps.InstallNetwork();
             foreach (var patch in new[] { typeof(MenuGate), typeof(ClientGate), typeof(HostGate), typeof(TransportClientGate), typeof(TransportServerGate),
@@ -136,13 +136,13 @@ namespace Japensou.NuclearOption.VortexConventional
         }
         private static void EnsureMessageType()
         {
-            int id = MessagePacker.GetId<Fs20CompatibilityMessage>();
+            int id = MessagePacker.GetId<VortexCompatibilityTransferRecordV01>();
             if (MessagePacker.MessageTypes.TryGetValue(id, out var type))
             {
-                if (type != typeof(Fs20CompatibilityMessage)) throw new InvalidOperationException("FS-20 message ID conflicts with another message.");
+                if (type != typeof(VortexCompatibilityTransferRecordV01)) throw new InvalidOperationException("FS-20 message ID conflicts with another message.");
                 return;
             }
-            MessagePacker.RegisterMessage<Fs20CompatibilityMessage>();
+            MessagePacker.RegisterMessage<VortexCompatibilityTransferRecordV01>();
         }
         private static void ClearServer()
         {
@@ -154,15 +154,15 @@ namespace Japensou.NuclearOption.VortexConventional
         {
             if (handler == null || (server ? serverHandler : clientHandler) == handler) return;
             var handlers = (System.Collections.IDictionary)AccessTools.Field(typeof(MessageHandler), "_messageHandlers").GetValue(handler);
-            if (handlers.Contains(MessagePacker.GetId<Fs20CompatibilityMessage>())) throw new InvalidOperationException("FS-20 message ID is already registered.");
+            if (handlers.Contains(MessagePacker.GetId<VortexCompatibilityTransferRecordV01>())) throw new InvalidOperationException("FS-20 message ID is already registered.");
             // Mirage sends AuthSuccess before invoking server admission. Both peers
             // can therefore finish native auth before exchanging any FS-20 packets.
-            if (server) { handler.RegisterHandler<Fs20CompatibilityMessage>(ReceiveServer, allowUnauthenticated: false);serverHandler = handler; }
-            else { handler.RegisterHandler<Fs20CompatibilityMessage>(ReceiveClient, allowUnauthenticated: false);clientHandler = handler; }
+            if (server) { handler.RegisterHandler<VortexCompatibilityTransferRecordV01>(ReceiveServer, allowUnauthenticated: false);serverHandler = handler; }
+            else { handler.RegisterHandler<VortexCompatibilityTransferRecordV01>(ReceiveClient, allowUnauthenticated: false);clientHandler = handler; }
             Fs20NetworkSurfaces.Register(handler, server);
             global::Vortex.Buddy.BuddyOps.RegisterNetwork(handler, server);
         }
-        private static void ReceiveServer(INetworkPlayer player, Fs20CompatibilityMessage message)
+        private static void ReceiveServer(INetworkPlayer player, VortexCompatibilityTransferRecordV01 message)
         {
             if (!serverOnline || player.IsHost) { player.Disconnect();return; }
             var peer = Peer(player);
@@ -178,7 +178,7 @@ namespace Japensou.NuclearOption.VortexConventional
             bool accepted = message.Phase == 2 && peer.Acknowledge(message.Protocol, message.Digest, message.Nonce, message.Stock, message.Flaps, message.Variants);
             if (!accepted) { peer.Reject(peer.Failure ?? "Invalid FS-20 handshake order.");player.Disconnect(); }
         }
-        private static void ReceiveClient(INetworkPlayer player, Fs20CompatibilityMessage message)
+        private static void ReceiveClient(INetworkPlayer player, VortexCompatibilityTransferRecordV01 message)
         {
             if (!ReferenceEquals(checkingClient, player)) { player.Disconnect();return; }
             if (message.Phase != 1 || clientDigest == null || !clientPolicy.Offer(message.Protocol, message.Digest, message.Nonce, message.Stock, message.Flaps, message.Variants))
@@ -203,7 +203,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 {
                     byte[] nonce = Guid.NewGuid().ToByteArray();
                     if (!peer.Offer(nonce, serverStock, serverFlaps, serverVariants)) return false;
-                    player.Send(new Fs20CompatibilityMessage { Protocol = Fs20NetworkPolicy.Protocol, Phase = 1, Digest = serverDigest, Nonce = nonce, Stock = serverStock, Flaps = serverFlaps, Variants = serverVariants }, Channel.Reliable);
+                    player.Send(new VortexCompatibilityTransferRecordV01 { Protocol = Fs20NetworkPolicy.Protocol, Phase = 1, Digest = serverDigest, Nonce = nonce, Stock = serverStock, Flaps = serverFlaps, Variants = serverVariants }, Channel.Reliable);
                 }
                 if (peer.Accepted) return true;
                 if (peer.Failure != null) return false;
@@ -241,7 +241,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 JoinLobbyOverlay.Open(JoinProgress.Joining("Checking FS-20 Family " + VortexConventionalPlugin.ReleaseVersion + " with host"));
                 Register(manager.Client.MessageHandler, false);
                 clientPolicy.Begin(digest);
-                player.Send(new Fs20CompatibilityMessage { Protocol = Fs20NetworkPolicy.Protocol, Phase = 0,
+                player.Send(new VortexCompatibilityTransferRecordV01 { Protocol = Fs20NetworkPolicy.Protocol, Phase = 0,
                     Digest = digest, Nonce = Guid.NewGuid().ToByteArray() }, Channel.Reliable);
                 float deadline = Time.realtimeSinceStartup + Fs20NetworkPolicy.TimeoutMilliseconds / 1000f;
                 while (player.IsConnected && player.IsAuthenticated && ReferenceEquals(checkingClient, player) && ReferenceEquals(digest, clientDigest) && Time.realtimeSinceStartup < deadline)
@@ -251,7 +251,7 @@ namespace Japensou.NuclearOption.VortexConventional
                         // Prepare the native client before letting the server send the map.
                         AccessTools.Method(typeof(NetworkManagerNuclearOption), "OnClientAuthenticated").Invoke(manager, new object[] { player });
                         if (!ReferenceEquals(checkingClient, player) || !player.IsConnected || !player.IsAuthenticated) return;
-                        player.Send(new Fs20CompatibilityMessage {
+                        player.Send(new VortexCompatibilityTransferRecordV01 {
                             Protocol = Fs20NetworkPolicy.Protocol, Phase = 2, Digest = digest, Nonce = clientPolicy.Nonce,
                             Stock = clientPolicy.SharedStock, Flaps = clientPolicy.FlapMode, Variants = clientPolicy.Variants
                         }, Channel.Reliable);

@@ -13,7 +13,7 @@ using UnityEngine.AddressableAssets;
 using UnityEngine.AddressableAssets.ResourceLocators;
 using UnityEngine.ResourceManagement.ResourceLocations;
 using UnityEngine.ResourceManagement.ResourceProviders;
-namespace Japensou.NuclearOption.VortexConventional {
+namespace JpT.NuclearOption.VortexConventional {
 internal static class Fs20PreparedLiveries {
  const string Prefix="FS20 prepared ",Provider="FS20.PreparedPaint.v1";
  [Serializable] internal sealed class Pack {public int schemaVersion;public string packageId,version,author,basisFile,basisSha256;public Paint[] paints;}

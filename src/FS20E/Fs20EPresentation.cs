@@ -7,7 +7,7 @@ using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace Japensou.NuclearOption.Fs20E
+namespace JpT.NuclearOption.Fs20E
 {
     internal sealed class Fs20EPresentation : MonoBehaviour
     {

@@ -4,7 +4,7 @@ using System.Linq;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // On-demand preflight advisor. Never substitutes a recovery-runway field or
     // prevents a native takeoff based on an unvalidated longitudinal model.

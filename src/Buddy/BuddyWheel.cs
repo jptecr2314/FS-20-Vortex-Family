@@ -163,7 +163,34 @@ namespace Vortex.Buddy
             var sprite=Sprite.Create(tex,new Rect(0,0,n,n),Vector2.one*.5f,100,0,SpriteMeshType.FullRect);
             resources.Add(sprite);resources.Add(tex);return sprite;
         }
+        // Optional integration. Bind once per menu, after plugin discovery.
+        static Func<bool> FindExternalHud(){
+            const string name="JP.MercatorVtol.RefuelHud";
+            foreach(var assembly in AppDomain.CurrentDomain.GetAssemblies()){
+                if(assembly.IsDynamic)continue;
+                var type=assembly.GetType(name,false);
+                if(type==null)continue;
+                var getter=AccessTools.Property(type,"Active")?.GetGetMethod(true);
+                if(getter!=null&&getter.IsStatic&&getter.ReturnType==typeof(bool)&&getter.GetParameters().Length==0)
+                    return (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>),getter);
+                var field=AccessTools.Field(type,"Active");
+                if(field!=null&&field.IsStatic&&field.FieldType==typeof(bool))
+                    return ()=> (bool)field.GetValue(null);
+            }
+            return ()=>false;
+        }
+        Func<bool> externalHud;
+        static Color CueColor(string message){
+            if(message.Contains("FALL BACK")||message.Contains("BREAKAWAY"))return new Color(1,.32f,.24f);
+            if(message.Contains("SLOW DOWN")||message.Contains("STANDBY")||message.Contains("CONTACT"))return new Color(1,.8f,.36f);
+            if(message.Contains("CONNECTED")||message.Contains("TRANSFER"))return new Color(.52f,1,.67f);
+            return new Color(.52f,.87f,1);
+        }
         void LateUpdate(){
+            if((externalHud??(externalHud=FindExternalHud()))()){
+                if(display&&display.gameObject.activeSelf)display.gameObject.SetActive(false);
+                return;
+            }
             if(Time.time<refresh)return;
             refresh=Time.time+.05f;
             string message=null;
@@ -188,7 +215,7 @@ namespace Vortex.Buddy
             }
             if(!display.gameObject.activeSelf)display.gameObject.SetActive(true);
             if(cue.text!=message){
-                cue.color=message.Contains("SLOW DOWN")||message.Contains("FALL BACK")?new Color(1,.8f,.36f):new Color(.52f,1,.67f);
+                cue.color=CueColor(message);
                 cue.text=message;
             }
         }

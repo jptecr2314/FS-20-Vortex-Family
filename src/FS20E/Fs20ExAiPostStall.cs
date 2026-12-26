@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
-using Japensou.NuclearOption.VortexConventional;
+using JpT.NuclearOption.VortexConventional;
 using UnityEngine;
 
 // Optional maneuver inside the EX's native combat state. The pilot uses the

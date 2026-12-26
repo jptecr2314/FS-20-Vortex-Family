@@ -333,7 +333,7 @@ public sealed class Fs20EPilotPanel : MonoBehaviour
                 catch (Exception e)
                 {
                     singleRenderRequested = false;
-                    Japensou.NuclearOption.VortexConventional.VortexConventionalPlugin.ReportAssetState("FS-20E single render unavailable: " + e.Message);
+                    JpT.NuclearOption.VortexConventional.VortexConventionalPlugin.ReportAssetState("FS-20E single render unavailable: " + e.Message);
                 }
             }
         }

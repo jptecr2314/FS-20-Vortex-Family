@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using V = Japensou.NuclearOption.VortexConventional.Fs20HookBayGeometry.Vertex;
-using Builder = Japensou.NuclearOption.VortexConventional.Fs20HookBayGeometry.Builder;
+using V = JpT.NuclearOption.VortexConventional.Fs20HookBayGeometry.Vertex;
+using Builder = JpT.NuclearOption.VortexConventional.Fs20HookBayGeometry.Builder;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     internal static class Fs20SkinSurgery
     {

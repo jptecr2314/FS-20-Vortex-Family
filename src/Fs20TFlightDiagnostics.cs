@@ -7,7 +7,7 @@ using HarmonyLib;
 using NuclearOption.Jobs;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     public sealed class Fs20TFlightDiagnostics : MonoBehaviour
     {

@@ -28,8 +28,7 @@ namespace Vortex.Buddy
 
         static Mesh Read(Mesh source){
             if(source.isReadable)return Object.Instantiate(source);
-            var type=AccessTools.TypeByName("Japensou.NuclearOption.VortexConventional.Fs20Geometry");
-            return type==null?null:AccessTools.Method(type,"ReadableCopy")?.Invoke(null,new object[]{source}) as Mesh;
+            return JpT.NuclearOption.VortexConventional.Fs20Geometry.ReadableCopy(source);
         }
         bool Cut(MeshFilter f,bool primary,Vector3[] edge){
             if(!f || !f.sharedMesh)return false;

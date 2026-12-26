@@ -37,20 +37,55 @@ foreach($bundle in $bundles){
  $path=Join-Path $source ('BuiltinPaints/'+$bundle.file)
  if(!(Test-Path -LiteralPath $path)-or(Get-FileHash -LiteralPath $path).Hash-ne$bundle.hash){throw ('Missing or corrupt paint bundle: '+$bundle.file)}
 }
+# All five Pathfinder files ship together under the family's MIT license.
+$pathfinderFiles=@(
+ 'Pathfinder/StagedReconPrototype.dll'
+ 'Pathfinder/SR-116 Pathfinder Content_0.5.0.nobp'
+ 'Pathfinder/README.md'
+ 'Pathfinder/AI_ASSISTANCE.md'
+ 'Pathfinder/THIRD_PARTY_NOTICES.md'
+)
+$packageSource=Join-Path $PackageRoot 'BepInEx/plugins/VortexConventional'
+if(!(Test-Path -LiteralPath (Join-Path $packageSource 'VortexConventional.dll') -PathType Leaf)){
+ $packageSource=Join-Path $PackageRoot 'build/BepInEx/plugins/VortexConventional'
+}
+$verifyPackage=$CheckOnly -and (Test-Path -LiteralPath (Join-Path $packageSource 'VortexConventional.dll') -PathType Leaf)
+foreach($familyRoot in @($source,$packageSource|Select-Object -Unique)){
+ if($familyRoot -ne $source -and !$verifyPackage){continue}
+ $podRoot=Join-Path $familyRoot 'Pathfinder'
+ if(!(Test-Path -LiteralPath $podRoot -PathType Container) -or ((Get-Item -LiteralPath $podRoot -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Expected a regular Pathfinder folder beside VortexConventional.dll.'}
+}
+foreach($name in (@('LICENSE')+$pathfinderFiles)){
+ $filePath=Join-Path $source $name
+ if(!(Test-Path -LiteralPath $filePath -PathType Leaf)){throw ('Missing family file: '+$name)}
+ $item=Get-Item -LiteralPath $filePath -Force
+ if(!$item.Length -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw ('Invalid family file: '+$name)}
+ if($verifyPackage){
+  $reference=Join-Path $packageSource $name
+  if(!(Test-Path -LiteralPath $reference -PathType Leaf) -or (Get-FileHash -LiteralPath $filePath -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $reference -Algorithm SHA256).Hash){throw ('Installed file differs from the selected package: '+$name)}
+ }
+}
 if($CheckOnly){
  $dll=$families[0].FullName
  $shipped=Join-Path $PackageRoot 'BepInEx/plugins/VortexConventional/VortexConventional.dll'
  $digest=(Get-FileHash -LiteralPath $dll).Hash
  if((Test-Path -LiteralPath $shipped) -and $digest -ne (Get-FileHash -LiteralPath $shipped).Hash){throw 'The installed family DLL differs from the selected ZIP.'}
- [pscustomobject]@{BepInEx=$loader.ToString();Blueprinter=$blueprints[0].ToString();InstalledDll=$dll;SHA256=$digest;VerifiedBundles=$bundles.Count;Scope='Files only. In a mission select FS-20, then a variant. Check the host settings and available hangars.'}
+ [pscustomobject]@{BepInEx=$loader.ToString();Blueprinter=$blueprints[0].ToString();InstalledDll=$dll;SHA256=$digest;VerifiedBundles=$bundles.Count;PathfinderFiles=$pathfinderFiles.Count;ComparedWithPackage=$verifyPackage;Scope='Files only. In a mission select FS-20, then a variant. Check the host settings and available hangars.'}
  return
 }
 $relative=@(Get-ChildItem -LiteralPath $source -File|ForEach-Object Name)+@('BuiltinPaints/catalog.json')+@($bundles|ForEach-Object {'BuiltinPaints/'+$_.file})
+$relative+=$pathfinderFiles
 $relative=@($relative|Select-Object -Unique)
 $existing=@(Get-ChildItem -LiteralPath $plugins -Filter VortexConventional.dll -File -Recurse)
 if($existing.Count-gt1){throw 'Multiple family DLLs found. Resolve duplicates before installing; no files changed.'}
 $target=if($existing.Count-eq1){Split-Path $existing[0].FullName}else{Join-Path $plugins 'VortexConventional'}
 if([IO.Path]::GetFullPath($source)-eq[IO.Path]::GetFullPath($target)){throw 'Package source must be outside the installed plugin directory.'}
+$podTarget=Join-Path $target 'Pathfinder'
+if((Test-Path -LiteralPath $podTarget) -and (!(Test-Path -LiteralPath $podTarget -PathType Container) -or ((Get-Item -LiteralPath $podTarget -Force).Attributes -band [IO.FileAttributes]::ReparsePoint))){throw 'Expected a regular destination folder for Pathfinder.'}
+foreach($name in $pathfinderFiles){
+ $dest=Join-Path $target $name
+ if((Test-Path -LiteralPath $dest) -and (!(Test-Path -LiteralPath $dest -PathType Leaf) -or ((Get-Item -LiteralPath $dest -Force).Attributes -band [IO.FileAttributes]::ReparsePoint))){throw ('Invalid Pathfinder destination: '+$name)}
+}
 $legacy=@(Get-ChildItem -LiteralPath $plugins -Filter Fs20SharedAirframes.dll -File -Recurse)
 foreach($path in (@($relative|ForEach-Object {Join-Path $target $_})+@($legacy|ForEach-Object FullName))){
  if(Test-Path -LiteralPath $path){$handle=[IO.File]::Open($path,'Open','ReadWrite','None');$handle.Dispose()}

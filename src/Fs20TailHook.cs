@@ -4,7 +4,7 @@ using System.Linq;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     internal static class Fs20TailHook
     {
@@ -250,7 +250,9 @@ namespace Japensou.NuclearOption.VortexConventional
                 return bay == null || bay.CanAnimateHook;
             }
 
-            private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+            private static bool HasFairing(TailHook hook) => hook.GetComponent<Fs20HookFairing>() != null;
+
+            private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, System.Reflection.Emit.ILGenerator generator)
             {
                 var original = AccessTools.Method(typeof(Physics), nameof(Physics.Linecast), new[] { typeof(Vector3), typeof(Vector3), typeof(RaycastHit).MakeByRefType() });
                 var replacement = AccessTools.Method(typeof(BayInterlock), nameof(LinecastOutsideAirframe));
@@ -264,8 +266,20 @@ namespace Japensou.NuclearOption.VortexConventional
                         var instance = new CodeInstruction(System.Reflection.Emit.OpCodes.Ldarg_0);
                         instance.labels.AddRange(code.labels);
                         code.labels.Clear();
+                        // Other aircraft retain the native call, including the FS-32 SV routing anchor.
+                        var native = generator.DefineLabel();
+                        var done = generator.DefineLabel();
+                        code.labels.Add(native);
                         yield return instance;
+                        yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Call, AccessTools.Method(typeof(BayInterlock), nameof(HasFairing)));
+                        yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Brfalse, native);
+                        yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Ldarg_0);
                         yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Call, replacement);
+                        yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Br, done);
+                        yield return code;
+                        var join = new CodeInstruction(System.Reflection.Emit.OpCodes.Nop);
+                        join.labels.Add(done);
+                        yield return join;
                     }
                     else if (code.Calls(sparks))
                     {

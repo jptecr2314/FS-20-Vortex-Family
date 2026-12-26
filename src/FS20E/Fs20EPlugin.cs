@@ -1,10 +1,10 @@
 using System;
 using System.IO;
 using System.Linq;
-using Japensou.NuclearOption.VortexConventional;
+using JpT.NuclearOption.VortexConventional;
 using FS20EFuelStudy;
 using HarmonyLib;
-using Japensou.NuclearOption.Fs20E;
+using JpT.NuclearOption.Fs20E;
 using Mirage;
 using Newtonsoft.Json;
 using UnityEngine;
@@ -32,7 +32,7 @@ public static class Fs20EPlugin
         Fs20EFullBayStation.Install(harmony);
     }
 
-    internal static bool IsEFamily(string key) => key == Key || key == ExKey || key == Japensou.NuclearOption.Fs20EEscort.Ef20gTanks.AircraftKey;
+    internal static bool IsEFamily(string key) => key == Key || key == ExKey || key == JpT.NuclearOption.Fs20EEscort.Ef20gTanks.AircraftKey;
 
     public static AircraftDefinition Register(Encyclopedia encyclopedia) => Register(encyclopedia, false);
 

@@ -1,5 +1,5 @@
 using System;
-using Japensou.NuclearOption.VortexConventional;
+using JpT.NuclearOption.VortexConventional;
 using System.Linq;
 using HarmonyLib;
 using UnityEngine;

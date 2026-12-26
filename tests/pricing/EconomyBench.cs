@@ -33,7 +33,7 @@ namespace FS20EconomyBench
             public string error,pluginSha256,scope="Native server purchase/sale/ownership/flight methods and real SyncList/SyncDictionary, controlled inactive Mirage server identity; no socket, mission or real-client RPC transport.";
             public int checks;public List<Trade> trades=new List<Trade>();
         }
-        static Type P(string name)=>plugin.GetType("Japensou.NuclearOption."+name,true);
+        static Type P(string name)=>plugin.GetType("JpT.NuclearOption."+name,true);
         static FieldInfo F(Type type,string name){for(;type!=null;type=type.BaseType){var f=type.GetField(name,All|BindingFlags.DeclaredOnly);if(f!=null)return f;}throw new MissingFieldException(name);}
         static void Set(object o,string n,object v)=>F(o.GetType(),n).SetValue(o,v);
         static object Call(object o,string n,params object[] args)=>o.GetType().GetMethod(n,All).Invoke(o,args);

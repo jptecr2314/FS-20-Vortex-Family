@@ -8,7 +8,7 @@ redistribution rights over Shockfront/Unity/third-party content. No ownership or
 permission over those original assets is asserted.
 
 Game/Unity assemblies, extracted reference scenes, Blender source references,
-private screenshots/logs, BepInEx, Harmony, Blueprinter and compiler binaries
+BepInEx, Harmony, Blueprinter and compiler binaries
 are excluded. Runtime donor meshes/materials and native damage textures are
 resolved from the user's separately installed game.
 
@@ -25,7 +25,4 @@ the installed game. Its cockpit resource also contains adapted panel geometry. T
 - Microsoft.Net.Compilers.Toolset 4.8.0: Microsoft/Roslyn (MIT), fetched separately
   from NuGet by the optional restore script and verified by SHA-256.
 
-The unrelated NeutralQoL/MPL cargo code and other product modules in the private
-workspace are deliberately not part of either FS-20 source export or package.
-The plugin license applies only to its author's contributions. A future addition
-of third-party assets/code requires its own provenance, license and permissions.
+The plugin license applies only to the author’s contributions. The SR-116 content bundle and its runtime dependencies are described in the accompanying Pathfinder notices.

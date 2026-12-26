@@ -1,6 +1,6 @@
 using System;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Same continuous body-rate reference as A/C; delta structural load budget.
     internal sealed class Fs20TLoadEnvelope

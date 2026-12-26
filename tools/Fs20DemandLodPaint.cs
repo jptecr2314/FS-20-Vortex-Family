@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional {
+namespace JpT.NuclearOption.VortexConventional {
  // The native distant shader reads vertex RGB, not _Color/_BaseColor.
  // Cache a color-only mesh per original/paint; never edit donor/collider meshes.
  internal static class Fs20PaintLods {

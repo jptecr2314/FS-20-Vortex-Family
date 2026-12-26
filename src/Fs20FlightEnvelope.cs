@@ -1,6 +1,6 @@
 using System;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Flight-assist limits; these do not predict structural strength.
     internal sealed class Fs20FlightEnvelope

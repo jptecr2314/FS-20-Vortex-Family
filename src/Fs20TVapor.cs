@@ -4,7 +4,7 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Ternion-inspired overlapping shoulders/wing sheets, fitted to the T's own skin.
     // Particle material comes from the stock FS-20; no Ternion assets are bundled.

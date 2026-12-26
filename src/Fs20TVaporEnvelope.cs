@@ -1,6 +1,6 @@
 using System;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Reduced-order condensation, not a surface-pressure solver. Native part
     // loads provide mean pressure jumps; thin-airfoil theory estimates suction.

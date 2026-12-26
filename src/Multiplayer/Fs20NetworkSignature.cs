@@ -11,7 +11,7 @@ using HarmonyLib;
 using Mirage;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     internal static class Fs20NetworkSignature
     {
@@ -100,7 +100,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 }
                 // A failed stock-hook install must not be hidden by a host
                 // policy that enables sharing on only one participant.
-                text.Append("stock-hooks:").Append(AccessTools.Field(typeof(Japensou.NuclearOption.SharedAirframes.SharedAirframeStock), "installed").GetValue(null));
+                text.Append("stock-hooks:").Append(AccessTools.Field(typeof(JpT.NuclearOption.SharedAirframes.SharedAirframeStock), "installed").GetValue(null));
                 return Fs20ENetwork.IncludeAircraftContract(hash.ComputeHash(Encoding.UTF8.GetBytes(text.ToString())));
             }
         }

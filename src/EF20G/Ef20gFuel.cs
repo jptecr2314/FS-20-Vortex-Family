@@ -3,7 +3,7 @@ using System.Linq;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.Fs20EEscort
+namespace JpT.NuclearOption.Fs20EEscort
 {
     internal sealed class Ef20gFuel : MonoBehaviour
     {
@@ -106,7 +106,14 @@ namespace Japensou.NuclearOption.Fs20EEscort
             var owner = FuelOwner(tank);
             if (owner && owner.rb)
             {
-                tank.Refuel(mounted ? Mathf.Clamp01(aircraft.NetworkfuelLevel) : 0f);
+                // Refuel(0) rejects leaking tanks. Remove the remaining mass exactly
+                // once when the store departs, even if its valve is damaged.
+                if (!mounted) {
+                    float discarded = tank.fuelMass;
+                    tank.fuelMass = 0f;
+                    if (discarded > 0f) owner.ModifyMass(-discarded);
+                }
+                else tank.Refuel(Mathf.Clamp01(aircraft.NetworkfuelLevel));
                 var pylon = pylons[index];
                 float sign = mounted ? 1f : -1f;
                 pylon.ModifyMass(sign * Ef20gTanks.DryMass);

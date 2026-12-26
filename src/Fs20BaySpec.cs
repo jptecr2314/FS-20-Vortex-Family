@@ -1,6 +1,6 @@
 using System;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Simulation design budget. Native breakable joints and fuel consumption
     // remain active; these values are not a structural certification.

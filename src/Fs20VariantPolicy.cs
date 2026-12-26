@@ -1,6 +1,6 @@
 using System;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // This policy never removes definitions or changes saved/network indices.
     internal static class Fs20VariantPolicy

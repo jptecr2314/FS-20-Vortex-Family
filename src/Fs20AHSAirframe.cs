@@ -3,7 +3,7 @@ using System.Linq;
 using Mirage;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Horizontal-tail counterpart built from the completed A, never from C.
     internal static class Fs20AHSAirframe

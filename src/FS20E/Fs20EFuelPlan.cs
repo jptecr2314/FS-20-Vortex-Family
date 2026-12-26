@@ -1,4 +1,4 @@
-// Local candidate fuel policy. No registration or installed-game hooks.
+// Fuel policy. No registration or installed-game hooks.
 using System;
 using System.Linq;
 using System.Reflection;

@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using HarmonyLib;
-using Japensou.NuclearOption.VortexConventional;
+using JpT.NuclearOption.VortexConventional;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;

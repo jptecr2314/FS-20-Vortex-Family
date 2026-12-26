@@ -2,20 +2,20 @@ using System;
 using BepInEx;
 using BepInEx.Logging;
 using HarmonyLib;
-using Japensou.NuclearOption.VortexConventional;
+using JpT.NuclearOption.VortexConventional;
 using Mirage;
 using UnityEngine;
 using Object = UnityEngine.Object;
-using static Japensou.NuclearOption.Aam98i.Aam98iPlugin;
+using static JpT.NuclearOption.Aam98i.Aam98iPlugin;
 
-namespace Japensou.NuclearOption.Aam98i
+namespace JpT.NuclearOption.Aam98i
 {
     // Reserve the standalone GUID. The family owns registration and hooks.
     [BepInPlugin(PluginId, "FS-20 Vortex Family (CinderSpear compatibility)", VortexConventionalPlugin.ReleaseVersion)]
     [BepInDependency("fs20vortexfamily", VortexConventionalPlugin.ReleaseVersion)]
     public sealed class Aam98iPlugin : BaseUnityPlugin
     {
-        public const string PluginId = "br.japensou.nuclearoption.aam98i";
+        public const string PluginId = "fs20vortexfamily.aam98i";
         public const string Key = "JP_AAM98i";
         public const string QuadMountKey = "JP_AAM98i_mount_quad";
         public const string DisplayName = "AAM-98i CinderSpear";

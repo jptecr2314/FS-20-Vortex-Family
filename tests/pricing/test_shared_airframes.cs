@@ -1,6 +1,6 @@
 using System;
 using System.Linq;
-using Japensou.NuclearOption.SharedAirframes;
+using JpT.NuclearOption.SharedAirframes;
 
 internal static class SharedAirframeChecks
 {

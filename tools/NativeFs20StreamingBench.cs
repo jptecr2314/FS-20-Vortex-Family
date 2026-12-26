@@ -36,7 +36,7 @@ namespace FS20StreamingVerification {
   IEnumerator WaitPaint(Aircraft plane){yield return null;float until=Time.realtimeSinceStartup+30;var livery=plane.GetComponent<LiveryBehaviour>();while(livery!=null&&livery.IsLoading&&Time.realtimeSinceStartup<until)yield return null;Check(livery!=null&&!livery.IsLoading,"Native paint load timed out");yield return null;}
   Texture2D PreparedTexture(Component root){var block=new MaterialPropertyBlock();foreach(var renderer in root.GetComponentsInChildren<Renderer>(true)){var slots=renderer.sharedMaterials;for(int i=0;i<slots.Length;i++){var m=slots[i];if(!m)continue;renderer.GetPropertyBlock(block,i);var texture=block.GetTexture("_Livery")??(m.HasProperty("_Livery")?m.GetTexture("_Livery"):null);if(Coat(texture))return texture as Texture2D;block.Clear();}}return null;}
   void ValidateLods(Aircraft plane){
-   var type=AccessTools.TypeByName("Japensou.NuclearOption.VortexConventional.Fs20LodPaintBinding");if(type==null)return;int changed=0;
+   var type=AccessTools.TypeByName("JpT.NuclearOption.VortexConventional.Fs20LodPaintBinding");if(type==null)return;int changed=0;
    foreach(var part in plane.GetAllParts())foreach(var binding in part.GetComponentsInChildren(type,true)){
     var filter=binding.GetComponent<MeshFilter>();var original=(Mesh)type.GetField("Original",Flags).GetValue(binding);var mesh=filter.sharedMesh;if(!mesh.name.StartsWith("FS20 distant "))continue;changed++;
     Check(original!=mesh&&original.vertices.SequenceEqual(mesh.vertices)&&original.normals.SequenceEqual(mesh.normals)&&original.uv.SequenceEqual(mesh.uv)&&original.triangles.SequenceEqual(mesh.triangles)&&original.bounds==mesh.bounds,"LOD recolor changed geometry/normal/UV/bounds");
@@ -68,7 +68,7 @@ namespace FS20StreamingVerification {
     Check(!renderer.sharedMaterials.Any(m=>m&&(m.name.Contains("FS20T delta paint")||m.name.Contains("SmallFighter1_skin"))),renderer.name+" still uses a detailed paint on the far level");
   }
   void ValidateSharedLods(){
-   var type=AccessTools.TypeByName("Japensou.NuclearOption.VortexConventional.Fs20LodPaintBinding");
+   var type=AccessTools.TypeByName("JpT.NuclearOption.VortexConventional.Fs20LodPaintBinding");
    if(type==null)return;
    var original=type.GetField("Original",Flags);
    var filters=owned.Where(p=>p!=null).SelectMany(p=>p.GetAllParts()).SelectMany(p=>p.GetComponentsInChildren<MeshFilter>(true)).Distinct()
@@ -108,7 +108,7 @@ namespace FS20StreamingVerification {
   IEnumerator Run(){
    float deadline=Time.realtimeSinceStartup+360;var api=AccessTools.TypeByName("Blueprinter.Api");while(api!=null&&api.GetProperty("CurrentState",Flags)?.GetValue(null)?.ToString()!="Ready"&&Time.realtimeSinceStartup<deadline)yield return new WaitForSecondsRealtime(.5f);
    while((Encyclopedia.Lookup==null||!Encyclopedia.Lookup.ContainsKey("JP_FS20_NA"))&&Time.realtimeSinceStartup<deadline)yield return new WaitForSecondsRealtime(.5f);Check(Encyclopedia.Lookup!=null&&Encyclopedia.Lookup.ContainsKey("JP_FS20_NA"),"Family registration failed");
-   cache=AccessTools.TypeByName("Japensou.NuclearOption.VortexConventional.Fs20PaintCache");snapshot=cache?.GetMethod("Snapshot",Flags);collect=cache?.GetMethod("Collect",Flags);
+   cache=AccessTools.TypeByName("JpT.NuclearOption.VortexConventional.Fs20PaintCache");snapshot=cache?.GetMethod("Snapshot",Flags);collect=cache?.GetMethod("Collect",Flags);
    var parserType=AccessTools.TypeByName("NuclearOption.BuildScripts.CommandLineArgParser");var parser=Object.FindObjectOfType(parserType);parserType.GetField("missionName",Flags).SetValue(parser,"FS20 Streaming QA");parserType.GetField("port",Flags).SetValue(parser,28998);parserType.GetField("state",Flags).SetValue(parser,GameState.SinglePlayer);
    if(GameManager.gameState!=GameState.SinglePlayer){var method=parserType.GetMethod("parseAutoHost",Flags);method.Invoke(parser,new[]{Activator.CreateInstance(method.GetParameters()[0].ParameterType)});}
    deadline=Time.realtimeSinceStartup+120;while(!Object.FindObjectsOfType<Airbase>().Any(b=>b.CurrentHQ&&!b.CurrentHQ.preventJoin)&&Time.realtimeSinceStartup<deadline)yield return new WaitForSecondsRealtime(.5f);

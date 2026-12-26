@@ -7,7 +7,7 @@ using BepInEx.Configuration;
 using HarmonyLib;
 using NuclearOption.Networking;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     internal static class Fs20VariantAvailability
     {

@@ -4,11 +4,11 @@ using System.Collections.Generic;
 using System.Linq;
 using BepInEx.Logging;
 using HarmonyLib;
-using Japensou.NuclearOption.VortexConventional;
+using JpT.NuclearOption.VortexConventional;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
-namespace Japensou.NuclearOption.Aam98i
+namespace JpT.NuclearOption.Aam98i
 {
     internal sealed class Aam98iMounts
     {

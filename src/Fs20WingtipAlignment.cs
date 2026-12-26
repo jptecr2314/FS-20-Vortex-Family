@@ -3,7 +3,7 @@ using System.Linq;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Placement only, before the native MountedMissile caches mountedPosition.
     // Never edit shared weapon prefabs, scales, launcher axes or physical budgets.

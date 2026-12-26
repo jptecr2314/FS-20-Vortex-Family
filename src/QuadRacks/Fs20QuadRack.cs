@@ -5,12 +5,12 @@ using System.IO;
 using System.Linq;
 using BepInEx.Logging;
 using HarmonyLib;
-using Japensou.NuclearOption.Aam98i;
+using JpT.NuclearOption.Aam98i;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     internal sealed class Fs20QuadRack
     {

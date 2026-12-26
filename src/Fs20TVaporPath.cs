@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Authored visual streamlines sampled from the actual upper skin, in part space.
     // Nothing here applies force or estimates pressure on the aircraft.

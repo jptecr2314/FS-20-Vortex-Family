@@ -4,24 +4,22 @@ using System.Reflection;
 using BepInEx;
 using BepInEx.Configuration;
 using HarmonyLib;
-using Japensou.NuclearOption.Aam98i;
-using Japensou.NuclearOption.SharedAirframes;
+using JpT.NuclearOption.Aam98i;
+using JpT.NuclearOption.SharedAirframes;
 using Mirage;
 using NuclearOption.PhysicalHUD;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     [BepInPlugin(PluginId, "FS-20 Vortex Family", ReleaseVersion)]
     [BepInDependency("com.nikkorap.blueprinter", "2.2.0")]
     [BepInDependency("com.nikkorap.spiny.loadoutpresets", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.offiry.qol", BepInDependency.DependencyFlags.SoftDependency)]
-    [BepInIncompatibility(Fs20IdentityMigration.PreviousId)]
-    [BepInIncompatibility("br.japensou.nuclearoption.sharedairframes")]
     public sealed class VortexConventionalPlugin : BaseUnityPlugin
     {
         private const string PluginId = Fs20IdentityMigration.Id;
-        internal const string ReleaseVersion = "0.8";
+        internal const string ReleaseVersion = "0.8.1";
         private const string StockKey = "SmallFighter1";
         private const string VariantKey = "JP_FS20_CTOL";
         private const int PrefabHash = 0x6A20C701;
@@ -78,6 +76,12 @@ namespace Japensou.NuclearOption.VortexConventional
 
         private void Awake()
         {
+            // Avoid installing duplicate stock, aircraft and weapon hooks from standalone builds.
+            if (BepInEx.Bootstrap.Chainloader.PluginInfos.Keys.Any(Fs20IdentityMigration.IsStandalone))
+            {
+                Logger.LogError("FS-20: conflicting legacy standalone plugin detected. Keep only the family build.");
+                return;
+            }
             Fs20IdentityMigration.Apply(Config, Logger);
             instance = this;
             sharedStock = SharedAirframeStock.Configure(Config);
@@ -110,6 +114,13 @@ namespace Japensou.NuclearOption.VortexConventional
             }
 
             harmony = new Harmony(PluginId);
+            // Private hook controllers may still look up the fairing by its old qualified name.
+            try
+            {
+                harmony.Patch(AccessTools.Method(typeof(AccessTools), nameof(AccessTools.TypeByName), new[]{typeof(string)}),
+                    prefix: new HarmonyMethod(typeof(Fs20IdentityMigration), nameof(Fs20IdentityMigration.ResolveFairing)));
+            }
+            catch (Exception ex) { Logger.LogWarning("Optional FS-20 fairing lookup unavailable: " + ex.Message); }
             global::Vortex.Buddy.BuddyPlugin.Install(harmony, Config);
             try
             {
@@ -126,7 +137,7 @@ namespace Japensou.NuclearOption.VortexConventional
 
             try
             {
-                ef20gHooks = new Harmony("japensou.fs20e.escortpod");
+                ef20gHooks = new Harmony("fs20vortexfamily.escortpod");
                 Fs20EEscort.EscortPodPlugin.Install(ef20gHooks, Logger);
             }
             catch (Exception error)

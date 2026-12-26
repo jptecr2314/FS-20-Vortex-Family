@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     internal static class Fs20TDamageGate
     {

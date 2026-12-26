@@ -21,8 +21,8 @@ internal static class Fs20ENetwork
     {
         familySignature = IncludeAircraftContract(familySignature, Fs20EPlugin.Key, Fs20EPlugin.Hash);
         familySignature = IncludeAircraftContract(familySignature, Fs20EPlugin.ExKey, Fs20EPlugin.ExHash);
-        return IncludeAircraftContract(familySignature, Japensou.NuclearOption.Fs20EEscort.Ef20gTanks.AircraftKey,
-            Japensou.NuclearOption.Fs20EEscort.Ef20gTanks.PrefabHash);
+        return IncludeAircraftContract(familySignature, JpT.NuclearOption.Fs20EEscort.Ef20gTanks.AircraftKey,
+            JpT.NuclearOption.Fs20EEscort.Ef20gTanks.PrefabHash);
     }
 
     static byte[] IncludeAircraftContract(byte[] familySignature, string key, int prefabHash)

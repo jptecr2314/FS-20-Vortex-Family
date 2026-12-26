@@ -18,7 +18,7 @@ namespace FS20LocalNetworkVerification {
   void Assert(bool value,string message){assertions++;if(!value)throw new Exception(message);}
   bool Expired=>Time.realtimeSinceStartup>deadline;
   void Write(string file,object value)=>File.WriteAllText(Path.Combine(output,file),JsonConvert.SerializeObject(value,Formatting.Indented));
-  object Cache()=>AccessTools.TypeByName("Japensou.NuclearOption.VortexConventional.Fs20PaintCache").GetMethod("Snapshot",Flags).Invoke(null,null);
+  object Cache()=>AccessTools.TypeByName("JpT.NuclearOption.VortexConventional.Fs20PaintCache").GetMethod("Snapshot",Flags).Invoke(null,null);
   Texture[] Textures(Aircraft plane){var values=new System.Collections.Generic.List<Texture>();var block=new MaterialPropertyBlock();foreach(var renderer in plane.GetAllParts().SelectMany(p=>p.GetComponentsInChildren<Renderer>(true)).Distinct()){var materials=renderer.sharedMaterials;for(int i=0;i<materials.Length;i++){var material=materials[i];if(!material)continue;renderer.GetPropertyBlock(block,i);foreach(string key in new[]{"_Livery","_BaseMap","_Basecolor"}){var texture=block.GetTexture(key)??(material.HasProperty(key)?material.GetTexture(key):null);if(texture!=null)values.Add(texture);}block.Clear();}}return values.Distinct().ToArray();}
   IEnumerator Start(){
    output=Environment.GetEnvironmentVariable("FS20_NET_OUTPUT");role=Environment.GetEnvironmentVariable("FS20_NET_ROLE");if(string.IsNullOrEmpty(output))yield break;
@@ -63,14 +63,14 @@ namespace FS20LocalNetworkVerification {
     while(!File.Exists(Path.Combine(output,"ready.json"))&&!Expired)yield return new WaitForSecondsRealtime(.2f);Assert(!Expired,"Server readiness timed out");
     var ready=JsonConvert.DeserializeObject<System.Collections.Generic.Dictionary<string,object>>(File.ReadAllText(Path.Combine(output,"ready.json")));
     var options=new ConnectOptions(SocketType.Steam,ready["id"].ToString()){Password=Environment.GetEnvironmentVariable("FS20_NET_PASSWORD")};NetworkManagerNuclearOption.i.StartClient(options);
-    var mp=AccessTools.TypeByName("Japensou.NuclearOption.VortexConventional.Fs20Multiplayer");var accepted=mp.GetProperty("ClientAccepted",Flags);
+    var mp=AccessTools.TypeByName("JpT.NuclearOption.VortexConventional.Fs20Multiplayer");var accepted=mp.GetProperty("ClientAccepted",Flags);
     while(!(bool)accepted.GetValue(null)&&!Expired)yield return new WaitForSecondsRealtime(.2f);Assert(!Expired,"Native authentication / FS20 compatibility handshake did not finish");
     var keys=new[]{"JP_FS20_A","JP_FS20_CTOL","JP_FS20_T","JP_FS20_NA"};
     while(!keys.All(k=>Object.FindObjectsOfType<Aircraft>().Any(p=>p.definition!=null&&p.definition.jsonKey==k))&&!Expired)yield return new WaitForSecondsRealtime(.2f);Assert(!Expired,"Native remote aircraft spawn timed out");
     var planes=keys.Select(k=>Object.FindObjectsOfType<Aircraft>().First(p=>p.definition!=null&&p.definition.jsonKey==k)).ToArray();
     while(planes.Any(p=>p.GetComponent<LiveryBehaviour>().IsLoading)&&!Expired)yield return new WaitForSecondsRealtime(.2f);Assert(!Expired,"Remote native livery loading timed out");
     yield return new WaitForSecondsRealtime(.3f);
-    var paints=(System.Collections.IDictionary)AccessTools.TypeByName("Japensou.NuclearOption.VortexConventional.Fs20PreparedLiveries").GetField("paints",Flags).GetValue(null);
+    var paints=(System.Collections.IDictionary)AccessTools.TypeByName("JpT.NuclearOption.VortexConventional.Fs20PreparedLiveries").GetField("paints",Flags).GetValue(null);
     var materialInfo=new System.Collections.Generic.List<object>();
     foreach(var plane in planes){
      Assert(!plane.LocalSim,"Remote AI incorrectly acquired local simulation authority");

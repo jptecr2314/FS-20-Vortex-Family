@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Transfer the native paint field, preserving its RGB/alpha and physical scale.
     // The reference UV map is generated from retained skin, not camouflage noise.

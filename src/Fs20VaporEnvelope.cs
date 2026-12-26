@@ -1,6 +1,6 @@
 using System;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Artistic condensation response, not a humidity/thermodynamic simulation.
     internal sealed class Fs20VaporEnvelope

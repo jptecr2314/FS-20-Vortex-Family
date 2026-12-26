@@ -66,7 +66,7 @@ internal sealed class Fs20EPilotPages : IDisposable
             bool running=engine&&craft.Ignition&&operable[i]&&fuel>0&&craft.GetAirDensity()>MinDensity(engine);
             float consumption=running?Mathf.Lerp(FuelMin(engine),FuelMax(engine),engine.GetThrustRatio()):0;
             if(engine)foreach(var nozzle in Nozzles(engine)??new JetNozzle[0])if(nozzle)consumption+=nozzle.GetFuelConsumption();
-            flow[i]=engine?Mathf.Max(0,consumption)*3600*Japensou.NuclearOption.VortexConventional.VortexConventionalPlugin.EngineFuelScale(craft):float.NaN;
+            flow[i]=engine?Mathf.Max(0,consumption)*3600*JpT.NuclearOption.VortexConventional.VortexConventionalPlugin.EngineFuelScale(craft):float.NaN;
         }
         heading=craft.transform.eulerAngles.y;groundSpeed=Vector3.ProjectOnPlane(craft.rb.velocity,Vector3.up).magnitude;
         var runway=field&&!field.disabled?field.GetLandingRunway():null;bearing=distance=course=float.NaN;

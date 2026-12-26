@@ -8,20 +8,38 @@ using BepInEx.Configuration;
 using BepInEx.Logging;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     internal static class Fs20IdentityMigration
     {
         internal const string Id = "fs20vortexfamily";
-        internal const string PreviousId = "br.japensou.nuclearoption.vortexctol";
+        private static bool Previous(string id) => id != null &&
+            Regex.IsMatch(id, @"\Abr\.[a-zA-Z0-9_-]+\.nuclearoption\.vortexctol\z");
+
+        internal static bool IsStandalone(string id) => Previous(id) ||
+            Regex.IsMatch(id, @"\Abr\.[a-zA-Z0-9_-]+\.nuclearoption\.(sharedairframes|aam98i)\z") ||
+            (id != "fs20vortexfamily.escortpod" && id.EndsWith(".fs20e.escortpod", StringComparison.Ordinal));
+
+        internal static bool ResolveFairing(string __0, ref Type __result)
+        {
+            const string suffix = ".NuclearOption.VortexConventional.Fs20HookFairing";
+            if (__0 == null || !__0.EndsWith(suffix, StringComparison.Ordinal) ||
+                __0.IndexOf('.') != __0.Length - suffix.Length || __0.Length == suffix.Length) return true;
+            __result = typeof(Fs20HookFairing);
+            return false;
+        }
 
         internal static void Apply(ConfigFile config, ManualLogSource logger)
         {
             try
             {
-                var previous = Path.Combine(Paths.ConfigPath, PreviousId + ".cfg");
-                if (!File.Exists(config.ConfigFilePath) && File.Exists(previous))
+                var candidates = Array.FindAll(Directory.GetFiles(Paths.ConfigPath, "*.nuclearoption.vortexctol.cfg"),
+                    path => Previous(Path.GetFileNameWithoutExtension(path)) &&
+                        (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0);
+                if (candidates.Length > 1) logger.LogWarning("FS-20: ambiguous legacy settings. No automatic import.");
+                if (!File.Exists(config.ConfigFilePath) && candidates.Length == 1)
                 {
+                    var previous = candidates[0];
                     var temporary = config.ConfigFilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
                     try
                     {
@@ -58,8 +76,9 @@ namespace Japensou.NuclearOption.VortexConventional
         {
             if (!File.Exists(path) || new FileInfo(path).Length > 1024 * 1024) return;
             var text = File.ReadAllText(path, Encoding.UTF8);
-            if (JsonUtility.FromJson<MetadataId>(text)?.id != PreviousId) return;
-            var pattern = new Regex("(\"id\"\\s*:\\s*\")" + Regex.Escape(PreviousId) + "(\")");
+            var previousId = JsonUtility.FromJson<MetadataId>(text)?.id;
+            if (!Previous(previousId)) return;
+            var pattern = new Regex("(\"id\"\\s*:\\s*\")" + Regex.Escape(previousId) + "(\")");
             if (pattern.Matches(text).Count != 1) return;
             var updated = pattern.Replace(text, match => match.Groups[1].Value + Id + match.Groups[2].Value, 1);
             if (JsonUtility.FromJson<MetadataId>(updated)?.id != Id) return;

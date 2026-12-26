@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
 
-namespace Japensou.NuclearOption.Aam98i
+namespace JpT.NuclearOption.Aam98i
 {
     internal static class CinderSpearVisual
     {

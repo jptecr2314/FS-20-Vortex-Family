@@ -4,7 +4,7 @@ using HarmonyLib;
 using NuclearOption.Jobs;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Own game abstraction, not a simulation of the F-35's image processor.
     public sealed class Fs20NADAS : TargetDetector

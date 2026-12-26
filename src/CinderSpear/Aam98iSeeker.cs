@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Japensou.NuclearOption.Aam98i
+namespace JpT.NuclearOption.Aam98i
 {
     // Adapts the in-game faction contact to the native IRM-S2 seeker.
     public sealed class Aam98iSeeker : IRSeeker

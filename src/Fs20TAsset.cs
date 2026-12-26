@@ -6,7 +6,7 @@ using System.Text;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     internal sealed class Fs20TAsset
     {

@@ -10,7 +10,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using NuclearOption.UIStyleSystem;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Adapt the actual native screen; do not rebuild its artwork, typography or borders.
     public sealed class Fs20StoresMfd : MonoBehaviour

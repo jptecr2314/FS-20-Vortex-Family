@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Cached upper-skin volumes. Native loads drive extinction; presentation
     // updates small property blocks without a particle birth/death cycle.

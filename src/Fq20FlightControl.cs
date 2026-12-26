@@ -7,7 +7,7 @@ using NuclearOption.Networking;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     internal static class Fq20FlightControl
     {
@@ -100,11 +100,20 @@ namespace Japensou.NuclearOption.VortexConventional
         [HarmonyPatch(typeof(ControlsFilter.FlyByWire), "Filter")]
         private static class RateCommand
         {
+            // Keep the native Lerp/store pair intact for the released KR-67U transpiler.
+            private static readonly AccessTools.FieldRef<ControlsFilter.FlyByWire,float> StoredPitch =
+                AccessTools.FieldRefAccess<ControlsFilter.FlyByWire,float>("targetPitchAngVel");
+
+            private static void ApplyStoredRate(ControlsFilter.FlyByWire fbw, Aircraft aircraft, ControlInputs inputs)
+            {
+                if (IsDrone(aircraft)) StoredPitch(fbw) = TargetRate(StoredPitch(fbw), aircraft, inputs, fbw);
+            }
+
             private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
             {
                 var code = new List<CodeInstruction>(instructions);
                 var field = AccessTools.Field(typeof(ControlsFilter.FlyByWire), "targetPitchAngVel");
-                var select = AccessTools.Method(typeof(Fq20FlightControl), nameof(TargetRate));
+                var select = AccessTools.Method(typeof(RateCommand), nameof(ApplyStoredRate));
                 int changes = 0;
                 for (int i = 0; i < code.Count; i++)
                 {
@@ -113,14 +122,13 @@ namespace Japensou.NuclearOption.VortexConventional
                         code[i - 1].opcode == OpCodes.Call && code[i - 1].operand is MethodInfo blend &&
                         blend.DeclaringType == typeof(Mathf) && blend.Name == nameof(Mathf.Lerp))
                     {
-                        var loadAircraft = new CodeInstruction(OpCodes.Ldarg_1);
-                        loadAircraft.labels.AddRange(store.labels);
-                        store.labels.Clear();
-                        yield return loadAircraft;
-                        yield return new CodeInstruction(OpCodes.Ldarg_2);
+                        yield return store;
                         yield return new CodeInstruction(OpCodes.Ldarg_0);
+                        yield return new CodeInstruction(OpCodes.Ldarg_1);
+                        yield return new CodeInstruction(OpCodes.Ldarg_2);
                         yield return new CodeInstruction(OpCodes.Call, select);
                         changes++;
+                        continue;
                     }
                     yield return store;
                 }

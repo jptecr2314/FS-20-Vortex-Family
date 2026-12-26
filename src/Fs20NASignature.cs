@@ -3,7 +3,7 @@ using System.Linq;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Positive game signatures. This never hides a Unit from registries or clears enemy intelligence.
     public sealed class Fs20NASignature : MonoBehaviour

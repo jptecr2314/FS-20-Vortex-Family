@@ -18,9 +18,9 @@ namespace FS20LocalNetworkVerification {
   void Assert(bool value,string message){assertions++;if(!value)throw new Exception(message);}
   bool Expired=>Time.realtimeSinceStartup>deadline;
   void Write(string file,object value)=>File.WriteAllText(Path.Combine(output,file),JsonConvert.SerializeObject(value,Formatting.Indented));
-  object Cache()=>AccessTools.TypeByName("Japensou.NuclearOption.VortexConventional.Fs20PaintCache").GetMethod("Snapshot",Flags).Invoke(null,null);
+  object Cache()=>AccessTools.TypeByName("JpT.NuclearOption.VortexConventional.Fs20PaintCache").GetMethod("Snapshot",Flags).Invoke(null,null);
   void MemoryLoadedSignature(){
-   var method=AccessTools.TypeByName("Japensou.NuclearOption.VortexConventional.Fs20NetworkSignature").GetMethod("Create",Flags);
+   var method=AccessTools.TypeByName("JpT.NuclearOption.VortexConventional.Fs20NetworkSignature").GetMethod("Create",Flags);
    var baseline=(byte[])method.Invoke(null,null);
    string file=Environment.GetEnvironmentVariable("FS20_NET_MEMORY_DLL");
    var memory=Assembly.Load(File.ReadAllBytes(file));var type=memory.GetType("FS20MemoryFixture.Plugin",true);
@@ -101,7 +101,7 @@ namespace FS20LocalNetworkVerification {
     var manager=NetworkManagerNuclearOption.i;
     while((manager==null||!manager.Server.Active||!manager.Server.Listening)&&!Expired){manager=NetworkManagerNuclearOption.i;yield return new WaitForSecondsRealtime(.2f);}
     Assert(!Expired,"Native dedicated server is not listening");Assert(manager.DedicatedServerManager.Config.Hidden,"Private test server must be hidden");
-    Write("ready.json",new{id=Steamworks.SteamGameServer.GetSteamID().m_SteamID.ToString(),hidden=true,gameAssemblyInMemory=string.IsNullOrEmpty(typeof(Aircraft).Assembly.Location),signature=Convert.ToBase64String((byte[])AccessTools.TypeByName("Japensou.NuclearOption.VortexConventional.Fs20NetworkSignature").GetMethod("Create",Flags).Invoke(null,null))});
+    Write("ready.json",new{id=Steamworks.SteamGameServer.GetSteamID().m_SteamID.ToString(),hidden=true,gameAssemblyInMemory=string.IsNullOrEmpty(typeof(Aircraft).Assembly.Location),signature=Convert.ToBase64String((byte[])AccessTools.TypeByName("JpT.NuclearOption.VortexConventional.Fs20NetworkSignature").GetMethod("Create",Flags).Invoke(null,null))});
     while(!Object.FindObjectsOfType<Airbase>().Any(b=>b.CurrentHQ&&!b.CurrentHQ.preventJoin)&&!Expired)yield return new WaitForSecondsRealtime(.2f);
     Assert(!Expired,"Native mission did not start after client connection");
     var airbase=Object.FindObjectsOfType<Airbase>().First(b=>b.CurrentHQ&&!b.CurrentHQ.preventJoin);var spawner=Object.FindObjectOfType<Spawner>();
@@ -126,14 +126,14 @@ namespace FS20LocalNetworkVerification {
     while(!File.Exists(Path.Combine(output,"ready.json"))&&!Expired)yield return new WaitForSecondsRealtime(.2f);Assert(!Expired,"Server readiness timed out");
     var ready=JsonConvert.DeserializeObject<System.Collections.Generic.Dictionary<string,object>>(File.ReadAllText(Path.Combine(output,"ready.json")));
     var options=new ConnectOptions(SocketType.Steam,ready["id"].ToString()){Password=Environment.GetEnvironmentVariable("FS20_NET_PASSWORD")};NetworkManagerNuclearOption.i.StartClient(options);
-    var mp=AccessTools.TypeByName("Japensou.NuclearOption.VortexConventional.Fs20Multiplayer");var accepted=mp.GetProperty("ClientAccepted",Flags);
+    var mp=AccessTools.TypeByName("JpT.NuclearOption.VortexConventional.Fs20Multiplayer");var accepted=mp.GetProperty("ClientAccepted",Flags);
     while(!(bool)accepted.GetValue(null)&&!Expired)yield return new WaitForSecondsRealtime(.2f);Assert(!Expired,"Native authentication / FS20 compatibility handshake did not finish");
     var keys=new[]{"JP_FS20_A","JP_FS20_CTOL","JP_FS20_T","JP_FS20_NA"};
     while(!keys.All(k=>Object.FindObjectsOfType<Aircraft>().Any(p=>p.definition!=null&&p.definition.jsonKey==k))&&!Expired)yield return new WaitForSecondsRealtime(.2f);Assert(!Expired,"Native remote aircraft spawn timed out");
     var planes=keys.Select(k=>Object.FindObjectsOfType<Aircraft>().First(p=>p.definition!=null&&p.definition.jsonKey==k)).ToArray();
     while(planes.Any(p=>p.GetComponent<LiveryBehaviour>().IsLoading)&&!Expired)yield return new WaitForSecondsRealtime(.2f);Assert(!Expired,"Remote native livery loading timed out");
     yield return new WaitForSecondsRealtime(.3f);
-    var paints=(System.Collections.IDictionary)AccessTools.TypeByName("Japensou.NuclearOption.VortexConventional.Fs20PreparedLiveries").GetField("paints",Flags).GetValue(null);
+    var paints=(System.Collections.IDictionary)AccessTools.TypeByName("JpT.NuclearOption.VortexConventional.Fs20PreparedLiveries").GetField("paints",Flags).GetValue(null);
     var materialInfo=new System.Collections.Generic.List<object>();
     foreach(var plane in planes){
      Assert(!plane.LocalSim,"Remote AI incorrectly acquired local simulation authority");

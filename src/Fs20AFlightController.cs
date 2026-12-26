@@ -1,7 +1,7 @@
 using System.Reflection;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     public sealed class Fs20AFlightController : MonoBehaviour
     {

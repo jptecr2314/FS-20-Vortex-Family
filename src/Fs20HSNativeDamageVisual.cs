@@ -3,7 +3,7 @@ using System.Linq;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // One native AircraftSkin mesh, native HP/masks/UVs and native joints.
     // No mesh cutting, stage thresholds, collider swaps or aerodynamic scaling.

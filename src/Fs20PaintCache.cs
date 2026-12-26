@@ -7,7 +7,7 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional {
+namespace JpT.NuclearOption.VortexConventional {
  // Bundle ownership follows native livery handles and renderer lifetimes.
  // No frame-time texture conversion, global unused-asset sweep or forced GC.
  internal static class Fs20PaintCache {

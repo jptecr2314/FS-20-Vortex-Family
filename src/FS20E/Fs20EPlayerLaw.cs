@@ -1,5 +1,5 @@
 using UnityEngine;
-using Japensou.NuclearOption.VortexConventional;
+using JpT.NuclearOption.VortexConventional;
 
 // Player-only outer loop. The game's FBW still runs the rate servos, trim and
 // actuator mixing. This layer works in body axes and uses wind-relative flow.

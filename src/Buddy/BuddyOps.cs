@@ -5,7 +5,7 @@ using BepInEx.Configuration;
 using HarmonyLib;
 using NuclearOption.SavedMission;
 using UnityEngine;
-using Japensou.NuclearOption.VortexConventional;
+using JpT.NuclearOption.VortexConventional;
 
 namespace Vortex.Buddy
 {
@@ -148,7 +148,7 @@ namespace Vortex.Buddy
             var fields=hq.GetAirbases().Where(x=>x&&x.CurrentHQ==hq).OrderBy(x=>(x.transform.position-needy.transform.position).sqrMagnitude).ToList();
             foreach(var field in fields)
             foreach(var def in Encyclopedia.i.aircraft.Where(x=>x&&BuddyPlugin.Family.Contains(x.jsonKey)&&Fs20VariantAvailability.Enabled(x)).OrderBy(x=>x.jsonKey=="JP_FS20_CTOL"?0:x.value)){
-                if(!Japensou.NuclearOption.SharedAirframes.SharedAirframeStock.SharedTryGet(hq.AircraftSupply,def,out var supply)||supply.Count<=reserve||!field.CanSpawnAircraft(def))continue;
+                if(!JpT.NuclearOption.SharedAirframes.SharedAirframeStock.SharedTryGet(hq.AircraftSupply,def,out var supply)||supply.Count<=reserve||!field.CanSpawnAircraft(def))continue;
                 var kit=new Loadout();bool fitted=false;
                 foreach(var group in def.unitPrefab.GetComponent<Aircraft>().weaponManager.hardpointSets){
                     var item=group.weaponOptions.FirstOrDefault(w=>w&&(w.jsonKey==BuddyPlugin.Key||w.jsonKey=="gun_20mm_internal_500"));
@@ -374,7 +374,7 @@ namespace Vortex.Buddy
                             altitude=Mathf.Clamp(r.transform.GlobalPosition().y,2100,5000);
                         }
                         Log("assigned "+r.definition.code+" to "+d.definition.code);
-                        if(GameManager.IsLocalAircraft(d))Tell(r.definition.code+" JOINING / HOLD 160 M/S");
+                        if(GameManager.IsLocalAircraft(d))Tell(r.definition.code+" JOINING / HOLD "+UnitConverter.SpeedReading(160f));
                     }
                 }
                 if(station!=null&&!station.Active){

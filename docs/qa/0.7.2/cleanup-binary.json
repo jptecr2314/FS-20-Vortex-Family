@@ -23,8 +23,9 @@
     "VortexConventional.Fs20ExtraWingStations.json"
   ],
   "changedMethods": [
-    "Japensou.NuclearOption.VortexConventional.VortexConventionalPlugin::Register",
-    "Japensou.NuclearOption.VortexConventional.Fs20AirframeA::Register"
+    "JpT.NuclearOption.VortexConventional.VortexConventionalPlugin::Register",
+    "JpT.NuclearOption.VortexConventional.Fs20AirframeA::Register"
   ],
-  "baseline": "EA7D7784BC4FB242C9E2F57F79959A018D49AFA801849DC7BA106E32E1DCC290"
+  "baseline": "EA7D7784BC4FB242C9E2F57F79959A018D49AFA801849DC7BA106E32E1DCC290",
+  "displayNote": "Type names use the current namespace. For the original report, see the corresponding release tag."
 }

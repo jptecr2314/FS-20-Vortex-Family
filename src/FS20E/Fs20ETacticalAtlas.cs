@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Japensou.NuclearOption.VortexConventional;
+using JpT.NuclearOption.VortexConventional;
 using UnityEngine;
 using UnityEngine.UI;
 

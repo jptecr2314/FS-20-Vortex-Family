@@ -5,7 +5,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 
-if(!$GamePath){$GamePath='C:\Program Files (x86)\Steam\steamapps\common\Nuclear Option'}
+if(!$GamePath){throw 'Supply -GamePath or set NUCLEAR_OPTION_PATH.'}
 if(!$Compiler){
  & (Join-Path $PSScriptRoot 'restore-compiler.ps1')
  $Compiler=Join-Path $PSScriptRoot '.deps/compiler/tasks/net472/csc.exe'
@@ -50,3 +50,10 @@ $paintTarget=Join-Path $out 'BuiltinPaints'
 New-Item -ItemType Directory -Path $paintTarget -Force|Out-Null
 Get-ChildItem -LiteralPath $paints -File|Where-Object {$_.Extension-eq'.bundle'-or$_.Name-eq'catalog.json'}|ForEach-Object {Copy-Item -LiteralPath $_.FullName -Destination $paintTarget -Force}
 Get-FileHash (Join-Path $out $spec.dll) -Algorithm SHA256
+
+$pfRoot=Join-Path $PSScriptRoot 'Pathfinder'
+$pfOut=Join-Path $out 'Pathfinder'
+& (Join-Path $pfRoot 'build.ps1') -GameRoot $GamePath -Compiler $Compiler -Output $pfOut
+foreach($item in @('README.md','AI_ASSISTANCE.md','THIRD_PARTY_NOTICES.md','SR-116 Pathfinder Content_0.5.0.nobp')){
+ Copy-Item -LiteralPath (Join-Path $pfRoot $item) -Destination $pfOut -Force
+}

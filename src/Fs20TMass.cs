@@ -1,7 +1,7 @@
 using System.Linq;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     internal static class Fs20TMass
     {

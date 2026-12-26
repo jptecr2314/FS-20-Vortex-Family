@@ -8,7 +8,7 @@ using NuclearOption.Jobs;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // A delta on the fully configured C, including its native stores and systems.
     internal static class Fs20CHSAirframe
@@ -308,7 +308,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 ownerT.gameObject.AddComponent<Fs20CHSStabilator>().Side=side=="L"?-1f:1f;
             }
             Fs20TNativeContacts.Configure(root);
-            // Private authoring bench can bake the verified native atlas projection.
+            // Authoring tools can bake the verified native atlas projection.
             // Normal clients only consume these UVs and never write resources.
             string bake=Environment.GetEnvironmentVariable(tag=="AHS"?"FS20AHS_BAKE_ASSET":"FS20CHS_BAKE_ASSET");
             if(!Application.isPlaying && !string.IsNullOrEmpty(bake))File.WriteAllText(bake,JsonUtility.ToJson(asset));

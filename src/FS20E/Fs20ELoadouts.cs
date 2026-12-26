@@ -3,7 +3,7 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 using BepInEx.Configuration;
-using Japensou.NuclearOption.VortexConventional;
+using JpT.NuclearOption.VortexConventional;
 using HarmonyLib;
 using NuclearOption.SavedMission;
 using UnityEngine;

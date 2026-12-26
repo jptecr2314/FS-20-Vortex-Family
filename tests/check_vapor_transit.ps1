@@ -3,7 +3,7 @@
 $ErrorActionPreference="Stop"
 $src=[IO.File]::ReadAllText((Resolve-Path "$PSScriptRoot/../src/Fs20TVaporEnvelope.cs"))
 $test=@'
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     public static class VerifyTransit
     {
@@ -30,4 +30,4 @@ namespace Japensou.NuclearOption.VortexConventional
 }
 '@
 Add-Type -TypeDefinition ($src+$test)
-[Japensou.NuclearOption.VortexConventional.VerifyTransit]::Check()
+[JpT.NuclearOption.VortexConventional.VerifyTransit]::Check()

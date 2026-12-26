@@ -3,7 +3,7 @@ using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Match the outer attitude loop to each variant's inner G/rate authority.
     // Scaling happens before native command clamping, preserving full travel,

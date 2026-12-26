@@ -9,7 +9,7 @@ using System.Text;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.Fs20EEscort
+namespace JpT.NuclearOption.Fs20EEscort
 {
     internal sealed class WingtipEcm : MonoBehaviour
     {

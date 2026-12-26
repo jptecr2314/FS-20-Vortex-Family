@@ -1,6 +1,6 @@
 using System;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Pure command shaping. Inputs are measured rates and the existing native
     // gun steering point; no forces, authority limits or PID state are changed.

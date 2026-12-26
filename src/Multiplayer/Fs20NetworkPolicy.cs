@@ -1,8 +1,8 @@
 using System;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
-    internal struct Fs20CompatibilityMessage
+    internal struct VortexCompatibilityTransferRecordV01
     {
         internal const int Length = 54;
         internal byte Protocol, Phase, Flaps;
@@ -18,11 +18,11 @@ namespace Japensou.NuclearOption.VortexConventional
             Buffer.BlockCopy(Digest, 0, bytes, 4, 32);Buffer.BlockCopy(Nonce, 0, bytes, 36, 16);
             return bytes;
         }
-        internal static Fs20CompatibilityMessage Decode(byte[] bytes)
+        internal static VortexCompatibilityTransferRecordV01 Decode(byte[] bytes)
         {
             if (bytes == null || bytes.Length != Length || bytes[1] > 2 || bytes[2] > 1 || bytes[3] > 3 || ((bytes[52] | (bytes[53] << 8)) & ~Fs20VariantPolicy.All) != 0)
                 throw new FormatException("Invalid FS-20 compatibility packet.");
-            var message = new Fs20CompatibilityMessage { Protocol = bytes[0], Phase = bytes[1], Stock = bytes[2] != 0, Flaps = bytes[3], Variants = (ushort)(bytes[52] | (bytes[53] << 8)), Digest = new byte[32], Nonce = new byte[16] };
+            var message = new VortexCompatibilityTransferRecordV01 { Protocol = bytes[0], Phase = bytes[1], Stock = bytes[2] != 0, Flaps = bytes[3], Variants = (ushort)(bytes[52] | (bytes[53] << 8)), Digest = new byte[32], Nonce = new byte[16] };
             Buffer.BlockCopy(bytes, 4, message.Digest, 0, 32);Buffer.BlockCopy(bytes, 36, message.Nonce, 0, 16);
             return message;
         }

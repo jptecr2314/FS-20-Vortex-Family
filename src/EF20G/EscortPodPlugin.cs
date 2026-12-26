@@ -5,14 +5,14 @@ using System.IO;
 using System.Linq;
 using BepInEx;
 using HarmonyLib;
-using Japensou.NuclearOption.VortexConventional;
+using JpT.NuclearOption.VortexConventional;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
-namespace Japensou.NuclearOption.Fs20EEscort
+namespace JpT.NuclearOption.Fs20EEscort
 {
     // The higher version supersedes the legacy stand-alone add-on at load time.
-    [BepInPlugin("japensou.fs20e.escortpod", "FS-20 Vortex Family (E/F-20G compatibility)", VortexConventionalPlugin.ReleaseVersion)]
+    [BepInPlugin("fs20vortexfamily.escortpod", "FS-20 Vortex Family (E/F-20G compatibility)", VortexConventionalPlugin.ReleaseVersion)]
     [BepInDependency("fs20vortexfamily", VortexConventionalPlugin.ReleaseVersion)]
     public sealed class EscortPodPlugin : BaseUnityPlugin
     {

@@ -1,6 +1,6 @@
 using System;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Original-wing A command envelope.
     internal sealed class Fs20AEnergyEnvelope

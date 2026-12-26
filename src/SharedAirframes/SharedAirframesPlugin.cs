@@ -8,11 +8,11 @@ using BepInEx.Logging;
 using HarmonyLib;
 using Mirage.Collections;
 using NuclearOption.Networking;
-using Japensou.NuclearOption.VortexConventional;
+using JpT.NuclearOption.VortexConventional;
 using UnityEngine.UI;
 using UObject = UnityEngine.Object;
 
-namespace Japensou.NuclearOption.SharedAirframes
+namespace JpT.NuclearOption.SharedAirframes
 {
     internal static class SharedAirframeStock
     {

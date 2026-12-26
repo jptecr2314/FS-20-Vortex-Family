@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using UnityEngine;
-using Japensou.NuclearOption.VortexConventional;
+using JpT.NuclearOption.VortexConventional;
 public static class BakeFs20PreparedStencilCleanup {
  public static void Run(){
   string root=Environment.GetEnvironmentVariable("FS20_PAINT_INPUT");

@@ -1,11 +1,11 @@
 using System;
 using System.IO;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Presentation only. Damage, detachments, controls, pose and supply remain
     // on native RPCs/SyncVars; this packet never carries a force or health edit.
-    internal struct Fs20SurfaceMessage
+    internal struct VortexNetWingSyncV1
     {
         internal const int MaxLoads = 64, MaxMechanisms = 8, MaxBytes = 667;
         internal uint NetId, Sequence;
@@ -33,13 +33,13 @@ namespace Japensou.NuclearOption.VortexConventional
                 return stream.ToArray();
             }
         }
-        internal static Fs20SurfaceMessage Decode(byte[] bytes)
+        internal static VortexNetWingSyncV1 Decode(byte[] bytes)
         {
             if (bytes == null || bytes.Length < 11 || bytes.Length > MaxBytes) throw new FormatException("Invalid FS-20 surface packet length.");
             using (var stream = new MemoryStream(bytes))
             using (var reader = new BinaryReader(stream))
             {
-                var state = new Fs20SurfaceMessage { NetId = reader.ReadUInt32(), Sequence = reader.ReadUInt32() };
+                var state = new VortexNetWingSyncV1 { NetId = reader.ReadUInt32(), Sequence = reader.ReadUInt32() };
                 int loads = reader.ReadByte(), slats = reader.ReadByte(), hooks = reader.ReadByte();
                 if (loads > MaxLoads || slats > MaxMechanisms || hooks > MaxMechanisms || bytes.Length != 11 + loads * 9 + slats * 4 + hooks * 5)
                     throw new FormatException("Invalid FS-20 surface counts.");

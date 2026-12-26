@@ -4,7 +4,7 @@ using System.Linq;
 using UnityEngine;
 using HarmonyLib;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Native PID scheduling from measured control torque / inertia ratios.
     // Desired rates, G/AoA protection and the raw player's axes remain native.

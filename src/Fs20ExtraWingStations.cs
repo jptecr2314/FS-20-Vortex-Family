@@ -8,7 +8,7 @@ using HarmonyLib;
 using UnityEngine;
 using NuclearOption.SavedMission;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Native Hardpoint/WeaponMount stations. No independent force or firing model.
     public sealed class Fs20ExtraWingStations : MonoBehaviour

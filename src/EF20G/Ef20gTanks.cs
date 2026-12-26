@@ -8,7 +8,7 @@ using NuclearOption.SavedMission;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
-namespace Japensou.NuclearOption.Fs20EEscort
+namespace JpT.NuclearOption.Fs20EEscort
 {
     internal static class Ef20gTanks
     {

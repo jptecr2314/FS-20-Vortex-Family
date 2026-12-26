@@ -1,6 +1,6 @@
 using System;
 using System.Linq;
-using Japensou.NuclearOption.VortexConventional;
+using JpT.NuclearOption.VortexConventional;
 
 internal static class SurfaceChecks
 {

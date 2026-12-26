@@ -11,7 +11,7 @@ using System.Security.Cryptography;
 class Fs20FcsContinuityTests
 {
     const BindingFlags F=BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Static;
-    const string NS="Japensou.NuclearOption.VortexConventional.";
+    const string NS="JpT.NuclearOption.VortexConventional.";
     static Assembly mod;static int checks;static StreamWriter trace;
     static void Check(bool ok,string name){if(!ok)throw new Exception(name);checks++;}
     static object New(string type)=>Activator.CreateInstance(mod.GetType(NS+type,true),true);

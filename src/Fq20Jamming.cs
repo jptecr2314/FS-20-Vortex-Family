@@ -4,7 +4,7 @@ using UnityEngine.UI;
 using System;
 using System.Linq;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     public sealed class Fq20Jamming : MonoBehaviour
     {

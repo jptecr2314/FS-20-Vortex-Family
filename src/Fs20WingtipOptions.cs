@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Reference registered native definitions; never clone/register weapons or infer
     // their role from a mod's display name, folder or jsonKey prefix.

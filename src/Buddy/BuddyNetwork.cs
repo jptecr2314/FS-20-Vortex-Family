@@ -5,7 +5,7 @@ using HarmonyLib;
 using Mirage;
 using Mirage.Serialization;
 using NuclearOption.Networking;
-using Japensou.NuclearOption.VortexConventional;
+using JpT.NuclearOption.VortexConventional;
 using UnityEngine;
 
 namespace Vortex.Buddy

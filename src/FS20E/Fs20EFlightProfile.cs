@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 using HarmonyLib;
-using Japensou.NuclearOption.VortexConventional;
+using JpT.NuclearOption.VortexConventional;
 using UnityEngine;
 
 internal static class Fs20EFlightProfile

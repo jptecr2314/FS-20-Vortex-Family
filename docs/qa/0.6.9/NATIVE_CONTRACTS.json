@@ -66,12 +66,12 @@
     },
     {
       "patch": "StockPolicy",
-      "target": "System.Boolean Japensou.NuclearOption.SharedAirframes.SharedAirframeStock::get_Enabled()",
+      "target": "System.Boolean JpT.NuclearOption.SharedAirframes.SharedAirframeStock::get_Enabled()",
       "verified": true
     },
     {
       "patch": "FlapPolicy",
-      "target": "Japensou.NuclearOption.VortexConventional.Fs20FlapMode Japensou.NuclearOption.VortexConventional.VortexConventionalPlugin::get_FlapMode()",
+      "target": "JpT.NuclearOption.VortexConventional.Fs20FlapMode JpT.NuclearOption.VortexConventional.VortexConventionalPlugin::get_FlapMode()",
       "verified": true
     },
     {
@@ -86,7 +86,7 @@
     },
     {
       "patch": "BayMassAuthority",
-      "target": "System.Void Japensou.NuclearOption.VortexConventional.Fs20BayMassCenter::Refresh()",
+      "target": "System.Void JpT.NuclearOption.VortexConventional.Fs20BayMassCenter::Refresh()",
       "verified": true
     },
     {
@@ -101,7 +101,7 @@
     },
     {
       "patch": "THighLiftAuthority",
-      "target": "System.Void Japensou.NuclearOption.VortexConventional.Fs20THighLift::FixedUpdate()",
+      "target": "System.Void JpT.NuclearOption.VortexConventional.Fs20THighLift::FixedUpdate()",
       "verified": true
     },
     {
@@ -116,7 +116,7 @@
     },
     {
       "patch": "HookDepartureAuthority",
-      "target": "System.Void Japensou.NuclearOption.VortexConventional.Fs20HookFairing::EnforceDepartureLock()",
+      "target": "System.Void JpT.NuclearOption.VortexConventional.Fs20HookFairing::EnforceDepartureLock()",
       "verified": true
     },
     {
@@ -133,5 +133,6 @@
   "clientConfigurationNotRewritten": true,
   "networkDefinitionIdsNotRewritten": true,
   "gameLaunched": false,
-  "runtimeHandshakeTested": false
+  "runtimeHandshakeTested": false,
+  "displayNote": "Type names use the current namespace. For the original report, see the corresponding release tag."
 }

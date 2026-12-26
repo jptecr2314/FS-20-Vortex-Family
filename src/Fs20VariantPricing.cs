@@ -1,6 +1,6 @@
 using System;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Native value units are millions of in-game dollars. Keep these in the
     // shared definition used by native UI and server purchase/sale commands.

@@ -8,7 +8,7 @@ using Mirage.Serialization;
 using UnityEngine;
 using global::NuclearOption.Jobs;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     internal static class Fs20NetworkSurfaces
     {
@@ -25,7 +25,7 @@ namespace Japensou.NuclearOption.VortexConventional
             Fs20VaporDriver.TemplateKey(aircraft.definition.jsonKey)!=null;
 
         // Server-only inventory. No client command can award ammunition or fuel.
-        internal struct Inventory { internal byte[] Bytes; }
+        internal struct FamilyStockChangePacketV1 { internal byte[] Bytes; }
         private static readonly AccessTools.FieldRef<MountedMissile,bool> Fired =
             AccessTools.FieldRefAccess<MountedMissile,bool>("fired");
         private static readonly Action<MountedMissile> RemoveStore =
@@ -35,15 +35,15 @@ namespace Japensou.NuclearOption.VortexConventional
 
         static void InstallInventory()
         {
-            var id=MessagePacker.GetId<Inventory>();
-            if(MessagePacker.MessageTypes.TryGetValue(id,out var other) && other!=typeof(Inventory))
+            var id=MessagePacker.GetId<FamilyStockChangePacketV1>();
+            if(MessagePacker.MessageTypes.TryGetValue(id,out var other) && other!=typeof(FamilyStockChangePacketV1))
                 throw new InvalidOperationException("FS20 inventory message conflict");
-            MessagePacker.RegisterMessage<Inventory>();
-            Writer<Inventory>.Write=(w,m)=>{w.WriteUInt16((ushort)m.Bytes.Length);w.WriteBytes(m.Bytes,0,m.Bytes.Length);};
-            Reader<Inventory>.Read=r=>{
+            MessagePacker.RegisterMessage<FamilyStockChangePacketV1>();
+            Writer<FamilyStockChangePacketV1>.Write=(w,m)=>{w.WriteUInt16((ushort)m.Bytes.Length);w.WriteBytes(m.Bytes,0,m.Bytes.Length);};
+            Reader<FamilyStockChangePacketV1>.Read=r=>{
                 int n=r.ReadUInt16();
                 if(n<7||n>1000||!r.CanReadBytes(n))throw new FormatException("Invalid FS20 inventory");
-                var bytes=new byte[n];r.ReadBytes(bytes,0,n);return new Inventory{Bytes=bytes};
+                var bytes=new byte[n];r.ReadBytes(bytes,0,n);return new FamilyStockChangePacketV1{Bytes=bytes};
             };
         }
         static bool Supported(Aircraft a) => Family(a) || (a && a.definition && a.definition.jsonKey=="SmallFighter1");
@@ -54,7 +54,7 @@ namespace Japensou.NuclearOption.VortexConventional
             state.NextInventory=Time.unscaledTime+0.8f;
             var recipients=(System.Collections.Generic.HashSet<INetworkPlayer>)Observers.GetValue(a.Identity);
             if(recipients.Count==0 || a.weaponStations==null)return;
-            Inventory msg=default;
+            FamilyStockChangePacketV1 msg=default;
             foreach(var peer in recipients)
             {
                 if(peer.IsHost||!peer.IsAuthenticated||!Fs20Multiplayer.Accepted(peer))continue;
@@ -73,7 +73,7 @@ namespace Japensou.NuclearOption.VortexConventional
                         {
                             if(s==null||s.Weapons.Count==0||s.Weapons.Count>255)continue;
                             var first=s.Weapons[0];
-                            if(!first || !(first is MountedMissile || first is Japensou.NuclearOption.Fs20EEscort.Ef20gTankRelease))continue;
+                            if(!first || !(first is MountedMissile || first is JpT.NuclearOption.Fs20EEscort.Ef20gTankRelease))continue;
                             if(s.Weapons.Any(x=>!x||x.GetType()!=first.GetType()))continue;
                             w.Write((byte)s.Number);
                             w.Write(s.WeaponInfo.weaponName??"");
@@ -87,7 +87,7 @@ namespace Japensou.NuclearOption.VortexConventional
                 peer.Send(msg);
             }
         }
-        static void ReceiveInventory(INetworkPlayer peer, Inventory msg)
+        static void ReceiveInventory(INetworkPlayer peer, FamilyStockChangePacketV1 msg)
         {
             var client=global::NuclearOption.Networking.NetworkManagerNuclearOption.i.Client;
             if(!Fs20Multiplayer.ClientAccepted||client.Player!=peer)return;
@@ -119,7 +119,7 @@ namespace Japensou.NuclearOption.VortexConventional
                         bool loaded=r.ReadBoolean();
                         var item=s.Weapons[i];
                         if(!item)continue;
-                        if(item is Japensou.NuclearOption.Fs20EEscort.Ef20gTankRelease tank)
+                        if(item is JpT.NuclearOption.Fs20EEscort.Ef20gTankRelease tank)
                         {
                             if(!loaded)dirty|=tank.SyncReleased();
                             continue;
@@ -164,17 +164,17 @@ namespace Japensou.NuclearOption.VortexConventional
 
         internal static void Install(Harmony harmony)
         {
-            InstallInventory(); int id = MessagePacker.GetId<Fs20SurfaceMessage>();
-            if (MessagePacker.MessageTypes.TryGetValue(id, out var other) && other != typeof(Fs20SurfaceMessage))
+            InstallInventory(); int id = MessagePacker.GetId<VortexNetWingSyncV1>();
+            if (MessagePacker.MessageTypes.TryGetValue(id, out var other) && other != typeof(VortexNetWingSyncV1))
                 throw new InvalidOperationException("FS-20 surface message ID collision.");
-            MessagePacker.RegisterMessage<Fs20SurfaceMessage>();
-            Writer<Fs20SurfaceMessage>.Write = (writer, state) => {
+            MessagePacker.RegisterMessage<VortexNetWingSyncV1>();
+            Writer<VortexNetWingSyncV1>.Write = (writer, state) => {
                 var bytes = state.Encode(); writer.WriteUInt16((ushort)bytes.Length); writer.WriteBytes(bytes, 0, bytes.Length);
             };
-            Reader<Fs20SurfaceMessage>.Read = reader => {
+            Reader<VortexNetWingSyncV1>.Read = reader => {
                 int length = reader.ReadUInt16();
-                if (length < 11 || length > Fs20SurfaceMessage.MaxBytes || !reader.CanReadBytes(length)) throw new FormatException("Truncated FS-20 surface packet.");
-                var bytes = new byte[length]; reader.ReadBytes(bytes, 0, length); return Fs20SurfaceMessage.Decode(bytes);
+                if (length < 11 || length > VortexNetWingSyncV1.MaxBytes || !reader.CanReadBytes(length)) throw new FormatException("Truncated FS-20 surface packet.");
+                var bytes = new byte[length]; reader.ReadBytes(bytes, 0, length); return VortexNetWingSyncV1.Decode(bytes);
             };
             foreach (var patch in new[] { typeof(AircraftTick), typeof(THighLiftAuthority), typeof(CHighLiftAuthority), typeof(HookTickAuthority),
                 typeof(HookDepartureAuthority), typeof(HookDeployAuthority), typeof(CompletedLoads), typeof(MultiplayerMapReady) }) harmony.PatchAll(patch);
@@ -182,11 +182,11 @@ namespace Japensou.NuclearOption.VortexConventional
         internal static void Register(MessageHandler handler, bool server)
         {
             var handlers = (IDictionary)AccessTools.Field(typeof(MessageHandler), "_messageHandlers").GetValue(handler);
-            if (handlers.Contains(MessagePacker.GetId<Fs20SurfaceMessage>())) throw new InvalidOperationException("FS-20 surface handler collision.");
-            if (server) handler.RegisterHandler<Fs20SurfaceMessage>(ReceiveServer, allowUnauthenticated: false);
-            else {handler.RegisterHandler<Fs20SurfaceMessage>(ReceiveClient, allowUnauthenticated: false);handler.RegisterHandler<Inventory>(ReceiveInventory,allowUnauthenticated:false); }
+            if (handlers.Contains(MessagePacker.GetId<VortexNetWingSyncV1>())) throw new InvalidOperationException("FS-20 surface handler collision.");
+            if (server) handler.RegisterHandler<VortexNetWingSyncV1>(ReceiveServer, allowUnauthenticated: false);
+            else {handler.RegisterHandler<VortexNetWingSyncV1>(ReceiveClient, allowUnauthenticated: false);handler.RegisterHandler<FamilyStockChangePacketV1>(ReceiveInventory,allowUnauthenticated:false); }
         }
-        private static void ReceiveServer(INetworkPlayer player, Fs20SurfaceMessage state)
+        private static void ReceiveServer(INetworkPlayer player, VortexNetWingSyncV1 state)
         {
             var server = global::NuclearOption.Networking.NetworkManagerNuclearOption.i.Server;
             if (!Fs20Multiplayer.Accepted(player) || !server.World.TryGetIdentity(state.NetId, out var identity)) return;
@@ -198,20 +198,20 @@ namespace Japensou.NuclearOption.VortexConventional
             var surface = Bind(aircraft);
             if (surface.Receive(state, player)) Relay(identity, state, player);
         }
-        private static void ReceiveClient(INetworkPlayer player, Fs20SurfaceMessage state)
+        private static void ReceiveClient(INetworkPlayer player, VortexNetWingSyncV1 state)
         {
             var client = global::NuclearOption.Networking.NetworkManagerNuclearOption.i.Client;
             if (!Fs20Multiplayer.ClientAccepted || client.Player != player || !client.World.TryGetIdentity(state.NetId, out var identity)) return;
             var aircraft = identity.GetComponent<Aircraft>();
             if (Family(aircraft) && !aircraft.LocalSim) Bind(aircraft).Receive(state, aircraft.Player == null ? null : aircraft.Player.Owner);
         }
-        internal static void Publish(Aircraft aircraft, Fs20SurfaceMessage state)
+        internal static void Publish(Aircraft aircraft, VortexNetWingSyncV1 state)
         {
             if (!aircraft.LocalSim || !aircraft.Identity.IsSpawned) return;
             if (aircraft.IsServer) Relay(aircraft.Identity, state, null);
             else if (Fs20Multiplayer.ClientAccepted && aircraft.Client.IsConnected) aircraft.Client.Send(state, Channel.Unreliable);
         }
-        private static void Relay(NetworkIdentity identity, Fs20SurfaceMessage state, INetworkPlayer source)
+        private static void Relay(NetworkIdentity identity, VortexNetWingSyncV1 state, INetworkPlayer source)
         {
             // Native visibility rules also constrain this presentation stream.
             foreach (var observer in (System.Collections.Generic.HashSet<INetworkPlayer>)Observers.GetValue(identity))
@@ -295,7 +295,7 @@ namespace Japensou.NuclearOption.VortexConventional
         private uint sequence, lastSequence;
         private bool received;
         private INetworkPlayer lastSource;
-        private Fs20SurfaceMessage target;
+        private VortexNetWingSyncV1 target;
         private sealed class LoadSample { internal float Lift, Area, Time = float.NegativeInfinity; }
         private readonly System.Collections.Generic.Dictionary<AeroPart, LoadSample> loads = new System.Collections.Generic.Dictionary<AeroPart, LoadSample>();
         internal void Bind(Aircraft value) { if (aircraft == null) aircraft = value; }
@@ -345,25 +345,25 @@ namespace Japensou.NuclearOption.VortexConventional
             nextSend = Time.unscaledTime + .2f;
             var samples = layers == null ? new Fs20TVapor.Layer[0] : layers.Where(l => l.SourceOwner != null)
                 .GroupBy(l => l.SourceOwner).Select(g => g.First()).Where(l => aircraft.partLookup.Contains(l.SourceOwner)).ToArray();
-            if (samples.Length > Fs20SurfaceMessage.MaxLoads || tSlats.Length + cSlats.Length > Fs20SurfaceMessage.MaxMechanisms || hooks.Length > Fs20SurfaceMessage.MaxMechanisms) return;
+            if (samples.Length > VortexNetWingSyncV1.MaxLoads || tSlats.Length + cSlats.Length > VortexNetWingSyncV1.MaxMechanisms || hooks.Length > VortexNetWingSyncV1.MaxMechanisms) return;
             if (samples.Any(l => aircraft.partLookup.IndexOf(l.SourceOwner) > 254)) return;
-            var state = new Fs20SurfaceMessage { NetId = aircraft.NetId, Sequence = ++sequence,
+            var state = new VortexNetWingSyncV1 { NetId = aircraft.NetId, Sequence = ++sequence,
                 PartIds = samples.Select(l => (byte)aircraft.partLookup.IndexOf(l.SourceOwner)).ToArray(),
                 Lift = samples.Select(l => l.SourceOwner.IsDetached() || !loads.TryGetValue(l.SourceOwner, out var sample) || Time.fixedTime-sample.Time > .15f ? 0f : sample.Lift).ToArray(),
                 Area = samples.Select(l => loads.TryGetValue(l.SourceOwner, out var sample) ? sample.Area : 0f).ToArray(),
                 Slats = tSlats.Select(x => x == null ? 0f : x.Deployment)
-                    .Concat(cSlats.Select(x => x == null ? 0f : Fs20SurfaceMessage.NativeSlat((float)Fs20NetworkSurfaces.Position.GetValue(x)))).ToArray(),
+                    .Concat(cSlats.Select(x => x == null ? 0f : VortexNetWingSyncV1.NativeSlat((float)Fs20NetworkSurfaces.Position.GetValue(x)))).ToArray(),
                 Hooks = hooks.Select(x => (float)Fs20NetworkSurfaces.Amount.GetValue(x)).ToArray(),
                 HookFlags = hooks.Select(x => (byte)(((bool)Fs20NetworkSurfaces.Deployed.GetValue(x) ? 1 : 0) |
                     ((bool)Fs20NetworkSurfaces.Hooked.GetValue(x) ? 2 : 0) | (x.GetComponent<Fs20HookFairing>()?.Overloaded == true ? 4 : 0))).ToArray() };
             Fs20NetworkSurfaces.Publish(aircraft, state);
         }
-        internal bool Receive(Fs20SurfaceMessage state, INetworkPlayer source)
+        internal bool Receive(VortexNetWingSyncV1 state, INetworkPlayer source)
         {
             BindParts();
             if (aircraft.LocalSim || state.Slats.Length != tSlats.Length + cSlats.Length || state.Hooks.Length != hooks.Length || aircraft.partLookup == null) return false;
             foreach (byte id in state.PartIds) if (id >= aircraft.partLookup.Count || !(aircraft.partLookup[id] is AeroPart)) return false;
-            if (received && source == lastSource && (!Fs20SurfaceMessage.Newer(state.Sequence, lastSequence) || Time.unscaledTime-receivedAt < .08f)) return false;
+            if (received && source == lastSource && (!VortexNetWingSyncV1.Newer(state.Sequence, lastSequence) || Time.unscaledTime-receivedAt < .08f)) return false;
             received = true; lastSource = source; lastSequence = state.Sequence; receivedAt = Time.unscaledTime; target = state;
             return true;
         }

@@ -4,7 +4,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Legacy aft-bay cutter; the current installation uses Fs20VentralHookBay.
     internal static class Fs20HookBayGeometry

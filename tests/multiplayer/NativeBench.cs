@@ -27,7 +27,7 @@ namespace FS20MultiplayerBench
     public static class NativeBench
     {
         private const BindingFlags All = BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Static|BindingFlags.Instance;
-        private const string Prefix="Japensou.NuclearOption.VortexConventional.";
+        private const string Prefix="JpT.NuclearOption.VortexConventional.";
         private static Assembly plugin;
         private static int checks, frames;
         private static string output;
@@ -164,7 +164,7 @@ namespace FS20MultiplayerBench
             var modeType=P("Fs20FlapMode");
             var bind=typeof(ConfigFile).GetMethods().Single(m=>m.Name=="Bind"&&m.IsGenericMethod&&m.GetParameters().Length==4&&m.GetParameters()[3].ParameterType==typeof(string));
             var flap=bind.MakeGenericMethod(modeType).Invoke(config,new[]{(object)"C","flaps",Enum.ToObject(modeType,0),"Local preference"});
-            var shared=plugin.GetType("Japensou.NuclearOption.SharedAirframes.SharedAirframeStock",true);
+            var shared=plugin.GetType("JpT.NuclearOption.SharedAirframes.SharedAirframeStock",true);
             shared.GetField("sharedStock",All).SetValue(null,stock);
             Static("Fs20Multiplayer","localStock",stock);Static("Fs20Multiplayer","localFlaps",flap);
             config.Save();var before=File.ReadAllBytes(config.ConfigFilePath);

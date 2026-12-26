@@ -129,7 +129,7 @@ namespace FS20PrivateControlBench
         static MethodInfo policyMethod;
         static bool PolicyAvailable(){
             if(!policyQueried){
-                policyQueried=true;var type=AccessTools.TypeByName("Japensou.NuclearOption.VortexConventional.Fs20AiGuidance");
+                policyQueried=true;var type=AccessTools.TypeByName("JpT.NuclearOption.VortexConventional.Fs20AiGuidance");
                 if(type!=null)policyMethod=AccessTools.Method(type,"Gains")??AccessTools.Method(type,"Gain");
             }
             return policyMethod!=null;

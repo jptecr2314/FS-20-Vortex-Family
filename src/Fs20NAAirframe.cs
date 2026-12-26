@@ -3,7 +3,7 @@ using System.Linq;
 using Mirage;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Independent factory: do not mutate the T/C templates or widen the delta twice.
     internal static class Fs20NAAirframe

@@ -4,7 +4,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Split drag leaves expose the inside of a skin that was previously hidden
     // in the closed elevon. Give unpaired skin faces a thin inner wall and rim.

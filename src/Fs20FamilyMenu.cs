@@ -7,7 +7,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // The B tile opens the native A/B/C/T variant tiles.
     public sealed class Fs20FamilyMenu : MonoBehaviour

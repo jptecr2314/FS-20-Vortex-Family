@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // A finless airframe needs sideslip feedback, not just yaw-rate damping.
     // This allocates commands to the existing drag rudders and vectored nozzle;

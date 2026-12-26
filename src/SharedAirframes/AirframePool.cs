@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Japensou.NuclearOption.SharedAirframes
+namespace JpT.NuclearOption.SharedAirframes
 {
     internal static class AirframePool
     {

@@ -138,7 +138,7 @@ namespace Vortex.Buddy
             readX.text=Off(offset.x,"R ","L ");readY.text=Off(offset.y,"UP ","DN ");
             readX.color=readY.color=Cyan;
             range.text=h.Flowing?$"+{h.Delivered:0} KG":$"GAP {gap:0.0} M";
-            rate.text=h.Flowing?$"RX {100*r.GetFuelLevel():0.0}%":$"{closing:+0.0;-0.0;0.0} M/S";
+            rate.text=h.Flowing?$"RX {100*r.GetFuelLevel():0.0}%":BuddySpeed.ClosureReading(closing);
             footer.color=alert?Amber:Green;
             footer.text=h.Flowing?"FUEL TRANSFER":tanker?"HOLD LEVEL":overshot?"FALL BACK":fast?(closing>=3?"SLOW DOWN":"MATCH SPEED"):skew||offset.magnitude>.38f?"ALIGN PROBE":h.InBasket?"HOLD STEADY":"CLOSE SLOWLY";
         }

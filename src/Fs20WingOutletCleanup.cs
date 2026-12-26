@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     // Visual-only removal of the donor's obsolete roll-post fairings, A/C only.
     public sealed class Fs20WingOutletCleanup : MonoBehaviour

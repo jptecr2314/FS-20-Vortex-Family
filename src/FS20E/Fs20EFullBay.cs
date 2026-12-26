@@ -14,12 +14,12 @@ internal static class Fs20EFullBay
 
     internal static bool IsCombinedMount(WeaponMount mount) =>
         mount && mount.jsonKey != null && (mount.jsonKey.StartsWith(MountPrefix, StringComparison.Ordinal) ||
-            mount.jsonKey == Japensou.NuclearOption.Fs20EEscort.Ef20gTanks.AradFourKey);
+            mount.jsonKey == JpT.NuclearOption.Fs20EEscort.Ef20gTanks.AradFourKey);
 
     internal static bool AllowsCombinedMount(HardpointSet group, WeaponMount mount)
     {
         if (!IsDedicatedGroup(group)) return false;
-        if (mount.jsonKey != Japensou.NuclearOption.Fs20EEscort.Ef20gTanks.AradFourKey) return true;
+        if (mount.jsonKey != JpT.NuclearOption.Fs20EEscort.Ef20gTanks.AradFourKey) return true;
         return group.hardpoints[0].transform.GetComponent<Fs20EFullBayStation>().AllowsAradFour;
     }
 

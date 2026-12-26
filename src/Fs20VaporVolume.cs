@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace Japensou.NuclearOption.VortexConventional
+namespace JpT.NuclearOption.VortexConventional
 {
     internal sealed partial class Fs20VaporSheet
     {
