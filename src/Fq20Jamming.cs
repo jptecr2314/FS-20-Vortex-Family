@@ -112,10 +112,12 @@ namespace JpT.NuclearOption.VortexConventional
             if (!aircraft.disabled && CanSimulate()) exitQueued = true;
         }
 
-        internal bool CompleteExit()
+        internal bool CompleteExit(bool lostAn=false)
         {
             var player = aircraft.Player;
-            if (!exitRequested || !player || player.Aircraft != aircraft || !GameManager.IsLocalAircraft(aircraft))
+            if (lostAn && GameManager.GetLocalPlayer(out global::NuclearOption.Networking.Player local) && local.Aircraft==aircraft)
+                player=local;
+            if ((!exitRequested && !lostAn) || !player || player.Aircraft != aircraft || !GameManager.IsLocalAircraft(aircraft))
                 return false;
 
             exitRequested = false;
@@ -126,8 +128,16 @@ namespace JpT.NuclearOption.VortexConventional
             if (overlay) overlay.transform.parent.gameObject.SetActive(false);
             player.RemoveAircraft(aircraft);
             if (CombatHUD.i) CombatHUD.i.RemoveAircraft();
-            if (DamageDisplay(aircraft)) Destroy(DamageDisplay(aircraft).gameObject);
-            player.ShowMap(0f);
+            if (DamageDisplay(aircraft))
+            {
+                // StatusDisplay is still subscribed to the drone's disable event.
+                // Hide it at link release and let its native callback dispose it.
+                if (lostAn) DamageDisplay(aircraft).gameObject.SetActive(false);
+                else Destroy(DamageDisplay(aircraft).gameObject);
+            }
+            if (aircraft.TryGetComponent<AnBay>(out var an))
+                an.ExitView(player,CameraStateManager.i);
+            else player.ShowMap(0f);
             return true;
         }
 

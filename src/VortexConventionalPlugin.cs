@@ -19,7 +19,7 @@ namespace JpT.NuclearOption.VortexConventional
     public sealed class VortexConventionalPlugin : BaseUnityPlugin
     {
         private const string PluginId = Fs20IdentityMigration.Id;
-        internal const string ReleaseVersion = "0.8.1";
+        internal const string ReleaseVersion = "0.8.2";
         private const string StockKey = "SmallFighter1";
         private const string VariantKey = "JP_FS20_CTOL";
         private const int PrefabHash = 0x6A20C701;
@@ -40,7 +40,7 @@ namespace JpT.NuclearOption.VortexConventional
         private AircraftDefinition variantE;
         private AircraftDefinition variantEx;
         private AircraftDefinition variantG;
-        private AircraftDefinition variantFq;
+        private AircraftDefinition variantFq, variantAn;
         private bool fqControlsReady;
         private Harmony harmony;
         private Harmony ef20gHooks;
@@ -313,6 +313,15 @@ namespace JpT.NuclearOption.VortexConventional
                 }
             }
             catch (Exception error) { instance.Logger.LogError("FQ-20A registration failed: " + error); }
+            try
+            {
+                if(instance.fqControlsReady && instance.variantFq && !instance.variantAn)
+                {
+                    instance.variantAn=Fq20Airframe.Register(__0, instance.variantA, true);
+                    foreach (var hangar in Resources.FindObjectsOfTypeAll<Hangar>()) instance.AddToHangar(hangar);
+                }
+            }
+            catch(Exception error){instance.Logger.LogError("FQ-20AN registration failed: "+error);}
             try
             {
                 if (instance.variantE && !instance.variantEx)
@@ -646,6 +655,7 @@ namespace JpT.NuclearOption.VortexConventional
             if (variantFq && variantA && updated.Contains(variantA) && !updated.Contains(variantFq) &&
                 !(hangar.attachedUnit is Ship) && hangar.GetComponentInParent<Ship>() == null)
                 updated.Add(variantFq);
+            if(variantAn && variantFq && updated.Contains(variantFq) && !updated.Contains(variantAn))updated.Add(variantAn);
             if (hasRunway && !updated.Contains(variantE)) updated.Add(variantE);
             if (hasRunway && variantEx && !updated.Contains(variantEx)) updated.Add(variantEx);
             if (hasRunway && variantG && !updated.Contains(variantG)) updated.Add(variantG);

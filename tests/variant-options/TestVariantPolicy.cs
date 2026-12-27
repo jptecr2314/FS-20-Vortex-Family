@@ -9,7 +9,7 @@ internal static class TestVariantPolicy
     {
         try {
             var digest=Enumerable.Range(0,32).Select(i=>(byte)i).ToArray();var nonce=new byte[16];
-            string[] expected={"JP_FS20_A","JP_FS20_AHS","SmallFighter1","JP_FS20_CTOL","JP_FS20_CHS","JP_FS20_T","JP_FS20_NA","JP_FS20_E","JP_FQ20_A","JP_FS20_EX","JP_EF20_G"};
+            string[] expected={"JP_FS20_A","JP_FS20_AHS","SmallFighter1","JP_FS20_CTOL","JP_FS20_CHS","JP_FS20_T","JP_FS20_NA","JP_FS20_E","JP_FQ20_A","JP_FS20_EX","JP_EF20_G","JP_FQ20_AN"};
             Check(expected.SequenceEqual(Fs20VariantPolicy.Keys),"Stable variant-mask identities");
             for(int m=0;m<=Fs20VariantPolicy.All;m++) {
                 ushort mask=(ushort)m;
@@ -18,8 +18,8 @@ internal static class TestVariantPolicy
                     Check(Fs20VariantPolicy.Selectable(mask,expected[i],true),"Owned cell stays selectable");
                 }
                 Check(Fs20VariantPolicy.Enabled(mask,"OtherAircraft")&&Fs20VariantPolicy.Enabled(mask,null),"Other definitions/native null validation untouched");
-                var message=new Fs20CompatibilityMessage{Protocol=Fs20NetworkPolicy.Protocol,Phase=1,Variants=mask,Digest=digest,Nonce=nonce};
-                var copy=Fs20CompatibilityMessage.Decode(message.Encode());Check(copy.Variants==mask,"Every host subset survives wire encoding");
+                var message=new VortexCompatibilityTransferRecordV01{Protocol=Fs20NetworkPolicy.Protocol,Phase=1,Variants=mask,Digest=digest,Nonce=nonce};
+                var copy=VortexCompatibilityTransferRecordV01.Decode(message.Encode());Check(copy.Variants==mask,"Every host subset survives wire encoding");
                 var client=new Fs20NetworkPolicy.ClientPolicy();client.Begin(digest);
                 Check(client.Offer(Fs20NetworkPolicy.Protocol,digest,nonce,false,0,mask)&&!client.Active,"Host offer waits for native auth");
                 Check(client.Authenticate(true)&&client.Variants==mask,"Host subset adopted");client.Reset();

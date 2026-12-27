@@ -11,14 +11,17 @@ namespace JpT.NuclearOption.VortexConventional
         internal const string Key = "JP_FQ20_A";
         internal const int Hash = 0x6A20F701;
 
-        internal static AircraftDefinition Register(Encyclopedia encyclopedia, AircraftDefinition donor)
+        internal static AircraftDefinition Register(Encyclopedia encyclopedia, AircraftDefinition donor, bool strategic=false)
         {
-            if (Encyclopedia.Lookup.TryGetValue(Key, out var existing))
+            string id=strategic ? AnBay.Key : Key;
+            string title=strategic ? AnBadge.Name : "FQ-20A";
+            int hash=strategic ? AnBay.Hash : Hash;
+            if (Encyclopedia.Lookup.TryGetValue(id, out var existing))
                 return existing as AircraftDefinition ?? throw new InvalidOperationException("FQ-20A key is occupied.");
             if (!donor || !donor.unitPrefab || donor.jsonKey != Fs20AirframeA.Key)
                 throw new InvalidOperationException("FQ-20A requires the conventional FS-20A donor.");
             if (encyclopedia.IndexLookup.OfType<UnitDefinition>().Any(definition => definition && definition.unitPrefab &&
-                definition.unitPrefab.TryGetComponent<NetworkIdentity>(out var identity) && identity.PrefabHash == Hash))
+                definition.unitPrefab.TryGetComponent<NetworkIdentity>(out var identity) && identity.PrefabHash == hash))
                 throw new InvalidOperationException("FQ-20A prefab hash is occupied.");
 
             var holder = new GameObject("FQ-20A templates");
@@ -29,7 +32,7 @@ namespace JpT.NuclearOption.VortexConventional
             try
             {
                 var prefab = Object.Instantiate(donor.unitPrefab, holder.transform, false);
-                prefab.name = Key;
+                prefab.name = id;
                 var aircraft = prefab.GetComponent<Aircraft>();
                 var pilotAgent = aircraft.GetComponentsInChildren<Pilot>(true).Single();
                 prefab.AddComponent<Fq20Unmanned>();
@@ -41,21 +44,22 @@ namespace JpT.NuclearOption.VortexConventional
                     Fq20Camera.Install(aircraft, seat);
 
                 parameters = Object.Instantiate(donor.aircraftParameters);
-                parameters.aircraftName = "FQ-20A";
+                parameters.aircraftName = title;
                 definitionCopy = Object.Instantiate(donor);
-                definitionCopy.name = definitionCopy.jsonKey = Key;
-                definitionCopy.unitName = definitionCopy.code = "FQ-20A";
+                definitionCopy.name = definitionCopy.jsonKey = id;
+                definitionCopy.unitName = definitionCopy.code = title;
                 definitionCopy.description = "Remotely piloted FS-20A with a stabilized cockpit view and a compact articulated camera mounted on the original seat. The operator retains full control authority under positive and negative G. Pitch uses a rate command and the airframe retains native structural damage and separation.";
                 definitionCopy.aircraftParameters = parameters;
                 definitionCopy.unitPrefab = prefab;
                 Fs20VariantPricing.Apply(definitionCopy);
                 ((Unit)aircraft).definition = definitionCopy;
-                prefab.GetComponent<NetworkIdentity>().PrefabHash = Hash;
+                prefab.GetComponent<NetworkIdentity>().PrefabHash = hash;
+                if(strategic) AnBay.Configure(encyclopedia,definitionCopy,aircraft,holder.transform);
 
                 // Keep the donor's suspension, joints, aerodynamic parts and mass.
                 prefab.SetActive(true);
                 encyclopedia.aircraft.Add(definitionCopy);
-                Encyclopedia.Lookup.Add(Key, definitionCopy);
+                Encyclopedia.Lookup.Add(id, definitionCopy);
                 ((INetworkDefinition)definitionCopy).LookupIndex = encyclopedia.IndexLookup.Count;
                 encyclopedia.IndexLookup.Add(definitionCopy);
                 return definitionCopy;
@@ -66,8 +70,8 @@ namespace JpT.NuclearOption.VortexConventional
                 {
                     encyclopedia.aircraft.Remove(definitionCopy);
                     encyclopedia.IndexLookup.Remove(definitionCopy);
-                    if (Encyclopedia.Lookup.TryGetValue(Key, out var registered) && registered == definitionCopy)
-                        Encyclopedia.Lookup.Remove(Key);
+                    if (Encyclopedia.Lookup.TryGetValue(id, out var registered) && registered == definitionCopy)
+                        Encyclopedia.Lookup.Remove(id);
                     Object.Destroy(definitionCopy);
                 }
                 if (parameters) Object.Destroy(parameters);

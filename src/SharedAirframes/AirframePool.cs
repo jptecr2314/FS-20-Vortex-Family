@@ -5,7 +5,7 @@ namespace JpT.NuclearOption.SharedAirframes
 {
     internal static class AirframePool
     {
-        internal static bool IsFamily(string key) => key == "SmallFighter1" || key == "JP_FS20_A" || key == "JP_FS20_AHS" || key == "JP_FS20_CTOL" || key == "JP_FS20_CHS" || key == "JP_FS20_T" || key == "JP_FS20_NA" || Fs20EPlugin.IsEFamily(key) || key == "JP_FQ20_A";
+        internal static bool IsFamily(string key) => key == "SmallFighter1" || key == "JP_FS20_A" || key == "JP_FS20_AHS" || key == "JP_FS20_CTOL" || key == "JP_FS20_CHS" || key == "JP_FS20_T" || key == "JP_FS20_NA" || Fs20EPlugin.IsEFamily(key) || key == "JP_FQ20_A" || key == "JP_FQ20_AN";
         internal static bool Same(string a, string b) => a != null && b != null && (a == b || IsFamily(a) && IsFamily(b));
         internal static int Count(IEnumerable<int> counts)
         {

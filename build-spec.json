@@ -1,5 +1,5 @@
 {
-  "version": "0.8.1",
+  "version": "0.8.2",
   "folder": "VortexConventional",
   "dll": "VortexConventional.dll",
   "parent": false,
@@ -209,7 +209,10 @@
     "src/WSO/Fs20WsoHmd.cs",
     "src/WSO/Fs20WsoMfdNavigation.cs",
     "src/WSO/Fs20WsoPointer.cs",
-    "src/WSO/Fs20WsoView.cs"
+    "src/WSO/Fs20WsoView.cs",
+    "src/Fq20Strategic.cs",
+    "src/AnBadge.cs",
+    "src/AnBurstVisual.cs"
   ],
   "resources": [
     {

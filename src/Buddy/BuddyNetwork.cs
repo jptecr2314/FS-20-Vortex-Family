@@ -63,6 +63,7 @@ namespace Vortex.Buddy
         static INetworkPlayer replying;
         static float broadcast,gaugeAt;
         internal static void InstallNetwork(){
+            AnFrame.Install();
             int id=MessagePacker.GetId<BuddyFrame>();
             if(MessagePacker.MessageTypes.TryGetValue(id,out var other)&&other!=typeof(BuddyFrame))
                 throw new InvalidOperationException("Buddy protocol collision");
@@ -71,6 +72,7 @@ namespace Vortex.Buddy
             Reader<BuddyFrame>.Read=BuddyFrame.Read;
         }
         internal static void RegisterNetwork(MessageHandler handler,bool server){
+            AnFrame.Bind(handler,server);
             if(server)handler.RegisterHandler<BuddyFrame>(OnIntent,allowUnauthenticated:false);
             else handler.RegisterHandler<BuddyFrame>(OnStatus,allowUnauthenticated:false);
         }

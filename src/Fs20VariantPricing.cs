@@ -10,6 +10,7 @@ namespace JpT.NuclearOption.VortexConventional
         {
             switch(key) {
                 case "JP_FS20_A": return 75f;
+                case AnBay.Key:
                 case Fq20Airframe.Key: return 80f;
                 case Fs20EPlugin.Key: return 155f;
                 case Fs20EPlugin.ExKey: return 210f;

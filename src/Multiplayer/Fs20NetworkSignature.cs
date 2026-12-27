@@ -20,7 +20,7 @@ namespace JpT.NuclearOption.VortexConventional
             var encyclopedia = Encyclopedia.i;
             if (encyclopedia == null || Encyclopedia.Lookup == null || Encyclopedia.WeaponLookup == null || encyclopedia.IndexLookup == null ||
                 !Encyclopedia.Lookup.ContainsKey("JP_FS20_CHS") || !Encyclopedia.Lookup.ContainsKey("JP_FS20_CTOL") || !Encyclopedia.Lookup.ContainsKey(Fs20AHSAirframe.Key) || !Encyclopedia.Lookup.ContainsKey(Fs20AirframeA.Key) || !Encyclopedia.Lookup.ContainsKey(Fs20TAirframe.Key) || !Encyclopedia.Lookup.ContainsKey(Fs20NAAirframe.Key) ||
-                !Encyclopedia.Lookup.ContainsKey(Fq20Airframe.Key) || !Encyclopedia.WeaponLookup.ContainsKey(Fs20AugerMount.Key) ||
+                !Encyclopedia.Lookup.ContainsKey(AnBay.Key) || !Encyclopedia.WeaponLookup.ContainsKey(AnBay.Tactical) || !Encyclopedia.WeaponLookup.ContainsKey(AnBay.Payload) || !Encyclopedia.Lookup.ContainsKey(Fq20Airframe.Key) || !Encyclopedia.WeaponLookup.ContainsKey(Fs20AugerMount.Key) ||
                 !Encyclopedia.WeaponLookup.ContainsKey(global::Vortex.Buddy.BuddyPlugin.Key))
                 throw new InvalidOperationException("FS-20 aircraft and weapon definitions are not ready.");
             var text = new StringBuilder("FS20/network/").Append(Fs20NetworkPolicy.Protocol).Append('/')

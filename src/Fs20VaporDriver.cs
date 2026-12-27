@@ -49,7 +49,7 @@ namespace JpT.NuclearOption.VortexConventional
         internal static string TemplateKey(string key)
         {
             if((key==Fs20AHSAirframe.Key || key==Fs20CHSAirframe.Key) && Fs20TVapor.HasTemplate(key))return key;
-            if(key==Fs20AirframeA.Key || key==Fs20AHSAirframe.Key || key==Fq20Airframe.Key)return Fs20AirframeA.Key;
+            if(key==Fs20AirframeA.Key || key==Fs20AHSAirframe.Key || key==Fq20Airframe.Key || key==AnBay.Key)return Fs20AirframeA.Key;
             if(key==CKey || key==Fs20CHSAirframe.Key)return CKey;
             if(key==Fs20TAirframe.Key || key==Fs20NAAirframe.Key || key==Fs20EPlugin.ExKey)return key;
             return key!=null && Fs20EPlugin.IsEFamily(key) ? Fs20EPlugin.Key : null;

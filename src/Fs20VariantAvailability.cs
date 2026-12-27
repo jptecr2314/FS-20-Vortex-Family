@@ -16,8 +16,8 @@ namespace JpT.NuclearOption.VortexConventional
         private static ushort localMask = Fs20VariantPolicy.All;
         internal static ushort LocalMask => localMask;
         internal static ushort EffectiveMask => Fs20Multiplayer.VariantMask;
-        internal static bool Enabled(AircraftDefinition definition) => Fs20VariantPolicy.Enabled(EffectiveMask, definition == null ? null : definition.jsonKey);
-        internal static bool Selectable(AircraftDefinition definition, Player player) => Enabled(definition) || Owns(player, definition);
+        internal static bool Enabled(AircraftDefinition definition) => AnBay.Available(definition) && Fs20VariantPolicy.Enabled(EffectiveMask, definition == null ? null : definition.jsonKey);
+        internal static bool Selectable(AircraftDefinition definition, Player player) => Enabled(definition) || (AnBay.Available(definition) && Owns(player, definition));
         private static bool Owns(Player player, AircraftDefinition definition) => player != null && definition != null && player.OwnsAirframe(definition, true);
 
         internal static void Configure(ConfigFile config, Action refresh)

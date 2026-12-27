@@ -1,8 +1,8 @@
-# FS-20 Vortex Family 0.8.1
+# FS-20 Vortex Family 0.8.2
 
 **By Jp.T** · Nuclear Option 0.35.4
 
-Select **FS-20** at a compatible base to choose from eleven aircraft, including the original FS-20B. Fly a two-seat strike mission, set up an escort jammer, refuel another aircraft or send a Pathfinder ahead to scout an area.
+Select **FS-20** at a compatible base to choose from up to twelve aircraft, including the original FS-20B. Fly a two-seat strike mission, set up an escort jammer, refuel another aircraft or send a Pathfinder ahead to scout an area.
 
 ## Install or update
 
@@ -31,6 +31,29 @@ The separate source archive is for developers. To verify a ZIP before extracting
 | E/F-20G | Escort jamming, wingtip ECM and optional external tanks |
 | FS-20T | VTOL delta wing with articulated slats |
 | FS-20NA | Night attack with dedicated sensors |
+| FQ-20AN | Uncrewed Vortex with an escalation-dependent Strategic bay |
+
+## FQ-20AN
+
+The FQ-20AN is a separate uncrewed Vortex with a single **Strategic bay** in place of the two internal weapon bays. The standard FQ-20A keeps its existing role and AI handover.
+
+The AN appears in the mission selector only when nuclear authorization reaches one of these two levels. Rank, faction and stockpile rules still apply.
+
+| Mission level | Bay selection | Payload | Uses shown |
+| --- | --- | --- | --- |
+| Tactical Nuclear | **10kt Ogive** | One GPO-10N | 1 |
+| Strategic Nuclear | **500 Kt Ogive** | Two 250 kt GPO-Ns, triggered together | 1 |
+
+The strategic pair draws two stores from the stockpile. The HUD, weapon list and MFD count it as **one activation**. An empty bay cannot produce a nuclear blast.
+
+## Countdown and camera
+
+- Select the loaded bay and press **Fire** to start a five-second countdown. The timer appears in the cockpit weapon readout. Destruction of a loaded drone also starts the countdown, even with another weapon selected.
+- **Eject** (default **J**) while you still have control to cancel the countdown and destroy the AN conventionally. No AI pilot takes over.
+- The remote link disconnects just before detonation. The camera pulls back to frame the blast, with distinct flash, fireball and cloud effects for each yield.
+- The map opens five seconds after the blast. Open it manually to skip the external view.
+
+The radiation badge is drawn separately beside the aircraft name so it fits the selector tile and does not depend on the font supporting the symbol.
 
 ## SR-116 Pathfinder
 

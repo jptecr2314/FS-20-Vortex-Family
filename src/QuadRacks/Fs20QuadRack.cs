@@ -18,7 +18,7 @@ namespace JpT.NuclearOption.VortexConventional
         private static readonly string[] AircraftKeys =
         {
             "SmallFighter1", "JP_FS20_A", "JP_FS20_AHS", "JP_FS20_CTOL", "JP_FS20_CHS",
-            "JP_FS20_T", "JP_FS20_NA", "JP_FS20_E", "JP_FS20_EX", "JP_EF20_G", "JP_FQ20_A"
+            "JP_FS20_T", "JP_FS20_NA", "JP_FS20_E", "JP_FS20_EX", "JP_EF20_G", "JP_FQ20_A", "JP_FQ20_AN"
         };
         private static readonly string[] PayloadKeys = { "AAM2", "AAM1", "AAM4", Aam98iPlugin.Key };
         private static readonly string[] Supports = { "Central adapter", "Inboard rail support", "Outboard rail support" };

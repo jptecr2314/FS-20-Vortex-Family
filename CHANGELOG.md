@@ -1,5 +1,12 @@
 # FS-20 Vortex Family
 
+## 0.8.2
+
+- Added the FQ-20AN as a separate variant with Tactical Nuclear and Strategic Nuclear availability.
+- Added a 10 kt GPO-10N and a 500 kt package that shows a single use across the HUD, MFD and weapon list.
+- Added the cockpit countdown, conventional self-destruct on ejection, external camera and yield-specific effects.
+- Gave the aircraft its own radiation badge on the selector tile and title.
+
 ## 0.8.1
 
 - Included SR-116 Pathfinder 0.5.4 on compatible ARAD stations for single player.

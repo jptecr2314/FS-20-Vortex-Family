@@ -28,6 +28,7 @@ namespace JpT.NuclearOption.VortexConventional
         private bool createdTooltipCanvas, tooltipRaised, oldOverride;
         private int oldOrder, oldLayer;
         private float refreshAt;
+        private int anLevel;
         private List<AircraftSelectionButton> sourceButtons;
         private HoverText sourceHover;
         private static readonly System.Reflection.FieldInfo Label = Fs20Tuning.Field(typeof(AircraftSelectionButton), "label");
@@ -49,6 +50,7 @@ namespace JpT.NuclearOption.VortexConventional
             foreach (var model in buttons)
                 if (model != null && ((backend != null && model.transform.IsChildOf(backend.transform)) || (popup != null && model.transform.IsChildOf(popup))))
                     model.transform.SetParent(menu.buttonsContainer, false);
+            anLevel=AnBay.Level;
             sourceButtons=buttons;sourceHover=hover;inventory=menu;player=localPlayer;
             models.Clear();
             rows.Clear();
@@ -64,7 +66,7 @@ namespace JpT.NuclearOption.VortexConventional
                 "JP_FS20_A", "JP_FS20_AHS", "SmallFighter1",
                 "JP_FS20_CTOL", "JP_FS20_CHS", "JP_FS20_T",
                 "JP_FS20_NA", Fs20EPlugin.Key, Fs20EPlugin.ExKey,
-                Fs20EEscort.Ef20gTanks.AircraftKey, Fq20Airframe.Key
+                Fs20EEscort.Ef20gTanks.AircraftKey, Fq20Airframe.Key, AnBay.Key
             })
             {
                 var model = buttons.FirstOrDefault(b => b.definition?.jsonKey == key);
@@ -83,6 +85,7 @@ namespace JpT.NuclearOption.VortexConventional
             inventory = menu;
             player = localPlayer;
             selection = (AircraftSelectionMenu)Selection.GetValue(menu);
+            if(selection) AnBadge.BindTitle((TMPro.TMP_Text)Fs20Tuning.Field(typeof(AircraftSelectionMenu),"aircraftName").GetValue(selection));
             // Detach reused buttons before deferred destruction of their old container.
             foreach (var model in models)
                 if ((backend != null && model.transform.IsChildOf(backend.transform)) || (popup != null && model.transform.IsChildOf(popup)))
@@ -145,6 +148,8 @@ namespace JpT.NuclearOption.VortexConventional
                 var view = model == family ? Instantiate(model, panel, false) : model;
                 view.transform.SetParent(panel, false);
                 view.Initialize(menu, player, hover);
+                if(view.definition?.jsonKey==AnBay.Key)
+                    AnBadge.BindTile((Text)Label.GetValue(view),(RectTransform)view.transform);
                 var button = view.GetComponent<Button>();
                 button.onClick = new Button.ButtonClickedEvent();
                 var captured = model;
@@ -257,6 +262,14 @@ namespace JpT.NuclearOption.VortexConventional
 
         private void Update()
         {
+            if (inventory && selection && family && player && sourceButtons!=null && anLevel!=AnBay.Level)
+            {
+                bool wasOpen=expanded;
+                bool onAn=selection.GetSelectedType()?.jsonKey==AnBay.Key;
+                Rebuild(inventory,sourceButtons,player,sourceHover);
+                if(onAn)selection.SetSelectedType(anLevel>0 ? selection.GetSelectedType() : family.definition);
+                if(wasOpen)Open();
+            }
             if (!expanded)
                 return;
             if (inventory == null || family == null || !family.gameObject.activeInHierarchy)

@@ -26,6 +26,7 @@ internal static class Fs20Startup
             case "JP_FS20_CHS": return "FS-20CHS / CARRIER HS";
             case "JP_FS20_T": return "FS-20T / VTOL";
             case "JP_FS20_NA": return "FS-20NA / NIGHT ATTACK";
+            case "JP_FQ20_AN": return "FQ-20AN / UAS";
             case "JP_FQ20_A": return "FQ-20A / UAS";
             case Fs20EPlugin.Key: return "FS-20E / STRIKE";
             case Fs20EPlugin.ExKey: return "FS-20EX / SPLIT";

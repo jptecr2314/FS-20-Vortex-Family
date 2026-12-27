@@ -97,7 +97,7 @@ namespace JpT.NuclearOption.VortexConventional
         {
             if (!a || !a.definition) return false;
             string key = a.definition.jsonKey;
-            return (key == "JP_FS20_A" || key == "JP_FS20_AHS" || key == Fq20Airframe.Key) || (key == "JP_FS20_CTOL" || key == "JP_FS20_CHS") || key == "JP_FS20_T" || key == "JP_FS20_NA" || Fs20EPlugin.IsEFamily(key);
+            return (key == "JP_FS20_A" || key == "JP_FS20_AHS" || key == Fq20Airframe.Key || key == AnBay.Key) || (key == "JP_FS20_CTOL" || key == "JP_FS20_CHS") || key == "JP_FS20_T" || key == "JP_FS20_NA" || Fs20EPlugin.IsEFamily(key);
         }
         [HarmonyPatch(typeof(PylonIndicator), "Start", new Type[0])]
         internal static class Initialize
@@ -168,6 +168,13 @@ namespace JpT.NuclearOption.VortexConventional
                 .OrderByDescending(p => local.transform.InverseTransformPoint(p.Value.transform.position).x > 0f)
                 .ThenBy(p => Mathf.Abs(local.transform.InverseTransformPoint(p.Value.transform.position).x))
                 .ThenBy(p => p.Value.HardpointIndex).ToList();
+            bool strategic = local.definition.jsonKey == AnBay.Key;
+            if(strategic)
+            {
+                var center = stores.Single(s=>s.Key=="Strategic bay");
+                stores.Remove(center);
+                stores.Insert(0,center);
+            }
             var fullBay = fs20E ? stores.FirstOrDefault(p => p.Key == "Full internal bay") : default;
             if (fullBay.Value != null)
             {
@@ -199,9 +206,11 @@ namespace JpT.NuclearOption.VortexConventional
                     var rect = (RectTransform)cards[i];
                     rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, .5f);
                     rect.localScale = Vector3.one; rect.localRotation = Quaternion.identity;
-                    rect.sizeDelta = new Vector2(width, height);
-                    rect.anchoredPosition = new Vector2((i % columns - (columns - 1) * .5f) * (width + spacing),
-                        (i < columns ? 1 : -1) * (height + spacing) * .5f);
+                    bool combined = strategic && i==0;
+                    int cell = strategic && i>=columns ? i+1 : i;
+                    rect.sizeDelta = new Vector2(width, combined ? lower.rect.height : height);
+                    rect.anchoredPosition = new Vector2((cell % columns - (columns - 1) * .5f) * (width + spacing),
+                        (combined ? 0 : i < columns ? 1 : -1) * (height + spacing) * .5f);
                     foreach (var text in rect.GetComponentsInChildren<TextMeshProUGUI>(true))
                     {
                         // Keep the donor's 40 pt font, face, material and weight. Only
@@ -226,7 +235,7 @@ namespace JpT.NuclearOption.VortexConventional
                 ((RectTransform)marker).anchoredPosition = front != null
                     ? front.Position(profile.rect, p)
                     : new Vector2(x, y / ratio);
-                Bind(cards[i], marker, pair.Value, Label(pair.Key, p.x), false, fs20E && bay ? Math.Sign(p.x) : 0);
+                Bind(cards[i], marker, pair.Value, pair.Key=="Strategic bay" ? "BAY" : Label(pair.Key, p.x), false, fs20E && bay ? Math.Sign(p.x) : 0);
             }
             var cannon = points.Values.FirstOrDefault(p => p.Key == "Internal Cannon");
             if (cannon.Value != null)
@@ -353,6 +362,8 @@ namespace JpT.NuclearOption.VortexConventional
                 string status = Status(detached, loaded, ammo, safe);
                 Color color = detached || (loaded && ammo == 0) ? colors.Alert : !loaded || safe ? Color.gray : colors.AllClear;
                 string statusText = !entry.Gun && (status == "ARMED" || status == "SAFE") ? ammo + " " + status : status;
+                if (loaded && (name=="500KT" || name=="10KT") && aircraft.TryGetComponent<AnBay>(out var an))
+                    statusText = an.CardText(safe);
                 if (fs20E && !entry.Gun && status == "EMPTY")
                     statusText = "";
                 if (entry.Weapon)

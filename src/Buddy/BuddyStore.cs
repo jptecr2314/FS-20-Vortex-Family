@@ -14,7 +14,7 @@ namespace Vortex.Buddy
         public const string Key = "JP_FS20_BUDDY_PAIR";
         internal static readonly HashSet<string> Family = new HashSet<string> {
             "SmallFighter1", "JP_FS20_A", "JP_FS20_AHS", "JP_FS20_CTOL", "JP_FS20_CHS",
-            "JP_FS20_T", "JP_FS20_NA", "JP_FS20_E", "JP_FS20_EX", "JP_EF20_G", "JP_FQ20_A"
+            "JP_FS20_T", "JP_FS20_NA", "JP_FS20_E", "JP_FS20_EX", "JP_EF20_G", "JP_FQ20_A", "JP_FQ20_AN"
         };
 
         internal static void Install(Harmony h,BepInEx.Configuration.ConfigFile cfg)

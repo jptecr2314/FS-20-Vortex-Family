@@ -47,6 +47,10 @@ namespace JpT.NuclearOption.VortexConventional
         private static ConfigEntry<bool> enabled;
         private static ConfigEntry<bool> localStock;
         private static ConfigEntry<Fs20FlapMode> localFlaps;
+        internal static void NotifyAn(AnFrame frame) {
+            foreach(var peer in peers.Keys)
+                if(!peer.IsHost && peer.IsAuthenticated && Accepted(peer))peer.Send(frame,Channel.Reliable);
+        }
         private static readonly Dictionary<INetworkPlayer, Fs20NetworkPolicy.Peer> peers = new Dictionary<INetworkPlayer, Fs20NetworkPolicy.Peer>();
         private static readonly Fs20NetworkPolicy.ClientPolicy clientPolicy = new Fs20NetworkPolicy.ClientPolicy();
         private static MessageHandler serverHandler, clientHandler;

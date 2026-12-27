@@ -48,6 +48,7 @@ namespace JpT.NuclearOption.VortexConventional
             harmony.PatchAll(typeof(CockpitShake));
             harmony.PatchAll(typeof(CockpitInertia));
             Fq20Jamming.Install(harmony);
+            AnBay.BindHud(harmony);
         }
 
         private static float TargetRate(float native, Aircraft aircraft, ControlInputs inputs, ControlsFilter.FlyByWire fbw)
@@ -257,6 +258,11 @@ namespace JpT.NuclearOption.VortexConventional
                 // This is the server handler of the game's authority-required eject command.
                 if (!drone.IsServer || drone.disabled || !player || player.Aircraft != drone ||
                     drone.Owner != player.Owner) return false;
+                if (drone.TryGetComponent<AnBay>(out var an)) {
+                    an.OperatorExit();
+                    if (player.Aircraft == drone) player.RemoveAircraft(drone);
+                    return false;
+                }
                 if (TryHandOffToAi(drone, player)) return false;
 
                 if (CanRecoverOnGround(drone))
