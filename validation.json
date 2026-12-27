@@ -1,10 +1,10 @@
 {
-  "version": "0.8.2",
+  "version": "0.8.2.5",
   "package": "fs20vortexfamily",
-  "downloadUrl": "https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.8.2/FS-20-Vortex-Family.zip",
-  "archiveSha256": "a4b7ee079e44cf67c0b08d2201a05cb30af28126128878f147567ed05e92abda",
+  "downloadUrl": "https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.8.2.5/FS-20-Vortex-Family.zip",
+  "archiveSha256": "9a66d15df147794e6ad6b97177218ebb992615c49ea249520553bfc2d897e92f",
   "artifacts": {
-    "BepInEx/plugins/VortexConventional/VortexConventional.dll": "8dc828e175e88a24298b239588a1012563b44a39c90744d0a01c46ebccfa45c5",
+    "BepInEx/plugins/VortexConventional/VortexConventional.dll": "f81df197f29f30d8c2f8940a725c9645a163dc51fe85b746e20540361a45c66a",
     "BepInEx/plugins/VortexConventional/BuiltinPaints/fs20-a.air-superiority.bundle": "718b5092403cbbd9bff8e075cce0dfb93df5c797aab0aa942dcfce47d2203b98",
     "BepInEx/plugins/VortexConventional/BuiltinPaints/fs20-a.desert.bundle": "9666ddaf4201c39241b0fbd715678af7bc5b857ec7466fca697f606b67e6c507",
     "BepInEx/plugins/VortexConventional/BuiltinPaints/fs20-a.lowvis.bundle": "f276afbad606068c05ee1480588cb6b4249922c8ee78ea3b0e1c67724433eba0",
@@ -22,9 +22,10 @@
     "BepInEx/plugins/VortexConventional/Pathfinder/StagedReconPrototype.dll": "e90264bf2dd380156921a7e06b5a6b9d7270c4a86d72791fd52e7cca3ba7264e"
   },
   "checks": [
-    "Build against Nuclear Option 0.35.4 (27635720)",
-    "Only FQ-20AN added to the 0.8.1 roster, all 4096 policy subsets checked",
-    "Offline package layout, plugin identity, dependencies and artifact hashes"
+    "Nuclear Option 0.35.4 (27635720)",
+    "Release ZIP layout and embedded resources compared with 0.8.2",
+    "917 references resolved and 42 embedded resources unchanged",
+    "Private dedicated server and Steam client on one PC with Blueprinter 2.2.2, KR-67 0.1.15, Mercator 0.1.5.2 and a client-only HUD probe"
   ],
-  "multiplayer": "Unverified"
+  "multiplayer": "Two successful joins including disconnect and reconnect, matching catalog signatures and replicated FS-20NA. Separate PCs and full modpacks unverified."
 }

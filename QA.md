@@ -1,8 +1,14 @@
-# Compatibility and checks for 0.8.2
+# Compatibility and checks for 0.8.2.5
+
+The 0.8.2 failure was reproduced with identical installations on a private dedicated server and local Steam client. The server checked the catalog before the SR-116 added its mounts. A later scan matched the client exactly.
+
+The local fix passed initial connection, mission entry, FS-20NA replication, disconnect and reconnect on Nuclear Option 0.35.4 with Blueprinter 2.2.2. This included a second run with KR-67 Ifrit Family 0.1.15, Mercator Family 0.1.5.2 and a client-only HUD probe. Different binaries were still rejected. These checks were on one computer. They do not cover two separate PCs or every mod combination.
+
+## Previous checks for 0.8.2
 
 The aircraft list preserves all eleven entries from 0.8.1 in their previous mask positions and appends FQ-20AN. The offline variant policy test exercised all 4,096 subsets and 16,777,216 acknowledgement pairs. This checks policy and serialization only.
 
-Earlier FQ-20AN mission tests on Nuclear Option 0.35.4 covered escalation changes, activation, loss of the drone, conventional ejection and the transition from remote control to external camera and map. The later badge, visual effects and combined count still need an in-game check. The final package has not been flown or tested in multiplayer.
+Earlier FQ-20AN mission tests on Nuclear Option 0.35.4 covered escalation changes, activation, loss of the drone, conventional ejection and the transition from remote control to external camera and map. The later badge, visual effects and combined count still need an in-game check. The original 0.8.2 release did not receive flight or multiplayer testing before publication.
 
 ## Previous Pathfinder checks from 0.8.1
 

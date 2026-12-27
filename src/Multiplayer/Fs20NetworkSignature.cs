@@ -23,6 +23,17 @@ namespace JpT.NuclearOption.VortexConventional
                 !Encyclopedia.Lookup.ContainsKey(AnBay.Key) || !Encyclopedia.WeaponLookup.ContainsKey(AnBay.Tactical) || !Encyclopedia.WeaponLookup.ContainsKey(AnBay.Payload) || !Encyclopedia.Lookup.ContainsKey(Fq20Airframe.Key) || !Encyclopedia.WeaponLookup.ContainsKey(Fs20AugerMount.Key) ||
                 !Encyclopedia.WeaponLookup.ContainsKey(global::Vortex.Buddy.BuddyPlugin.Key))
                 throw new InvalidOperationException("FS-20 aircraft and weapon definitions are not ready.");
+            // The dedicated server can start between Blueprinter's load and the
+            // first periodic Pathfinder scan. Materialize the same mounts before
+            // reading any indices. This does not alter or skip signature checks.
+            if (Chainloader.PluginInfos.TryGetValue("jp.staged-recon.prototype", out var pathfinder)
+                && pathfinder.Instance != null && pathfinder.Instance.GetType().FullName == "JP.StagedRecon.Plugin")
+            {
+                var register = AccessTools.Method(pathfinder.Instance.GetType(), "RegisterLoadouts", new[] { typeof(Encyclopedia) });
+                if (register == null || !register.IsStatic || !Encyclopedia.Lookup.ContainsKey("JP_SR116_PATHFINDER"))
+                    throw new InvalidOperationException("SR-116 content is not ready. Check the Pathfinder folder and Blueprinter.");
+                register.Invoke(null, new object[] { encyclopedia });
+            }
             var text = new StringBuilder("FS20/network/").Append(Fs20NetworkPolicy.Protocol).Append('/')
                 .Append(VortexConventionalPlugin.ReleaseVersion).Append('\n');
             text.Append("paint-catalog:").Append(Fs20PreparedLiveries.Signature()).Append("\n");

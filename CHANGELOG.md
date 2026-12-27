@@ -1,5 +1,10 @@
 # FS-20 Vortex Family
 
+## 0.8.2.5
+
+- Fixed a multiplayer join failure when the server checked the weapon catalog before Pathfinder registered its loadout options.
+- Kept the existing checks for incompatible installations. Update the host and all clients together.
+
 ## 0.8.2
 
 - Added the FQ-20AN as a separate variant with Tactical Nuclear and Strategic Nuclear availability.

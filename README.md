@@ -1,4 +1,4 @@
-# FS-20 Vortex Family 0.8.2
+# FS-20 Vortex Family 0.8.2.5
 
 **By Jp.T** · Nuclear Option 0.35.4
 
@@ -71,7 +71,7 @@ The radiation badge is drawn separately beside the aircraft name so it fits the 
 
 The E, EX and G support a weapons systems officer. In single player, select **WSO** and press **Fly** for an AI pilot. Use **F9** for crew functions. Hold **Alt** to select a page on a lower display.
 
-Multiplayer is experimental. Use the same family package, game build, Blueprinter version and shared aircraft and weapon content on the host and clients. Leave Pathfinder unequipped in network sessions. This release was checked offline only.
+Multiplayer is experimental. Use the same family package, game build, Blueprinter version and shared aircraft and weapon content on the host and clients. Leave Pathfinder unequipped in network sessions. Update all participants together. Wait for the mods to load before starting a session.
 
 ## Credits
 
