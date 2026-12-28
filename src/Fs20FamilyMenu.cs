@@ -377,6 +377,7 @@ namespace JpT.NuclearOption.VortexConventional
         [HarmonyPatch(typeof(AircraftInventoryMenu), "Initialize")]
         internal static class InitializePatch
         {
+            [HarmonyPriority(Priority.Last)]
             private static void Postfix(AircraftInventoryMenu __instance, List<AircraftSelectionButton> ___listAircraftButtons, Player ___localPlayer, HoverText ___hoverText, AircraftDefinition ___selectedType)
             {
                 var group = __instance.GetComponent<Fs20FamilyMenu>() ?? __instance.gameObject.AddComponent<Fs20FamilyMenu>();
@@ -388,6 +389,7 @@ namespace JpT.NuclearOption.VortexConventional
         [HarmonyPatch(typeof(AircraftInventoryMenu), "Refresh")]
         internal static class RefreshPatch
         {
+            [HarmonyPriority(Priority.Last)]
             private static void Postfix(AircraftInventoryMenu __instance, AircraftDefinition ___selectedType)
             {
                 __instance.GetComponent<Fs20FamilyMenu>()?.Refresh(___selectedType);

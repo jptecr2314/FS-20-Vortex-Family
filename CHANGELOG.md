@@ -1,5 +1,9 @@
 # FS-20 Vortex Family
 
+## 0.8.2.7
+
+- Run FS-20 grouping at Harmony Priority.Last when the hangar inventory opens or refreshes. This improves compatibility with other inventory patches.
+
 ## 0.8.2.6
 
 - Fixed a lost camera and unresponsive map after returning the FQ-20A to inventory. The next sortie can use the cockpit again.

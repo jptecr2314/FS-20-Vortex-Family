@@ -1,3 +1,7 @@
+# Hangar compatibility in 0.8.2.7
+
+The inventory patches now use Priority.Last. Other plugins can still modify the grid after grouping. See the release page for the tested combination.
+
 # FQ-20A recovery checks for 0.8.2.6
 
 On 0.35.4, returning the FQ-20A could leave the cockpit camera attached to the removed airframe. The offline regression used a positive sortie score in a hangar and checked the bonus, inventory, map, camera and next spawn. See the GitHub release for the multiplayer test scope.

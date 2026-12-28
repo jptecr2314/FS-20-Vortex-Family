@@ -1,4 +1,4 @@
-# FS-20 Vortex Family 0.8.2.6
+# FS-20 Vortex Family 0.8.2.7
 
 **By Jp.T** · Nuclear Option 0.35.4
 

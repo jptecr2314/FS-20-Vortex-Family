@@ -1,10 +1,10 @@
 {
-  "version": "0.8.2.6",
+  "version": "0.8.2.7",
   "package": "fs20vortexfamily",
-  "downloadUrl": "https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.8.2.6/FS-20-Vortex-Family.zip",
-  "archiveSha256": "37e8607edb45b82e935b0941acd218ae6bf54b51bc6201d8d1fb609b0314e38d",
+  "downloadUrl": "https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.8.2.7/FS-20-Vortex-Family.zip",
+  "archiveSha256": "de8580daff36ddc6e9ebf30b9d68a6328017996cc708a26adce4cc7a347a54de",
   "artifacts": {
-    "BepInEx/plugins/VortexConventional/VortexConventional.dll": "53d7e301e875fc502f93b5576541944b65aa54064186b965c29e77a9e4485b1c",
+    "BepInEx/plugins/VortexConventional/VortexConventional.dll": "9271bd22f535df4454efe613897f045a5807936734f07e465b780cbd2004fa7f",
     "BepInEx/plugins/VortexConventional/BuiltinPaints/fs20-a.air-superiority.bundle": "718b5092403cbbd9bff8e075cce0dfb93df5c797aab0aa942dcfce47d2203b98",
     "BepInEx/plugins/VortexConventional/BuiltinPaints/fs20-a.desert.bundle": "9666ddaf4201c39241b0fbd715678af7bc5b857ec7466fca697f606b67e6c507",
     "BepInEx/plugins/VortexConventional/BuiltinPaints/fs20-a.lowvis.bundle": "f276afbad606068c05ee1480588cb6b4249922c8ee78ea3b0e1c67724433eba0",
@@ -23,7 +23,8 @@
   },
   "checks": [
     "Nuclear Option 0.35.4 (27635720)",
-    "Release ZIP layout and embedded resources compared with 0.8.2.5"
+    "Release ZIP layout and embedded resources compared with 0.8.2.6",
+    "Free Flight - Heartland, offline: Priority.Last on Initialize and Refresh. FS-20 (12), KR-67 (9) and C-75 (7) menus opened and closed."
   ],
-  "multiplayer": "Private dedicated server and Steam client on one PC, Blueprinter 2.2.2. Two FQ-20A returns, one bonus each, automatic map opening, map close and reopen, FS-20B spawn, disconnect and reconnect. Ground test with seeded scores. Separate PCs and full combat sorties unverified."
+  "multiplayer": "Not retested for 0.8.2.7. Use matching versions on server and clients."
 }
