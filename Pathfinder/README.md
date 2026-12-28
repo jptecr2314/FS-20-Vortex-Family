@@ -1,6 +1,6 @@
 # SR-116 Pathfinder 0.5.4
 
-**By Jp.T** · Included in FS-20 Vortex Family 0.8.2.5
+**By Jp.T** · Included in FS-20 Vortex Family 0.8.2.6
 
 Use Pathfinder in **single player**. Disable its standalone package and keep the content bundle alongside StagedReconPrototype.dll.
 

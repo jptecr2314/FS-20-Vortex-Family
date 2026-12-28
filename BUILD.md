@@ -1,4 +1,4 @@
-# Building FS-20 Vortex Family 0.8.2.5
+# Building FS-20 Vortex Family 0.8.2.6
 
 Use Windows, PowerShell 7, .NET Framework 4.8, a licensed Nuclear Option 0.35.4 installation and BepInEx 5.4.23.6. Install Blueprinter 2.2.0 or later for gameplay. The game and loader assemblies are supplied by your own installation.
 

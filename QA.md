@@ -1,3 +1,7 @@
+# FQ-20A recovery checks for 0.8.2.6
+
+On 0.35.4, returning the FQ-20A could leave the cockpit camera attached to the removed airframe. The offline regression used a positive sortie score in a hangar and checked the bonus, inventory, map, camera and next spawn. See the GitHub release for the multiplayer test scope.
+
 # Compatibility and checks for 0.8.2.5
 
 The 0.8.2 failure was reproduced with identical installations on a private dedicated server and local Steam client. The server checked the catalog before the SR-116 added its mounts. A later scan matched the client exactly.

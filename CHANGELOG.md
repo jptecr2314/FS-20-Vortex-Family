@@ -1,5 +1,9 @@
 # FS-20 Vortex Family
 
+## 0.8.2.6
+
+- Fixed a lost camera and unresponsive map after returning the FQ-20A to inventory. The next sortie can use the cockpit again.
+
 ## 0.8.2.5
 
 - Fixed a multiplayer join failure when the server checked the weapon catalog before Pathfinder registered its loadout options.

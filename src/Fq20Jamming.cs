@@ -137,7 +137,15 @@ namespace JpT.NuclearOption.VortexConventional
             }
             if (aircraft.TryGetComponent<AnBay>(out var an))
                 an.ExitView(player,CameraStateManager.i);
-            else player.ShowMap(0f);
+            else
+            {
+                // Remote release skips the normal ejection camera transition.
+                // Leave the drone's cockpit before despawn, without stealing another view.
+                var view = CameraStateManager.i;
+                if (view && ViewedUnit(view) == aircraft)
+                    view.SetFollowingUnit(null);
+                player.ShowMap(0f);
+            }
             return true;
         }
 
