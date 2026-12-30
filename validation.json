@@ -1,10 +1,10 @@
 {
-  "version": "0.8.2.7",
+  "version": "0.8.2.9",
   "package": "fs20vortexfamily",
-  "downloadUrl": "https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.8.2.7/FS-20-Vortex-Family.zip",
-  "archiveSha256": "de8580daff36ddc6e9ebf30b9d68a6328017996cc708a26adce4cc7a347a54de",
+  "downloadUrl": "https://github.com/jptecr2314/FS-20-Vortex-Family/releases/download/fs20-v0.8.2.9/FS-20-Vortex-Family.zip",
+  "archiveSha256": "0edaf094c71703fc901415d128daf9f08c71e349d8b8c50509bb97ab5156fbb0",
   "artifacts": {
-    "BepInEx/plugins/VortexConventional/VortexConventional.dll": "9271bd22f535df4454efe613897f045a5807936734f07e465b780cbd2004fa7f",
+    "BepInEx/plugins/VortexConventional/VortexConventional.dll": "37d3d00af74758da1a12fd0a2f478e0c49b348136b20a60f8b80f658dc9c8072",
     "BepInEx/plugins/VortexConventional/BuiltinPaints/fs20-a.air-superiority.bundle": "718b5092403cbbd9bff8e075cce0dfb93df5c797aab0aa942dcfce47d2203b98",
     "BepInEx/plugins/VortexConventional/BuiltinPaints/fs20-a.desert.bundle": "9666ddaf4201c39241b0fbd715678af7bc5b857ec7466fca697f606b67e6c507",
     "BepInEx/plugins/VortexConventional/BuiltinPaints/fs20-a.lowvis.bundle": "f276afbad606068c05ee1480588cb6b4249922c8ee78ea3b0e1c67724433eba0",
@@ -23,8 +23,9 @@
   },
   "checks": [
     "Nuclear Option 0.35.4 (27635720)",
-    "Release ZIP layout and embedded resources compared with 0.8.2.6",
-    "Free Flight - Heartland, offline: Priority.Last on Initialize and Refresh. FS-20 (12), KR-67 (9) and C-75 (7) menus opened and closed."
+    "Release ZIP layout and embedded resources compared with 0.8.2.7",
+    "Private Free Flight, Heartland. Two plugin orders with KR-67 0.1.16 and Mercator 0.1.5.5. All 12 Vortex choices recovered after partial and whole catalog delays. Night Attack selection verified.",
+    "BepInEx 5.4.23.6 and Blueprinter 2.2.2. Local dedicated server and clients. E, EX and G, one crew at a time, 240 ms simulated round-trip delay. Rear station selection, simulated ammo change, radar fault and repair, map and route, seat replacement and personal rewards."
   ],
-  "multiplayer": "Not retested for 0.8.2.7. Use matching versions on server and clients."
+  "multiplayer": "Experimental. Loopback only. Damage shares and ammunition changes injected for testing. No public server, two-PC test or live weapon launch. Use matching versions on server and clients."
 }

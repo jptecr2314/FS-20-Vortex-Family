@@ -1,27 +1,45 @@
+using System.Collections.Generic;
+using HarmonyLib;
+using NuclearOption.PhysicalHUD;
+using TMPro;
+using NuclearOption.UIStyleSystem;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Vortex.StrikeCrew
 {
+    [DefaultExecutionOrder(1400)]
     internal sealed class Fs20WsoHmd : MonoBehaviour
     {
-        private const float Knots = 1.9438445f;
-        private const float Feet = 3.28084f;
-        private static readonly Color Primary = new Color32(171, 245, 172, 255);
-        private static readonly Color Data = new Color32(146, 213, 151, 255);
-        private static readonly Color Alert = new Color32(255, 203, 111, 255);
-        private static readonly Color Shadow = new Color32(7, 17, 14, 225);
+        private const float Knots = 1.9438445f, Feet = 3.28084f;
         private Aircraft aircraft;
-        private Camera worldView;
-        private Camera cockpitView;
+        private Camera worldView, cockpitView, maskedCamera;
         private MeshFilter panel;
-        private GUIStyle left, center, right;
-        private readonly GUIContent labelContent = new GUIContent();
+        private int savedMask;
+        private PhysicalHUDRoot root;
+        private GameObject instruments;
+        private readonly List<PhysicalHUDApp> physicalApps = new List<PhysicalHUDApp>();
+        private readonly List<HUDApp> flatApps = new List<HUDApp>();
+        private readonly TMP_Text[] cues = new TMP_Text[10];
+        private bool physical, missileWarning, safeStore, ready;
+        private PhysicalBearing bearingApp;
+        private PhysicalWeaponIndicator weaponApp;
+        private WeaponStation displayedStation;
+        private HUDOptions markerOptions;
+        private WeaponStation markerStation;
+        private bool markerSafe;
+        private int displayedAmmo;
+        private bool refreshWeapon;
+        // The native Refresh() only checks station identity, safety and colors.
+        // A release or a remote ammo update may arrive after the station event.
+        private static readonly System.Action<PhysicalWeaponIndicator> RefreshWeaponReadout =
+            AccessTools.MethodDelegate<System.Action<PhysicalWeaponIndicator>>(
+                AccessTools.Method(typeof(PhysicalWeaponIndicator), "OnStationFired"));
+        private string targetIdentity, relative, fuel, maneuver, selected;
         private Unit target;
         private TrackingInfo track;
-        private float nextReadout, previousRange, previousTime, scale, opacity;
-        private Rect panelArea;
-        private string sensorStatus, store, storeStatus, countermeasures, flight, targetName, targetData;
-        private bool safeStore, missileWarning;
+        private float nextReadout, previousRange, previousTime;
+        private string sensorStatus, store, storeStatus, countermeasures, flight, targetData, targetBearing, mode;
 
         internal static Fs20WsoHmd Attach(CameraStateManager manager, Aircraft aircraft)
         {
@@ -38,45 +56,190 @@ namespace Vortex.StrikeCrew
             return hmd;
         }
 
+
+        private void RestoreOverlay()
+        {
+            if (maskedCamera && maskedCamera.cullingMask == 0) maskedCamera.cullingMask = savedMask;
+            maskedCamera = null;
+        }
+
+        private void Clear()
+        {
+            RestoreOverlay();
+            if (instruments)
+            {
+                instruments.SetActive(false);
+                Destroy(instruments);
+            }
+            instruments = null;
+            bearingApp = null;
+            weaponApp = null;
+            displayedStation = null;
+            physicalApps.Clear();
+            flatApps.Clear();
+            System.Array.Clear(cues, 0, cues.Length);
+            ready = false;
+        }
+
         internal void Release()
         {
             enabled = false;
+            Clear();
             Destroy(this);
+        }
+        private void OnDisable() => Clear();
+
+        // Use the Vortex's own instrument components. No pilot ownership, crew
+        // simulation or global HUD mode is changed by the rear seat.
+        private void Build(PhysicalHUDRoot current, bool use3D)
+        {
+            Clear();
+            physical = use3D;
+            root = current;
+            var parameters = ((AircraftDefinition)aircraft.definition).aircraftParameters;
+            instruments = new GameObject("FS-20 | WSO HUD", typeof(RectTransform));
+            instruments.SetActive(false);
+            TMP_Text sample = null;
+            if (physical)
+            {
+                instruments.transform.SetParent(root.HMDCenter, false);
+                foreach (var source in parameters.physicalHUDExtras.GetComponentsInChildren<PhysicalHUDApp>(true))
+                {
+                    if (!(source is PhysicalSpeedGauge || source is PhysicalAltitudeGauge ||
+                        source is PhysicalBearing || source is PhysicalWeaponIndicator ||
+                        source is PhysicalCounterMeasureIndicator || source is PhysicalClimbrateGauge)) continue;
+                    var app = Instantiate(source, instruments.transform, false);
+                    app.gameObject.SetActive(true);
+                    physicalApps.Add(app);
+                    if (app is PhysicalBearing bearing) bearingApp = bearing;
+                    if (app is PhysicalWeaponIndicator weapon) weaponApp = weapon;
+                    if (app is PhysicalSpeedGauge)
+                        sample = AccessTools.Field(typeof(PhysicalSpeedGauge), "airspeedDisplay").GetValue(app) as TMP_Text;
+                }
+            }
+            else
+            {
+                // Legacy HUDAppManager.Start reads CombatHUD.aircraft, which is
+                // intentionally null for an observer. Bind only our local widgets.
+                var canvas = instruments.AddComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                var sizing = instruments.AddComponent<CanvasScaler>();
+                sizing.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                sizing.referenceResolution = new Vector2(1920,1080);
+                sizing.matchWidthOrHeight = 1;
+                foreach (var source in parameters.HUDExtras.GetComponentsInChildren<HUDApp>(true))
+                {
+                    if (!(source is SpeedGauge || source is Altitude || source is Bearing || source is Climbrate)) continue;
+                    var app = Instantiate(source, instruments.transform, false);
+                    app.gameObject.SetActive(true);
+                    flatApps.Add(app);
+                    if (app is SpeedGauge)
+                        sample = AccessTools.Field(typeof(SpeedGauge), "airspeedDisplay").GetValue(app) as TMP_Text;
+                }
+            }
+            instruments.SetActive(true);
+            foreach (var app in physicalApps) app.Initialize(aircraft);
+            foreach (var app in flatApps) { app.Initialize(aircraft); app.RefreshSettings(); }
+            if (sample)
+            {
+                cues[0] = Readout(sample, -25f, 9f, TextAlignmentOptions.Left);
+                cues[1] = Readout(sample, -25f, 6.3f, TextAlignmentOptions.Left);
+                cues[2] = Readout(sample, 0f, 18.5f, TextAlignmentOptions.Center);
+                cues[3] = Readout(sample, 0f, 13f, TextAlignmentOptions.Center);
+                cues[4] = Readout(sample, 19f, 9f, TextAlignmentOptions.Left);
+                cues[5] = Readout(sample, 19f, 6.3f, TextAlignmentOptions.Left);
+                cues[6] = Readout(sample, -25f, 16.4f, TextAlignmentOptions.Left);
+                cues[7] = Readout(sample, -25f, 13.7f, TextAlignmentOptions.Left);
+                cues[8] = Readout(sample, 19f, 16.4f, TextAlignmentOptions.Left);
+                cues[9] = Readout(sample, 19f, 13.7f, TextAlignmentOptions.Left);
+            }
+            ready = true;
+        }
+
+        private TMP_Text Readout(TMP_Text sample, float x, float y, TextAlignmentOptions align)
+        {
+            var obj = new GameObject("WSO readout", typeof(RectTransform));
+            obj.layer = sample.gameObject.layer;
+            obj.transform.SetParent(instruments.transform, false);
+            TMP_Text label = physical ? (TMP_Text)obj.AddComponent<TextMeshPro>() : obj.AddComponent<TextMeshProUGUI>();
+            var rect = label.rectTransform;
+            rect.pivot = new Vector2(align == TextAlignmentOptions.Left ? 0f : align == TextAlignmentOptions.Right ? 1f : .5f,.5f);
+            rect.localPosition = new Vector3(x,y,0) * (physical ? 1f : 15f);
+            rect.sizeDelta = new Vector2(16f, 3f) * (physical ? 1f : 15f);
+            label.font = sample.font;
+            label.fontSharedMaterial = sample.fontSharedMaterial;
+            label.alignment = align;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.overflowMode = TextOverflowModes.Overflow;
+            label.fontSize = sample.fontSize * .83f;
+            label.color = sample.color;
+            label.richText = false;
+            label.raycastTarget = false;
+            return label;
+        }
+
+        // The rear seat does not own CombatHUD. Mirror the pilot's station
+        // and safety events without changing pilot authority or reapplying
+        // the preset on ammo changes, which would reset manual HUD filters.
+        private void SyncMarkerProfile(WeaponStation station, bool safe)
+        {
+            var options = HUDOptions.i;
+            if (!options || options.listModes == null || options.listModes.Count <= (int)HUDOptions.HUDMode.LOG)
+                return;
+            if (options == markerOptions && station == markerStation && safe == markerSafe) return;
+            options.AutomaticToggle(station, safe);
+            markerOptions = options;
+            markerStation = station;
+            markerSafe = safe;
         }
 
         private void Update()
         {
-            if (!aircraft || !Fs20WsoView.IsActive || Time.unscaledTime < nextReadout) return;
+            if (!aircraft || !Fs20WsoView.IsActive) return;
+            var weapons = aircraft.weaponManager;
+            var station = weapons ? weapons.currentWeaponStation : null;
+            if (station != null && !station.WeaponInfo) station = null;
+            if (station != displayedStation || (station != null && station.Ammo != displayedAmmo))
+            {
+                displayedStation = station;
+                displayedAmmo = station?.Ammo ?? 0;
+                refreshWeapon = true;
+            }
+            else if (Time.unscaledTime < nextReadout) return;
             nextReadout = Time.unscaledTime + .2f;
 
             int tracks = 0;
             foreach (Unit contact in Fs20WsoControls.Targets(aircraft)) ++tracks;
-            string radar = !aircraft.radar ? "RDR N/A" : aircraft.radar.activated ? "RDR ON" : "RDR STBY";
+            string radar = "RDR " + Fs20WsoControls.RadarLabel(aircraft);
             sensorStatus = $"{radar}   TRK {tracks:00}";
-            bool flares = Fs20WsoControls.CanUseCountermeasure(aircraft, Fs20WsoAction.Flare);
+            var cm = aircraft.countermeasureManager;
+            string flares = cm != null && cm.TryGetFlareEjector(out var bank) && bank ? bank.GetAmmo().ToString() : "--";
             bool chaff = Fs20WsoControls.CanUseCountermeasure(aircraft, Fs20WsoAction.Chaff);
             bool jammer = Fs20WsoControls.CanUseCountermeasure(aircraft, Fs20WsoAction.JammerOn);
             string ecm = aircraft.GetECMIntensity() > .001f ? "ECM TX" : jammer ? "ECM STBY" : "ECM —";
-            countermeasures = $"FLR {(flares ? "AVL" : "—")}   CHF {(chaff ? "AVL" : "—")}   {ecm}";
+            countermeasures = $"[{Fs20WsoView.DefenseName}]  FLR {flares}   " + (chaff ? "CHF   " : "") + ecm;
 
             var warning = aircraft.GetMissileWarningSystem();
             missileWarning = warning && warning.IsWarning();
-            var weapons = aircraft.weaponManager;
-            var station = weapons ? weapons.currentWeaponStation : null;
-            if (Fs20WsoControls.CanSelectStation(station))
+            if (station != null)
             {
                 safeStore = station.SafetyIsOn(aircraft);
                 string shortName = station.WeaponInfo.shortName;
-                store = $"{Limit(shortName, 18)} ×{station.GetAmmoLoaded()}";
+                store = Limit(string.IsNullOrEmpty(shortName) ? station.WeaponInfo.weaponName : shortName, 17).ToUpperInvariant()
+                    + "  " + station.GetAmmoReadout();
+                mode = Fs20WsoControls.CanSelectStation(station) ? "WSO" : "PILOT";
                 storeStatus = safeStore ? "SAFE" : station.SalvoInProgress ? "RELEASING" :
                     station.Ready() ? "READY" : "NOT READY";
             }
             else
             {
-                store = null;
-                storeStatus = null;
+                store = "NO STATION";
+                mode = "SMS";
+                safeStore = true;
+                storeStatus = "SAFE";
             }
 
+            SyncMarkerProfile(station, safeStore);
             bool metric = PlayerSettings.unitSystem == PlayerSettings.UnitSystem.Metric;
             string speed = Number(aircraft.speed * (metric ? 3.6f : Knots)) + (metric ? " KM/H" : " KT");
             string altitude = Number(aircraft.radarAlt * (metric ? 1f : Feet)) + (metric ? " M" : " FT");
@@ -84,6 +247,15 @@ namespace Vortex.StrikeCrew
             var nativeTargets = weapons ? weapons.GetTargetList() : null;
             Unit assigned = nativeTargets != null && nativeTargets.Count != 0 ? nativeTargets[0] : station?.GetStationTarget();
             UpdateTrack(assigned, metric);
+            selected = "DES " + (nativeTargets?.Count ?? 0).ToString("00") +
+                (station != null ? "   STA " + station.Number.ToString("00") : "");
+            float kg = aircraft.GetFuelQuantity();
+            fuel = "FUEL " + Number(kg * (metric ? 1f : 2.2046226f)) + (metric ? " KG" : " LB");
+            float sound = LevelInfo.GetSpeedOfSound(aircraft.GlobalPosition().y);
+            float load = Vector3.Dot(aircraft.pilots[1].GetAccel() + Vector3.up, aircraft.transform.up);
+            maneuver = "M " + (sound > .001f ? Number(aircraft.speed / sound, "0.00") : "--")
+                + "   G " + Number(load, "0.0");
+
         }
 
         private void UpdateTrack(Unit assigned, bool metric)
@@ -98,13 +270,19 @@ namespace Vortex.StrikeCrew
             }
             if (track == null)
             {
-                targetName = null;
                 targetData = null;
                 return;
             }
 
-            targetName = target.definition ? Limit(target.definition.unitName, 20) : "SENSOR TRACK";
-            float range = (track.GetPosition() - aircraft.GlobalPosition()).magnitude;
+            var delta = track.GetPosition() - aircraft.GlobalPosition();
+            float range = delta.magnitude;
+            int brg = Mathf.RoundToInt(Mathf.Atan2(delta.x, delta.z) * Mathf.Rad2Deg + 360f) % 360;
+            targetBearing = $"BRG {brg:000}";
+            float offset = Mathf.DeltaAngle(aircraft.transform.eulerAngles.y, brg);
+            targetIdentity = target.definition ? Limit(target.definition.unitName, 18).ToUpperInvariant() : "TRACK";
+            relative = (Mathf.Abs(offset) < 1 ? "FWD" : (offset < 0 ? "L " : "R ") +
+                Mathf.RoundToInt(Mathf.Abs(offset)).ToString("000")) + "  " +
+                Number(delta.y * (metric ? 1f : Feet), "+0;-0;0") + (metric ? " M" : " FT");
             float now = Time.timeSinceLevelLoad;
             float elapsed = now - previousTime;
             string closure = previousTime >= 0f && elapsed > .05f
@@ -115,163 +293,74 @@ namespace Vortex.StrikeCrew
             previousTime = now;
         }
 
-        private void OnGUI()
+        private bool panelFocus;
+        private bool LookingAtDisplay()
         {
-            if (Event.current.type != EventType.Repaint || !aircraft || !worldView || !Fs20WsoView.IsActive ||
-                DynamicMap.mapMaximized || GameplayUI.GameIsPaused || sensorStatus == null) return;
-
-            float lookDown = -Vector3.Dot(worldView.transform.forward, aircraft.transform.up);
-            opacity = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.29f, .46f, lookDown));
-            if (opacity <= .01f) return;
-            scale = Mathf.Clamp(Mathf.Min(Screen.width / 1280f, Screen.height / 720f), .65f, 2f);
-            if (left == null)
-            {
-                left = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
-                center = new GUIStyle(left) { alignment = TextAnchor.MiddleCenter };
-                right = new GUIStyle(left) { alignment = TextAnchor.MiddleRight };
-            }
-
-            var originalColor = GUI.color;
-            int originalDepth = GUI.depth;
-            try
-            {
-                GUI.depth = 20;
-                float width = Screen.width / scale;
-                float height = Screen.height / scale;
-                panelArea = ProjectPanel(width, height);
-                float x = width * .5f, y = height * .09f;
-                DrawAzimuth(x, y);
-                DrawSystems(x, y, Mathf.Min(330f, width * .37f));
-                if (track != null) DrawTrack(width, height);
-                if (missileWarning) Label(x - 98f, y + 44f, 196f, "MISSILE", Alert, center, 15);
-            }
-            finally
-            {
-                GUI.color = originalColor;
-                GUI.depth = originalDepth;
-            }
+            return panelFocus = Fs20WsoView.LookingAtPanel(cockpitView.transform.forward);
         }
 
-        private void DrawAzimuth(float x, float y)
+        private void LateUpdate()
         {
-            Vector3 forward = worldView.transform.forward;
-            float bearing = Mathf.Repeat(Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg, 360f);
-            Label(x - 40f, y - 23f, 80f, $"{Mathf.RoundToInt(bearing) % 360:000}°", Primary, center, 15);
-            int first = Mathf.CeilToInt((bearing - 20f) / 5f) * 5;
-            for (int heading = first; heading <= bearing + 20f; heading += 5)
+            if (!aircraft || !worldView || !cockpitView || !panel || !Fs20WsoView.IsActive)
             {
-                float tick = x + (heading - bearing) * 3.4f;
-                Line(tick, y, tick, y + (heading % 10 == 0 ? 6f : 3f), Data);
-            }
-            Line(x - 3f, y - 5f, x, y - 1f, Primary);
-            Line(x, y - 1f, x + 3f, y - 5f, Primary);
-            Label(x - 102f, y + 11f, 204f, flight, Data, center, 12);
-        }
-
-        private void DrawSystems(float x, float y, float flank)
-        {
-            float leftX = x - flank, rightX = x + flank;
-            Label(leftX, y - 15f, 205f, sensorStatus, Primary, left, 13);
-            Label(leftX, y + 3f, 205f, countermeasures, Data, left, 12);
-            Label(rightX - 205f, y - 15f, 205f, store, Primary, right, 13);
-            Label(rightX - 205f, y + 3f, 205f, storeStatus, safeStore ? Alert : Data, right, 12);
-        }
-
-        private void DrawTrack(float width, float height)
-        {
-            float centerX = width * .5f, centerY = height * .5f;
-            Vector3 world = track.GetPosition().ToLocalPosition();
-            Vector3 point = worldView.WorldToViewportPoint(world);
-            Vector2 offset = new Vector2((point.x - .5f) * width, (.5f - point.y) * height);
-            if (Mathf.Abs(point.z) < .01f || float.IsNaN(offset.sqrMagnitude) || float.IsInfinity(offset.sqrMagnitude))
-            {
-                Vector3 local = worldView.transform.InverseTransformPoint(world);
-                offset = new Vector2(local.x, -local.y).normalized * width;
-            }
-            else if (point.z < 0f) offset = -offset;
-            Vector2 edge = new Vector2(width * .37f, height * .31f);
-            float stretch = Mathf.Max(Mathf.Abs(offset.x) / edge.x, Mathf.Abs(offset.y) / edge.y);
-            if (point.z > 0f && stretch <= 1f)
-            {
-                Vector2 p = new Vector2(centerX, centerY) + offset;
-                const float r = 9f;
-                if (panelArea.Overlaps(new Rect(p.x - r, p.y - r, 2f * r, 2f * r))) return;
-                Line(p.x, p.y - r, p.x + r, p.y, Primary);
-                Line(p.x + r, p.y, p.x, p.y + r, Primary);
-                Line(p.x, p.y + r, p.x - r, p.y, Primary);
-                Line(p.x - r, p.y, p.x, p.y - r, Primary);
-                bool useLeft = p.x > width * .64f;
-                float labelX = useLeft ? p.x - 174f : p.x + 14f;
-                var alignment = useLeft ? right : left;
-                Label(labelX, p.y - 18f, 160f, targetName, Primary, alignment, 12);
-                Label(labelX, p.y, 160f, targetData, Data, alignment, 12);
+                if (instruments) Clear();
                 return;
             }
-
-            Vector2 direction = offset.sqrMagnitude > .01f ? offset.normalized : Vector2.down;
-            if (stretch < .01f) offset = Vector2.down * edge.y;
-            else offset /= stretch;
-            Vector2 tip = new Vector2(centerX, centerY) + offset;
-            Vector2 tail = tip - direction * 12f;
-            Vector2 across = new Vector2(direction.y, -direction.x) * 6f;
-            Line(tail.x + across.x, tail.y + across.y, tip.x, tip.y, Alert);
-            Line(tip.x, tip.y, tail.x - across.x, tail.y - across.y, Alert);
-        }
-
-        private void Label(float x, float y, float width, string text, Color color, GUIStyle style, int size = 15)
-        {
-            if (string.IsNullOrEmpty(text)) return;
-            style.fontSize = Mathf.RoundToInt(size * scale);
-            labelContent.text = text;
-            float ink = Mathf.Min(width, style.CalcSize(labelContent).x / scale);
-            float inset = style.alignment == TextAnchor.MiddleRight ? width - ink :
-                style.alignment == TextAnchor.MiddleCenter ? (width - ink) * .5f : 0f;
-            if (panelArea.Overlaps(new Rect(x + inset, y + 2f, ink, 19f))) return;
-            style.normal.textColor = Shadow;
-            Rect rect = new Rect(x * scale, y * scale, width * scale, 23f * scale);
-            GUI.color = new Color(1f, 1f, 1f, opacity);
-            GUI.Label(new Rect(rect.x + 1f, rect.y + 1f, rect.width, rect.height), labelContent, style);
-            style.normal.textColor = color;
-            GUI.Label(rect, labelContent, style);
-        }
-
-        private void Line(float x1, float y1, float x2, float y2, Color color)
-        {
-            if (panelArea.Overlaps(Rect.MinMaxRect(Mathf.Min(x1, x2) - 1f, Mathf.Min(y1, y2) - 1f,
-                Mathf.Max(x1, x2) + 1f, Mathf.Max(y1, y2) + 1f))) return;
-            var start = new Vector2(x1, y1) * scale;
-            var delta = new Vector2(x2 - x1, y2 - y1) * scale;
-            var matrix = GUI.matrix;
-            GUIUtility.RotateAroundPivot(Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, start);
-            GUI.color = new Color(Shadow.r, Shadow.g, Shadow.b, Shadow.a * opacity);
-            GUI.DrawTexture(new Rect(start.x, start.y - 1.25f * scale, delta.magnitude, 2.5f * scale), Texture2D.whiteTexture);
-            GUI.color = new Color(color.r, color.g, color.b, color.a * opacity);
-            GUI.DrawTexture(new Rect(start.x, start.y - .5f * scale, delta.magnitude, scale), Texture2D.whiteTexture);
-            GUI.matrix = matrix;
-        }
-
-        private Rect ProjectPanel(float width, float height)
-        {
-            if (!panel || !panel.sharedMesh || !cockpitView) return default;
-            var bounds = panel.sharedMesh.bounds;
-            float leftEdge = float.PositiveInfinity, topEdge = leftEdge;
-            float rightEdge = float.NegativeInfinity, bottomEdge = rightEdge;
-            for (int corner = 0; corner < 8; ++corner)
+            var current = PhysicalHUDRoot.i;
+            bool use3D = current && (!HUDModeManager.i || HUDModeManager.i.IsPhysical3D);
+            var bus = aircraft.GetPowerSupply();
+            bool overlayAllowed = !aircraft.disabled && aircraft.cockpit && !aircraft.cockpit.IsDetached() &&
+                !GameplayUI.UIHidden && !GameplayUI.GameIsPaused && !DynamicMap.mapMaximized &&
+                (!bus || bus.GetPowerAvailable() > .001f || bus.GetCharge() > .001f);
+            // The notch cue belongs to the shared overlay. Hide only WSO
+            // instruments while reading a display or using the panel cursor.
+            bool visible = overlayAllowed &&
+                !Input.GetKey(KeyCode.LeftAlt) && !Input.GetKey(KeyCode.RightAlt) && !LookingAtDisplay();
+            if (current != root || physical != use3D || !instruments) Build(current, use3D);
+            if (instruments.activeSelf != visible)
             {
-                var offset = bounds.extents;
-                if ((corner & 1) == 0) offset.x = -offset.x;
-                if ((corner & 2) == 0) offset.y = -offset.y;
-                if ((corner & 4) == 0) offset.z = -offset.z;
-                Vector3 point = cockpitView.WorldToViewportPoint(panel.transform.TransformPoint(bounds.center + offset));
-                if (point.z <= cockpitView.nearClipPlane) continue;
-                float x = point.x * width, y = (1f - point.y) * height;
-                leftEdge = Mathf.Min(leftEdge, x);
-                rightEdge = Mathf.Max(rightEdge, x);
-                topEdge = Mathf.Min(topEdge, y);
-                bottomEdge = Mathf.Max(bottomEdge, y);
+                instruments.SetActive(visible);
+                refreshWeapon = true;
             }
-            return leftEdge <= rightEdge && topEdge <= bottomEdge
-                ? Rect.MinMaxRect(leftEdge - 5f, topEdge - 5f, rightEdge + 5f, bottomEdge + 5f) : default;
+            if (!overlayAllowed)
+            {
+                if (use3D && current.HUDOverlayCamera && !maskedCamera)
+                {
+                    maskedCamera = current.HUDOverlayCamera;
+                    savedMask = maskedCamera.cullingMask;
+                    maskedCamera.cullingMask = 0;
+                }
+                return;
+            }
+            RestoreOverlay();
+            if (!visible || !ready) return;
+            // The visor already provides a look bearing off boresight.
+            if (bearingApp) bearingApp.gameObject.SetActive(Vector3.Dot(worldView.transform.forward, aircraft.transform.forward) > .94f);
+            foreach (var app in physicalApps) if (app && app.isActiveAndEnabled) app.Refresh();
+            if (refreshWeapon && weaponApp && weaponApp.isActiveAndEnabled)
+            {
+                if (displayedStation != null) RefreshWeaponReadout(weaponApp);
+                refreshWeapon = false;
+            }
+            foreach (var app in flatApps) if (app && app.isActiveAndEnabled) app.Refresh();
+            if (cues[0] && sensorStatus != null)
+            {
+                var theme = ThemeManager.Active?.ColorTheme;
+                var clear = theme != null ? theme.AllClear : Color.green;
+                var alert = theme != null ? theme.Alert : Color.red;
+                foreach (var cue in cues) cue.color = clear;
+                cues[0].text = sensorStatus;
+                cues[1].text = countermeasures;
+                cues[2].text = target && track != null ? targetBearing + "   " + targetData : "";
+                cues[3].text = missileWarning ? "MISSILE" : "";
+                cues[3].color = alert;
+                cues[4].text = store;
+                cues[5].text = mode + "  " + storeStatus;
+                cues[6].text = target && track != null ? targetIdentity : "NO DESIGNATION";
+                cues[7].text = target && track != null ? relative : selected;
+                cues[8].text = fuel;
+                cues[9].text = maneuver;
+            }
         }
 
         private static string Limit(string text, int width) => string.IsNullOrEmpty(text) ? "—" :

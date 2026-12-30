@@ -7,6 +7,7 @@ namespace Vortex.StrikeCrew
     internal sealed class Fs20WsoMfdNavigation
     {
         private readonly Fs20WsoDisplay display;
+        internal void Activate(int side, UnityEngine.Vector2Int at) => display.Activate(side,at.x,at.y);
         private readonly int[] shown = { 0, 3 };
         private int screen, highlighted;
         private bool pageOpen, focused;

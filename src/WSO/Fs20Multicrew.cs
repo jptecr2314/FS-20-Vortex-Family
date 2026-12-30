@@ -1,3 +1,4 @@
+using Vortex.StrikeCrew.Networking;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -11,6 +12,7 @@ using Mirage.Serialization;
 using NuclearOption.Networking;
 using UnityEngine;
 using Channel = Mirage.Channel;
+using RadarMode = Vortex.StrikeCrew.Fs20WsoControls.RadarMode;
 
 namespace Vortex.StrikeCrew
 {
@@ -18,9 +20,14 @@ namespace Vortex.StrikeCrew
     {
         List, Listed, Available, Open, Close, Join, Leave, PilotSeat, GuestSeat, Closed, RequestAction, RunAction,
         Refused, PilotActionResult, GuestActionResult, QueueCrew, CancelQueue, QueueState,
-        EjectRear, RearEjectionCanopy, CrewLoss, CrewEjected, PanelSample
+        EjectRear, RearEjectionCanopy, CrewLoss, CrewEjected, RequestAiPilot,
+        CrewList, Candidate, QuickMatch, Invite, Accept, Decline, RadarChanged, NavOrder, NavUpdate, CrewKill, PanelSample
     }
+}
 
+namespace Vortex.StrikeCrew.Networking
+{
+    // The full type name determines the message ID. The payload carries the protocol version.
     internal struct Fs20CrewMessage
     {
         internal Fs20CrewOp Operation;
@@ -30,19 +37,51 @@ namespace Vortex.StrikeCrew
         internal uint Target;
         internal uint ExpectedTarget;
     }
+}
 
+namespace Vortex.StrikeCrew
+{
     public sealed partial class Fs20Multicrew : MonoBehaviour
     {
         private sealed class Seat
         {
             internal Aircraft Aircraft;
             internal INetworkPlayer Pilot, Guest;
+            internal AiSortie Ai;
+            internal readonly Route Suggestions = new Route();
+            internal Route Plan => Ai?.Plan ?? Suggestions;
+            internal float NavWindow;
+            internal int NavCount;
             internal uint Lease;
-            internal float NextCommand, NextJammer, NextPanel;
+            internal RadarMode LastRadar;
+            internal float NextJammer, NextPanel;
+            private readonly Dictionary<Fs20WsoAction, float> repeatAfter = new Dictionary<Fs20WsoAction, float>();
+            private float credits = 4f, lastRefill;
+
+            internal bool TryCommand(Fs20WsoAction action, float now)
+            {
+                // Several distinct inputs can arrive in a single network update.
+                // Allow a burst of four but keep the sustained rate at ten per second.
+                const float interval = .10f;
+                if (repeatAfter.TryGetValue(action, out float until) && now < until) return false;
+                credits = Mathf.Min(4f, credits + (now - lastRefill) / interval);
+                lastRefill = now;
+                if (credits < 1f) return false;
+                credits -= 1f;
+                repeatAfter[action] = now + interval;
+                return true;
+            }
+
+            internal void ResetCommands()
+            {
+                repeatAfter.Clear();
+                credits = 4f;
+                lastRefill = NextJammer = 0;
+            }
         }
 
-        private const byte Protocol = 3;
-        private const string CrewReadyMessage = "FS-20 multicrew 3 ready";
+        private const byte Protocol = 6;
+        private const string CrewReadyMessage = "FS-20 multicrew 6 ready";
         private const string ServiceKey = "jp.fs20vortexfamily.embedded-crew";
         private static readonly AccessTools.FieldRef<NetworkIdentity, HashSet<INetworkPlayer>> Observers =
             AccessTools.FieldRefAccess<NetworkIdentity, HashSet<INetworkPlayer>>("observers");
@@ -52,6 +91,7 @@ namespace Vortex.StrikeCrew
         private INetworkPlayer host, advertisedHost;
         private uint nextLease, pilotAircraft, pilotLease, guestAircraft, guestLease;
         private uint guestDesignatedTarget;
+        private RadarMode guestRadar;
         private float nextSweep, waitingUntil, nextJammer;
         private bool pilotSeatOpen, windowOpen, jammerRequested, previousCursorVisible;
         private bool guestBoarding;
@@ -66,17 +106,39 @@ namespace Vortex.StrikeCrew
         internal bool MfdKeysAvailable => !windowOpen;
         internal static Fs20Multicrew Instance { get; private set; }
         internal Aircraft WsoAircraft => guestAircraft != 0 ? ClientAircraft(guestAircraft) : SinglePlayerWsoAircraft;
+
+        // An observer may still have a working local component after losing the nose
+        // on the server. Keep damage reports scoped to the current seat reservation.
+        internal static RadarMode RearRadar(Aircraft plane)
+        {
+            var local = Fs20WsoControls.ReadRadar(plane);
+            var crew = Instance;
+            if (!crew || !plane || crew.guestLease == 0 || crew.guestAircraft != plane.NetId ||
+                plane.IsServer || plane.LocalSim) return local;
+            if (crew.guestRadar == RadarMode.Missing || crew.guestRadar == RadarMode.Failed)
+                return crew.guestRadar;
+            return local;
+        }
+
+        private void ReceiveRadar(Aircraft plane, byte value)
+        {
+            if (value > (byte)RadarMode.Missing) return;
+            guestRadar = (RadarMode)value;
+            if (!plane || plane.LocalSim || plane.IsServer || !plane.radar || !plane.radar.IsOperational()) return;
+            if (guestRadar == RadarMode.On || guestRadar == RadarMode.Standby)
+                plane.radar.activated = guestRadar == RadarMode.On;
+        }
         private bool CrewHostReady => Connected(host) && (host.IsHost || advertisedHost == host);
 
         internal static void Install(BaseUnityPlugin owner, ConfigFile config, ManualLogSource logger)
         {
-            // Both tandem assemblies can be installed independently. Use one service per game process.
+            // Only one service may own the Vortex packet type.
             if (AppDomain.CurrentDomain.GetData(ServiceKey) is MonoBehaviour running && running) return;
             int id = MessagePacker.GetId<Fs20CrewMessage>();
             if (MessagePacker.MessageTypes.TryGetValue(id, out Type type) && type != typeof(Fs20CrewMessage))
             {
                 logger.LogWarning(type.FullName == typeof(Fs20CrewMessage).FullName
-                    ? "Another FS-20 crew service is already loaded. Remove it to use the crew service included in the family."
+                    ? "The earlier FS-20 Multicrew DLL is still loaded. Remove the duplicate copy."
                     : "FS-20 crew registration skipped because the Mirage message ID is already in use.");
                 return;
             }
@@ -100,7 +162,7 @@ namespace Vortex.StrikeCrew
 
         private void Initialize(ConfigFile config, Harmony harmony)
         {
-            windowKey = config.Bind("Crew", "Menu key", KeyCode.F9, "Open the FS-20 crew menu when flying as WSO or in multiplayer.");
+            windowKey = config.Bind("Crew", "Menu key", KeyCode.F9, "Open the FS-20 two-seat crew panel in multiplayer.");
             Writer<Fs20CrewMessage>.Write = (w, m) =>
             {
                 w.WriteByte(Protocol);
@@ -134,6 +196,7 @@ namespace Vortex.StrikeCrew
             InstallCrewEjection(harmony);
             InstallCrewDeathFeed(harmony);
             InstallSinglePlayerWso(harmony);
+            InstallNavigation(harmony);
             harmony.Patch(AccessTools.Method(typeof(NetworkManagerNuclearOption), "OnServerAuthenticated"),
                 postfix: new HarmonyMethod(typeof(Fs20Multicrew), nameof(AdvertiseCrew)));
             harmony.Patch(AccessTools.Method(typeof(NetworkManagerNuclearOption), "HandleWaitingSceneProgressMessage"),
@@ -164,8 +227,9 @@ namespace Vortex.StrikeCrew
             return Connected(peer) && PlayerHelper.TryGetPlayer(peer, out player) && player && player.Owner == peer;
         }
 
+        internal static bool Matches(AircraftDefinition definition) => VariantCode(definition) != 0;
         private static bool Tandem(Aircraft plane) => plane && plane.definition &&
-            Fs20EPlugin.IsEFamily(plane.definition.jsonKey);
+            Fs20Multicrew.Matches(plane.definition);
 
         private static bool LiveSeat(Aircraft plane) =>
             Tandem(plane) && plane.Identity.IsSpawned && !plane.disabled && plane.cockpit && !plane.cockpit.IsDetached() && plane.pilots != null &&
@@ -175,10 +239,15 @@ namespace Vortex.StrikeCrew
             LiveSeat(plane) && PlayerFor(peer, out Player player) && player.Aircraft == plane &&
             plane.Player == player && plane.Identity.Owner == peer;
 
+        private static bool ValidPilot(Seat seat) => seat.Ai == null ? PilotOwns(seat.Pilot, seat.Aircraft) :
+            LiveSeat(seat.Aircraft) && seat.Aircraft.IsServer && seat.Aircraft.LocalSim && !seat.Aircraft.Player &&
+            seat.Ai.Aircraft == seat.Aircraft;
+
         private static bool CanBoard(INetworkPlayer peer, Seat seat) =>
-            peer != seat.Pilot && PilotOwns(seat.Pilot, seat.Aircraft) && PlayerFor(peer, out Player player) &&
+            peer != seat.Pilot && ValidPilot(seat) && PlayerFor(peer, out Player player) &&
+            (seat.Ai == null || seat.Ai.Player == player) &&
             !player.Aircraft && player.HQ && player.HQ == seat.Aircraft.NetworkHQ &&
-            Observers(seat.Aircraft.Identity).Contains(peer);
+            (peer.IsHost || Observers(seat.Aircraft.Identity).Contains(peer));
 
         private static Aircraft FindAircraft(NetworkWorld world, uint id) =>
             id != 0 && world != null && world.TryGetIdentity(id, out NetworkIdentity identity) && identity
@@ -244,6 +313,13 @@ namespace Vortex.StrikeCrew
             notice = "Left rear seat.";
         }
 
+        internal void ToggleJammer()
+        {
+            jammerRequested = !jammerRequested;
+            if (jammerRequested) nextJammer = 0f;
+            else RequestAction(Fs20WsoAction.JammerOff);
+        }
+
         internal void RequestAction(Fs20WsoAction action, uint argument = 0)
         {
             if (TrySinglePlayerWsoAction(action, argument)) return;
@@ -262,8 +338,10 @@ namespace Vortex.StrikeCrew
 
         private void ClearGuest()
         {
-            panelSample = default;
+            rearRoute.Clear();
+            rearHasAi = false;
             guestAircraft = guestLease = 0;
+            guestRadar = RadarMode.Unknown;
             guestDesignatedTarget = 0;
             guestBoarding = false;
             jammerRequested = false;
@@ -271,19 +349,22 @@ namespace Vortex.StrikeCrew
             Fs20WsoView.Exit();
         }
 
+        private uint operatorId;
+
         private void ClearPilot()
         {
+            pilotRoute.Clear();
+            operatorId = 0;
             var plane = ClientAircraft(pilotAircraft);
             if (plane) Fs20WsoControls.Release(plane);
             pilotSeatOpen = false;
-            samplingPlane = null;
-            samplingJets = null;
             pilotAircraft = pilotLease = 0;
         }
 
         private void Close(uint aircraftId, Seat seat)
         {
             seats.Remove(aircraftId);
+            seat.Ai?.EndControl();
             var closed = Message(Fs20CrewOp.Closed, aircraftId, seat.Lease);
             Reply(seat.Guest, closed);
             Reply(seat.Pilot, closed);
@@ -291,12 +372,12 @@ namespace Vortex.StrikeCrew
 
         private void ReleaseGuest(uint aircraftId, Seat seat)
         {
+            if (seat.Ai != null) { Close(aircraftId, seat); return; }
             var closed = Message(Fs20CrewOp.Closed, aircraftId, seat.Lease);
             var guest = seat.Guest;
             seat.Guest = null;
             seat.Lease = 0;
-            seat.NextCommand = 0;
-            seat.NextJammer = 0;
+            seat.ResetCommands();
             Reply(guest, closed);
             Reply(seat.Pilot, Message(Fs20CrewOp.PilotSeat, aircraftId));
         }
@@ -306,8 +387,16 @@ namespace Vortex.StrikeCrew
             foreach (var entry in seats.ToArray())
             {
                 Seat seat = entry.Value;
-                if (!PilotOwns(seat.Pilot, seat.Aircraft)) Close(entry.Key, seat);
+                if (!ValidPilot(seat)) Close(entry.Key, seat);
                 else if (seat.Guest != null && !CanBoard(seat.Guest, seat)) ReleaseGuest(entry.Key, seat);
+                else if (seat.Guest != null)
+                {
+                    AdvanceRoute(seat.Aircraft, seat.Plan, seat);
+                    var mode = Fs20WsoControls.ReadRadar(seat.Aircraft);
+                    if (seat.LastRadar == mode) continue;
+                    seat.LastRadar = mode;
+                    Reply(seat.Guest, Message(Fs20CrewOp.RadarChanged, entry.Key, seat.Lease, (byte)mode));
+                }
             }
         }
 
@@ -317,6 +406,11 @@ namespace Vortex.StrikeCrew
             var server = NetworkManagerNuclearOption.i.Server;
             switch (msg.Operation)
             {
+                case Fs20CrewOp.NavOrder:
+                    if (seats.TryGetValue(msg.Aircraft, out var nav) && nav.Guest == sender &&
+                        nav.Lease != 0 && nav.Lease == msg.Lease && CanBoard(sender, nav))
+                        AcceptOrder(nav, msg);
+                    break;
                 case Fs20CrewOp.Open:
                     Aircraft plane = FindAircraft(server.World, msg.Aircraft);
                     if (!PilotOwns(sender, plane))
@@ -372,10 +466,15 @@ namespace Vortex.StrikeCrew
                         if (now < usingSeat.NextJammer) return;
                         usingSeat.NextJammer = now + .25f;
                     }
-                    else if (action != Fs20WsoAction.JammerOff)
+                    else if (action != Fs20WsoAction.JammerOff && !usingSeat.TryCommand(action, now)) return;
+                    if (usingSeat.Ai != null)
                     {
-                        if (now < usingSeat.NextCommand) return;
-                        usingSeat.NextCommand = now + .10f;
+                        var aircraft = usingSeat.Aircraft;
+                        bool accepted = Fs20WsoControls.Execute(aircraft, action, msg.Target, msg.ExpectedTarget);
+                        if (accepted && aircraft.weaponManager) usingSeat.Ai.WsoSelection.Capture(aircraft.weaponManager);
+                        if (action != Fs20WsoAction.JammerOn || !accepted)
+                            Reply(sender, Message(Fs20CrewOp.GuestActionResult, msg.Aircraft, msg.Lease, msg.Action, accepted ? 1u : 0u));
+                        break;
                     }
                     msg.Operation = Fs20CrewOp.RunAction;
                     Reply(usingSeat.Pilot, msg);
@@ -398,6 +497,15 @@ namespace Vortex.StrikeCrew
                         Reply(responding.Guest, msg);
                     }
                     break;
+                case Fs20CrewOp.QuickMatch:
+                case Fs20CrewOp.Invite:
+                case Fs20CrewOp.Accept:
+                case Fs20CrewOp.Decline:
+                    HandleCrewChoice(sender, player, msg);
+                    break;
+                case Fs20CrewOp.RequestAiPilot:
+                    ReserveAiPilot(sender, player, msg);
+                    break;
                 case Fs20CrewOp.QueueCrew:
                     EnqueueCrew(sender, player, msg);
                     break;
@@ -413,16 +521,19 @@ namespace Vortex.StrikeCrew
 
         private void GrantSeat(uint aircraftId, Seat seat, INetworkPlayer guest, uint queueRequest = 0)
         {
+            seat.Plan.Clear();
+            seat.NavCount = 0;
             seat.Guest = guest;
             if (++nextLease == 0) ++nextLease;
             seat.Lease = nextLease;
-            Reply(seat.Pilot, Message(Fs20CrewOp.PilotSeat, aircraftId, seat.Lease));
+            if (seat.Pilot != null && PlayerFor(guest, out var operatorPlayer))
+                Reply(seat.Pilot, Message(Fs20CrewOp.PilotSeat, aircraftId, seat.Lease, target: operatorPlayer.NetId));
             // Cold Front only sends radar toggles to current observers. Give a
             // newly seated WSO the server state without issuing a pilot command.
-            // GuestSeat's unused action byte stays zero for older hosts/no radar.
-            byte radarState = seat.Aircraft && seat.Aircraft.radar
-                ? (byte)(seat.Aircraft.radar.activated ? 2 : 1) : (byte)0;
-            Reply(guest, Message(Fs20CrewOp.GuestSeat, aircraftId, seat.Lease, radarState, queueRequest));
+            seat.LastRadar = Fs20WsoControls.ReadRadar(seat.Aircraft);
+            var grant = Message(Fs20CrewOp.GuestSeat, aircraftId, seat.Lease, (byte)seat.LastRadar, queueRequest);
+            grant.ExpectedTarget = seat.Ai != null ? 1u : 0u;
+            Reply(guest, grant);
         }
 
         private void OnClientMessage(INetworkPlayer sender, Fs20CrewMessage msg)
@@ -430,6 +541,12 @@ namespace Vortex.StrikeCrew
             if (sender != host || !Connected(sender)) return;
             switch (msg.Operation)
             {
+                case Fs20CrewOp.NavUpdate:
+                    if (msg.Lease != 0 && msg.Lease == guestLease && msg.Aircraft == guestAircraft)
+                        ReceiveNav(rearRoute, msg);
+                    else if (msg.Lease != 0 && msg.Lease == pilotLease && msg.Aircraft == pilotAircraft)
+                        ReceiveNav(pilotRoute, msg);
+                    break;
                 case Fs20CrewOp.Available:
                     if (msg.Aircraft != 0) available.Add(msg.Aircraft);
                     break;
@@ -440,14 +557,20 @@ namespace Vortex.StrikeCrew
                 case Fs20CrewOp.PilotSeat:
                     if (pilotAircraft != msg.Aircraft || pilotLease != msg.Lease)
                     {
+                        pilotRoute.Clear();
                         var previous = ClientAircraft(pilotAircraft);
                         if (previous) Fs20WsoControls.Release(previous);
                     }
                     pilotAircraft = msg.Aircraft;
                     pilotLease = msg.Lease;
+                    operatorId = msg.Target;
                     pilotSeatOpen = true;
                     waitingUntil = 0;
                     notice = msg.Lease == 0 ? "Rear seat open to your team." : "WSO aboard.";
+                    break;
+                case Fs20CrewOp.RadarChanged:
+                    if (guestLease != 0 && msg.Aircraft == guestAircraft && msg.Lease == guestLease)
+                        ReceiveRadar(ClientAircraft(guestAircraft), msg.Action);
                     break;
                 case Fs20CrewOp.GuestSeat:
                     if (msg.Target != 0 && pendingQueuedBoard != msg.Target)
@@ -461,11 +584,18 @@ namespace Vortex.StrikeCrew
                     {
                         guestAircraft = msg.Aircraft;
                         guestLease = msg.Lease;
+                        rearRoute.Clear();
+                        rearHasAi = msg.ExpectedTarget == 1;
                         guestBoarding = true;
                         available.Clear();
                         waitingUntil = 0;
-                        StartCoroutine(BoardRearSeat(msg.Aircraft, msg.Lease, msg.Action));
+                        guestRadar = (RadarMode)msg.Action;
+                        StartCoroutine(BoardRearSeat(msg.Aircraft, msg.Lease));
                     }
+                    break;
+                case Fs20CrewOp.CrewList:
+                case Fs20CrewOp.Candidate:
+                    ReceiveRoster(msg);
                     break;
                 case Fs20CrewOp.QueueState:
                     ApplyQueueState(msg);
@@ -476,6 +606,9 @@ namespace Vortex.StrikeCrew
                     break;
                 case Fs20CrewOp.CrewLoss:
                     ReceiveCrewLoss(msg);
+                    break;
+                case Fs20CrewOp.CrewKill:
+                    pendingCrewKill = msg;
                     break;
                 case Fs20CrewOp.CrewEjected:
                     ReceiveCrewEjection(msg);
@@ -521,7 +654,7 @@ namespace Vortex.StrikeCrew
             }
         }
 
-        private IEnumerator BoardRearSeat(uint aircraftId, uint lease, byte radarState)
+        private IEnumerator BoardRearSeat(uint aircraftId, uint lease)
         {
             float deadline = Time.unscaledTime + 3f;
             while (guestAircraft == aircraftId && guestLease == lease && !ClientAircraft(aircraftId) &&
@@ -534,8 +667,7 @@ namespace Vortex.StrikeCrew
                 notice = "The aircraft is no longer available.";
                 yield break;
             }
-            if (!replica.LocalSim && !replica.IsServer && replica.radar && (radarState == 1 || radarState == 2))
-                replica.radar.activated = radarState == 2;
+            ReceiveRadar(replica, (byte)guestRadar);
             // The stock selector destroys its preview and restores camera settings at frame end.
             Airbase returnBase = Fs20CrewSelector.HideForBoarding();
             if (returnBase) yield return null;
@@ -567,9 +699,6 @@ namespace Vortex.StrikeCrew
             else SetWindow(true);
         }
 
-        // On replicas the jets and electrical bus run a different simulation.
-        // Only the current pilot samples, and the server forwards only to this
-        // occupied rear seat. No inputs or aircraft state are written here.
         private Aircraft samplingPlane;
         private Turbojet[] samplingJets;
         private float nextPanel, sampleExpiry;
@@ -616,23 +745,27 @@ namespace Vortex.StrikeCrew
             return plane && guestLease != 0 && sample.Lease == guestLease && sample.Aircraft == plane.NetId &&
                 sample.Aircraft == guestAircraft && Time.unscaledTime < sampleExpiry;
         }
-
         private void Update()
         {
+            if (NetworkManagerNuclearOption.IsLoaded && pilotLease != 0 && Time.unscaledTime >= nextPanel) SendPanelSample();
             if (!NetworkManagerNuclearOption.IsLoaded) return;
             var manager = NetworkManagerNuclearOption.i;
             var server = manager ? manager.Server : null;
             var client = manager ? manager.Client : null;
             if (server != null && server.Active && server.MessageHandler != null && server.MessageHandler != serverHandler)
             {
+                foreach (var existing in seats.Values) existing.Ai?.EndControl();
+                if (GameManager.gameState == GameState.Multiplayer) aiSorties.Clear();
                 seats.Clear();
                 crewQueue.Clear();
+                rosterDirty = false;
                 serverHandler = server.MessageHandler;
                 serverHandler.RegisterHandler<Fs20CrewMessage>(OnServerMessage, allowUnauthenticated: false);
             }
             if (client != null && client.IsConnected && client.MessageHandler != null && client.MessageHandler != clientHandler)
             {
                 crewLosses.Clear();
+                pendingCrewKill = default;
                 clientHandler = client.MessageHandler;
                 clientHandler.RegisterHandler<Fs20CrewMessage>(OnClientMessage, allowUnauthenticated: false);
             }
@@ -642,6 +775,7 @@ namespace Vortex.StrikeCrew
                 ClearGuest();
                 ClearPilot();
                 crewLosses.Clear();
+                pendingCrewKill = default;
                 available.Clear();
                 ClearLocalQueue();
                 waitingUntil = 0;
@@ -652,12 +786,16 @@ namespace Vortex.StrikeCrew
             }
             if (server == null || !server.Active)
             {
+                foreach (var existing in seats.Values) existing.Ai?.EndControl();
+                if (GameManager.gameState == GameState.Multiplayer) aiSorties.Clear();
                 seats.Clear();
                 crewQueue.Clear();
+                rosterDirty = false;
             }
-            else if (Time.unscaledTime >= nextSweep && (seats.Count > 0 || crewQueue.Count > 0))
+            else if (Time.unscaledTime >= nextSweep && (seats.Count > 0 || crewQueue.Count > 0 || aiSorties.Count > 0))
             {
                 nextSweep = Time.unscaledTime + .2f;
+                foreach (var lost in aiSorties.Keys.Where(a => !a).ToArray()) aiSorties.Remove(lost);
                 SweepSeats();
                 SweepCrewQueue();
             }
@@ -674,9 +812,9 @@ namespace Vortex.StrikeCrew
                 waitingUntil = 0f;
                 notice = "No reply. Check that the lobby host also has FS-20 Multicrew.";
             }
-            if (pilotLease != 0 && Time.unscaledTime >= nextPanel) SendPanelSample();
             UpdateLocalQueue();
             UpdateSinglePlayerWso();
+            UpdateNavigation();
             ReadRearEjectionInput();
             bool windowAvailable = SinglePlayerWsoAircraft || GameManager.gameState == GameState.Multiplayer && CrewHostReady;
             if (windowAvailable && Input.GetKeyDown(windowKey.Value))
@@ -705,6 +843,7 @@ namespace Vortex.StrikeCrew
 
         private void OnDestroy()
         {
+            navigation.Dispose();
             SetWindow(false);
             if (SinglePlayerWsoAircraft) LeaveSinglePlayerWso();
             ClearGuest();
@@ -731,13 +870,13 @@ namespace Vortex.StrikeCrew
         {
             if (GameManager.GetLocalPlayer(out Player player) && Tandem(player.Aircraft))
             {
-                GUILayout.Label(pilotLease != 0 ? "Pilot · WSO aboard" : "Pilot");
+                GUILayout.Label(pilotLease != 0 ? "Pilot · WSO " + CrewName(operatorId) : "Pilot");
                 GUILayout.Label("Opening the rear seat delegates weapon systems to a teammate.");
                 if (GUILayout.Button(pilotSeatOpen ? "Close rear seat" : "Open rear seat")) SetSeatOpen(!pilotSeatOpen);
             }
             else if (WsoAircraft)
             {
-                GUILayout.Label(WsoAircraft.definition.code + " · WSO");
+                GUILayout.Label("WSO · Pilot " + (WsoAircraft.Player ? CrewName(WsoAircraft.Player.NetId) : "AI"));
                 DrawControls(WsoAircraft);
                 if (GUILayout.Button("Focus MFDs")) SetWindow(false);
                 if (GUILayout.Button("Eject")) RequestRearEjection();
@@ -754,7 +893,8 @@ namespace Vortex.StrikeCrew
                 foreach (uint aircraftId in available.OrderBy(value => value))
                 {
                     Aircraft plane = ClientAircraft(aircraftId);
-                    if (plane && GUILayout.Button("Join " + plane.definition.code + "  #" + aircraftId)) Join(aircraftId);
+                    if (plane && plane.Player && GUILayout.Button("Join " + CrewName(plane.Player.NetId) + " · " + plane.definition.code))
+                        Join(aircraftId);
                 }
                 GUILayout.EndScrollView();
             }
@@ -774,15 +914,13 @@ namespace Vortex.StrikeCrew
             GUILayout.BeginHorizontal();
             ActionButton("Flares", Fs20WsoAction.Flare, Fs20WsoControls.CanUseCountermeasure(plane, Fs20WsoAction.Flare));
             ActionButton("Chaff", Fs20WsoAction.Chaff, Fs20WsoControls.CanUseCountermeasure(plane, Fs20WsoAction.Chaff));
-            ActionButton(plane.radar && plane.radar.activated ? "Radar · ON" : "Radar · OFF", Fs20WsoAction.ToggleRadar, plane.radar);
+            var mode = RearRadar(plane);
+            ActionButton("Radar · " + Fs20WsoControls.RadarLabel(plane), Fs20WsoAction.ToggleRadar,
+                mode == RadarMode.On || mode == RadarMode.Standby);
             bool buttons = GUI.enabled;
             GUI.enabled = buttons && (jammerRequested || Fs20WsoControls.CanUseCountermeasure(plane, Fs20WsoAction.JammerOn));
             if (GUILayout.Button(jammerRequested ? "Stop jamming" : "Start jamming"))
-            {
-                jammerRequested = !jammerRequested;
-                if (jammerRequested) nextJammer = 0f;
-                else RequestAction(Fs20WsoAction.JammerOff);
-            }
+                ToggleJammer();
             GUI.enabled = buttons;
             GUILayout.EndHorizontal();
 

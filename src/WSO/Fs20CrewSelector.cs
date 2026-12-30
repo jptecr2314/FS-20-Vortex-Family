@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using HarmonyLib;
 using NuclearOption.Networking;
 using TMPro;
@@ -9,7 +8,7 @@ using UnityEngine.UI;
 
 namespace Vortex.StrikeCrew
 {
-    internal sealed class Fs20CrewSelector : MonoBehaviour
+    internal sealed partial class Fs20CrewSelector : MonoBehaviour
     {
         private static readonly AccessTools.FieldRef<AircraftSelectionMenu, Button> FlyButton =
             AccessTools.FieldRefAccess<AircraftSelectionMenu, Button>("flyButton");
@@ -31,23 +30,55 @@ namespace Vortex.StrikeCrew
             AccessTools.Method(typeof(AircraftSelectionMenu), "HideSelection"));
         private static Fs20CrewSelector current;
 
-        private readonly Vector3[] corners = new Vector3[4];
-        private readonly List<Rect> obstacles = new List<Rect>(4);
-        private readonly List<float> candidateX = new List<float>(11);
-        private readonly List<float> candidateY = new List<float>(11);
         private AircraftSelectionMenu menu;
-        private RectTransform root, canvas, panel, fly, stats, inventoryTiles;
+        private Airbase requestedBase;
+        private bool dispatchingAi;
+        private RectTransform panel, readouts;
         private Button pilot, wso, cancel, buy, requisition;
-        private TMP_Text status;
-        private Color roleColor;
+        private TMP_Text seat, status, flyCaption;
+        private string savedCaption;
+        private Vector2 originalTop, captionSize;
+        private PanelHeight column, info;
+        private const float SeatHeight = 44f;
+        private const string AiFlight = "FLY WITH AI PILOT >";
+
+        // LowRow sizes RightPanel, which in turn sizes InfoPanel. Respect each layout
+        // controller and keep the stock payload grid and Fly button at their old height.
+        private sealed class PanelHeight
+        {
+            private readonly RectTransform rect;
+            private readonly LayoutElement layout;
+            private readonly float preferred, minimum, height;
+            private readonly bool driven;
+
+            internal PanelHeight(RectTransform frame)
+            {
+                rect = frame;
+                layout = frame.GetComponent<LayoutElement>();
+                var group = frame.parent.GetComponent<HorizontalOrVerticalLayoutGroup>();
+                driven = group && group.childControlHeight && layout;
+                preferred = layout ? layout.preferredHeight : -1f;
+                minimum = layout ? layout.minHeight : -1f;
+                height = driven ? LayoutUtility.GetPreferredHeight(frame) : frame.rect.height;
+            }
+
+            internal void Reserve(float extra)
+            {
+                if (!rect) return;
+                if (driven && layout)
+                {
+                    layout.minHeight = extra > 0 ? height + extra : minimum;
+                    layout.preferredHeight = extra > 0 ? height + extra : preferred;
+                }
+                else rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height + extra);
+            }
+        }
+
         private bool inventoryHidden, restoreBuy, restoreRequisition;
         private bool? laidOutQueued;
         private bool laidOutWso, laidOutStatus;
         private AircraftDefinition soloWsoFor;
         private bool soloLaunchRejected;
-        private MonoBehaviour familyPicker;
-        private bool familyPickerWasOpen;
-        private bool suppressHeldPause;
 
         internal static void Install(Harmony harmony)
         {
@@ -81,7 +112,7 @@ namespace Vortex.StrikeCrew
         }
 
         private static bool IsTandem(AircraftDefinition aircraft) =>
-            aircraft && Fs20EPlugin.IsEFamily(aircraft.jsonKey);
+            aircraft && Fs20Multicrew.Matches(aircraft);
 
         private static void AfterInitialize(AircraftSelectionMenu __instance)
         {
@@ -98,8 +129,6 @@ namespace Vortex.StrikeCrew
 
         private static void AfterUpdate(AircraftSelectionMenu __instance)
         {
-            var controls = __instance.GetComponent<Fs20CrewSelector>();
-            if (controls && GameManager.playerInput?.GetButton("Pause") != true) controls.suppressHeldPause = false;
             if (!MayFlyMultiplayer(__instance) && FlyButton(__instance))
                 FlyButton(__instance).interactable = false;
         }
@@ -110,6 +139,7 @@ namespace Vortex.StrikeCrew
 
         private static bool BeforeFly(AircraftSelectionMenu __instance)
         {
+            if (!IsTandem(__instance.GetSelectedType())) return true;
             if (!InventoryMatches(__instance)) return false;
             var definition = __instance.GetSelectedType();
             var controls = __instance.GetComponent<Fs20CrewSelector>();
@@ -123,37 +153,33 @@ namespace Vortex.StrikeCrew
                 if (!ready) controls.Refresh();
                 return ready;
             }
+            var crew = Fs20Multicrew.Instance;
+            if (GameManager.gameState == GameState.Multiplayer && crew && crew.IsQueuedFor(definition) && crew.QueuedAsWso)
+            {
+                var airbase = SelectedAirbase(__instance);
+                if (crew.LaunchingAi) return controls && controls.dispatchingAi && controls.requestedBase == airbase;
+                if (!controls || !crew.CanRequestAi || !airbase || !airbase.CanSpawnAircraft(definition) ||
+                    !FlyButton(__instance).IsInteractable()) return false;
+                controls.requestedBase = airbase;
+                crew.RequestAiPilot();
+                return false;
+            }
             return MayFlyMultiplayer(__instance);
         }
 
         private static bool MayFlyMultiplayer(AircraftSelectionMenu __instance)
         {
+            if (!IsTandem(__instance.GetSelectedType())) return true;
             if (!InventoryMatches(__instance)) return false;
             var crew = Fs20Multicrew.Instance;
             if (GameManager.gameState != GameState.Multiplayer || !crew) return true;
             if (crew.IsSelectorBoarding) return false;
             if (!crew.IsQueuedFor(__instance.GetSelectedType())) return true;
-            return !crew.QueuedAsWso && crew.IsMatched;
+            return crew.QueuedAsWso ? crew.CanRequestAi || crew.AiApproved : crew.IsMatched;
         }
 
         private static bool BeforeReturnToMap(AircraftSelectionMenu __instance)
         {
-            var controls = __instance.GetComponent<Fs20CrewSelector>();
-            var airbase = SelectedAirbase(__instance);
-            if (controls && controls.familyPicker && airbase && !airbase.UnitDestroyed() && GameManager.GetLocalPlayer(out Player local) &&
-                local.HQ == airbase.CurrentHQ)
-            {
-                bool pauseHeld = GameManager.playerInput?.GetButton("Pause") == true;
-                if (pauseHeld && controls.suppressHeldPause) return false;
-                if ((Input.GetKeyDown(KeyCode.Escape) || pauseHeld) &&
-                    (controls.IsFamilyPickerOpen() || controls.familyPickerWasOpen))
-                {
-                    AccessTools.Method(controls.familyPicker.GetType(), "Close").Invoke(controls.familyPicker, null);
-                    controls.familyPickerWasOpen = false;
-                    controls.suppressHeldPause = pauseHeld;
-                    return false;
-                }
-            }
             var crew = Fs20Multicrew.Instance;
             if (GameManager.gameState == GameState.Multiplayer && crew) crew.CancelSelectorBoarding();
             return true;
@@ -184,50 +210,50 @@ namespace Vortex.StrikeCrew
         {
             var crew = Fs20Multicrew.Instance;
             return GameManager.gameState == GameState.Multiplayer && crew &&
-                (crew.IsSelectorBoarding || crew.QueuedAsWso && crew.IsQueuedFor(selection.GetSelectedType()));
+                (crew.IsSelectorBoarding || crew.QueuedAsWso && !crew.CanRequestAi && crew.IsQueuedFor(selection.GetSelectedType()));
         }
 
         private void Bind(AircraftSelectionMenu selection)
         {
             menu = selection;
-            root = menu.transform as RectTransform;
-            var parentCanvas = menu.GetComponentInParent<Canvas>(true);
-            canvas = parentCanvas ? parentCanvas.rootCanvas.transform as RectTransform : root;
             var nativeFly = FlyButton(menu);
             var nativeStats = LoadoutValue(menu);
-            fly = nativeFly ? nativeFly.transform as RectTransform : null;
-            stats = nativeStats ? nativeStats.rectTransform : null;
-            if (!root || !fly || !stats) return;
+            if (!nativeFly || !nativeStats) return;
+            var frame = nativeFly.transform.parent as RectTransform;
+            readouts = nativeStats.transform.parent.parent as RectTransform;
+            if (!frame || !readouts || readouts.parent != frame || !(frame.parent is RectTransform)) return;
 
             var inventory = Inventory(menu);
             if (inventory)
             {
                 buy = BuyButton(inventory);
                 requisition = RequisitionButton(inventory);
-                inventoryTiles = inventory.buttonsContainer as RectTransform;
-                foreach (var component in inventory.GetComponents<MonoBehaviour>())
-                    if (component && component.GetType().Name == "Fs20FamilyMenu") familyPicker = component;
             }
 
-            var nativeText = nativeFly.GetComponentInChildren<TMP_Text>(true);
-            if (!nativeText) nativeText = nativeStats;
-            panel = MakeRect("FS-20 Crew Roles", root);
-            panel.anchorMin = panel.anchorMax = root.pivot;
-            panel.pivot = new Vector2(1f, 0f);
-            var roleTemplate = requisition && requisition.targetGraphic is Image ? requisition : nativeFly;
-            roleColor = roleTemplate.targetGraphic ? roleTemplate.targetGraphic.color : new Color(.23f, .40f, .20f, 1f);
-            pilot = RoleButton("Pilot", roleTemplate, nativeText, () => ChooseRole(asWso: false));
-            wso = RoleButton("WSO", roleTemplate, nativeText, () => ChooseRole(asWso: true));
+            flyCaption = nativeFly.GetComponentInChildren<TMP_Text>(true);
+            var nativeText = flyCaption ? flyCaption : nativeStats;
+            panel = MakeRect("FS-20 Crew Roles", frame);
+            panel.gameObject.SetActive(false);
+            seat = Label(MakeRect("Seat", panel), nativeStats, "Seat :");
+            seat.alignment = TextAlignmentOptions.MidlineLeft;
+            pilot = RoleButton("Pilot", nativeFly, nativeText, () => ChooseRole(asWso: false));
+            wso = RoleButton("WSO", nativeFly, nativeText, () => ChooseRole(asWso: true));
             cancel = RoleButton("Cancel", nativeFly, nativeText, () => Fs20Multicrew.Instance?.CancelQueue());
             var statusRow = MakeRect("Crew Status", panel);
-            var statusBackground = statusRow.gameObject.AddComponent<Image>();
-            statusBackground.color = new Color(.022f, .035f, .029f, .91f);
-            statusBackground.raycastTarget = false;
+            var line = MakeRect("Divider", panel);
+            var divider = line.gameObject.AddComponent<Image>();
+            divider.raycastTarget = false;
+            divider.color = new Color(1f, 1f, 1f, .17f);
+            Place(line, 0f, 1f, 0f, 0f, Vector2.zero, Vector2.up * 2f);
             status = Label(MakeRect("Label", statusRow), nativeText, string.Empty);
-            status.alignment = TextAlignmentOptions.MidlineLeft;
+            status.alignment = TextAlignmentOptions.Center;
             status.enableWordWrapping = true;
+            status.fontSize = 18f;
+            status.fontSizeMin = 12f;
             status.fontSizeMax = 18f;
+            status.enableAutoSizing = true;
             Place(status.rectTransform, 0f, 1f, 0f, 1f, new Vector2(7f, 3f), new Vector2(-7f, -3f));
+            if (GameManager.gameState == GameState.Multiplayer) BuildCrewList(nativeFly, nativeText);
             menu.OnSelectedAircraftChange += OnSelectionChanged;
             Refresh();
         }
@@ -266,13 +292,8 @@ namespace Vortex.StrikeCrew
         private AircraftDefinition CrewDefinition() => InventoryMatches(menu) && menu.CanFlyAircraft(menu.GetSelectedType())
             ? menu.GetSelectedType() : null;
 
-        private bool IsFamilyPickerOpen() => familyPicker &&
-            AccessTools.Field(familyPicker.GetType(), "popup").GetValue(familyPicker) is RectTransform popup &&
-            popup && popup.gameObject.activeInHierarchy;
-
         private void LateUpdate()
         {
-            familyPickerWasOpen = IsFamilyPickerOpen();
             Refresh();
         }
 
@@ -285,46 +306,110 @@ namespace Vortex.StrikeCrew
             bool visible = crew && (solo || crew.CrewQueueAvailable) && IsTandem(definition);
             bool queued = visible && !solo && crew.IsQueuedFor(definition);
             bool asWso = solo ? definition && soloWsoFor == definition : queued && crew.QueuedAsWso;
-            SetInventoryHidden(queued && asWso);
-            if (!visible)
+            bool aiOption = queued && asWso && crew.CanRequestAi;
+            SetInventoryHidden(queued && asWso && !aiOption);
+            if (!solo && crew && crew.AiApproved && current == this)
             {
-                SetActive(panel.gameObject, false);
+                var fly = FlyButton(menu);
+                if (!queued || !asWso || !requestedBase || requestedBase != SelectedAirbase(menu) ||
+                    !requestedBase.CanSpawnAircraft(definition) || !fly || !fly.isActiveAndEnabled)
+                {
+                    crew.CancelQueue();
+                    return;
+                }
+                // A reply can arrive after the menu's Update. Wait for the native button to
+                // re-evaluate the loadout on the next frame, without forcing it enabled.
+                if (!fly.IsInteractable()) return;
+                crew.LaunchAiPilot();
+                dispatchingAi = true;
+                try { menu.FlyAircraft(); }
+                finally { dispatchingAi = false; }
                 return;
             }
-            string message = solo ? (asWso ? "AI pilot · Fly as WSO" : crew.SoloBoardingNotice) : crew.QueueStatus;
+            if (cancel) cancel.interactable = solo || !crew || !crew.LaunchingAi;
+            if (!visible)
+            {
+                RestoreLayout();
+                return;
+            }
+            string message = solo ? crew.SoloBoardingNotice : crew.QueueStatus;
             if (solo && asWso && soloLaunchRejected)
                 message = "WSO launch unavailable. Check the airframe and airbase.";
             if (queued && string.IsNullOrWhiteSpace(message))
                 message = asWso ? "Waiting for a pilot…" : "Waiting for a WSO…";
             bool hasStatus = !string.IsNullOrWhiteSpace(message);
             if (!hasStatus) message = string.Empty;
-            if (!PositionPanel(hasStatus))
+            UpdateFlyCaption(solo && asWso || aiOption);
+            float extra = solo ? 0f : RefreshCrewList(queued ? crew : null, ref message);
+            if (laidOutQueued != queued || laidOutWso != asWso || laidOutStatus != hasStatus || listHeight != extra)
             {
-                SetActive(panel.gameObject, false);
-                return;
-            }
-            SetActive(panel.gameObject, true);
-            if (laidOutQueued != queued || laidOutWso != asWso || laidOutStatus != hasStatus)
+                listHeight = extra;
                 LayoutRoles(queued, solo, asWso, hasStatus);
+            }
             if (status.text != message) status.text = message;
+        }
+
+        private void UpdateFlyCaption(bool ai)
+        {
+            if (!flyCaption) return;
+            if (ai)
+            {
+                if (flyCaption.text == AiFlight) return;
+                if (savedCaption == null) captionSize = flyCaption.rectTransform.sizeDelta;
+                savedCaption = flyCaption.text;
+                var rect = flyCaption.rectTransform;
+                if (rect.anchorMin.x == rect.anchorMax.x)
+                    rect.sizeDelta = new Vector2(Mathf.Max(captionSize.x, ((RectTransform)rect.parent).rect.width - 12f), captionSize.y);
+                flyCaption.text = AiFlight;
+            }
+            else if (savedCaption != null)
+            {
+                if (flyCaption.text == AiFlight) flyCaption.text = savedCaption;
+                flyCaption.rectTransform.sizeDelta = captionSize;
+                savedCaption = null;
+            }
+        }
+
+        private void RestoreLayout()
+        {
+            UpdateFlyCaption(false);
+            if (!laidOutQueued.HasValue) return;
+            if (panel) SetActive(panel.gameObject, false);
+            if (readouts) readouts.offsetMax = originalTop;
+            column.Reserve(0);
+            info.Reserve(0);
+            laidOutQueued = null;
         }
 
         private void LayoutRoles(bool queued, bool solo, bool asWso, bool hasStatus)
         {
+            if (!laidOutQueued.HasValue)
+            {
+                var frame = (RectTransform)panel.parent;
+                column = new PanelHeight((RectTransform)frame.parent);
+                info = new PanelHeight(frame);
+                originalTop = readouts.offsetMax;
+            }
+            float height = SeatHeight + (hasStatus ? 44f : 0f) + listHeight;
+            column.Reserve(height);
+            info.Reserve(height);
+            readouts.offsetMax = originalTop - Vector2.up * height;
+            Place(panel, 0f, 1f, 1f, 1f, new Vector2(5f, -height), new Vector2(-5f, -4f));
+            SetActive(panel.gameObject, true);
             laidOutQueued = queued;
             laidOutWso = asWso;
             laidOutStatus = hasStatus;
-            float roleWidth = queued ? 1f / 3f : .5f;
-            const float rowHeight = 37f;
-            var buttonTop = new Vector2(-2f, 0f);
-            Place((RectTransform)pilot.transform, 0f, roleWidth, 1f, 1f, new Vector2(0f, -rowHeight), buttonTop);
-            Place((RectTransform)wso.transform, roleWidth, roleWidth * 2f, 1f, 1f,
-                new Vector2(2f, -rowHeight), queued ? buttonTop : Vector2.zero);
-            if (queued)
-                Place((RectTransform)cancel.transform, roleWidth * 2f, 1f, 1f, 1f,
-                    new Vector2(2f, -rowHeight), Vector2.zero);
+            const float row = 35f;
+            Place(seat.rectTransform, 0f, .34f, 1f, 1f, new Vector2(5f, -row), Vector2.zero);
+            SetActive(seat.gameObject, !queued);
+            float split = queued ? 1f / 3f : .67f;
+            Place((RectTransform)pilot.transform, queued ? 0 : .34f, split, 1f, 1f,
+                new Vector2(0, -row), new Vector2(-2, 0));
+            Place((RectTransform)wso.transform, split, queued ? 2f / 3f : 1f, 1f, 1f,
+                new Vector2(2, -row), new Vector2(queued ? -2 : 0, 0));
+            Place((RectTransform)cancel.transform, 2f / 3f, 1f, 1f, 1f, new Vector2(2, -row), Vector2.zero);
             var statusRow = (RectTransform)status.transform.parent;
-            Place(statusRow, 0f, 1f, 0f, 1f, Vector2.zero, new Vector2(0f, -rowHeight - 2f));
+            Place(statusRow, 0f, 1f, 0f, 1f, new Vector2(0, 2 + listHeight), new Vector2(0, -row));
             SetActive(statusRow.gameObject, hasStatus);
             var events = EventSystem.current;
             var previousFocus = events ? events.currentSelectedGameObject : null;
@@ -337,96 +422,6 @@ namespace Vortex.StrikeCrew
                 cancel.Select();
             else if (events && !queued && previousFocus == cancel.gameObject)
                 pilot.Select();
-        }
-
-        private bool PositionPanel(bool hasStatus)
-        {
-            Rect bounds = Bounds(canvas);
-            Rect flyRect = Bounds(fly);
-            // The native layout can report the Fly widget outside the canvas on its first frame.
-            if (!bounds.Contains(flyRect.center) || flyRect.width < 1f || flyRect.height < 1f) return false;
-            bounds.xMin += 8f;
-            bounds.xMax -= 8f;
-            bounds.yMin += 8f;
-            bounds.yMax -= 8f;
-            if (bounds.width < 1f || bounds.height < 1f) return false;
-            var size = new Vector2(
-                Mathf.Min(bounds.width, Mathf.Max(225f, flyRect.width)),
-                Mathf.Min(bounds.height, hasStatus ? 77f : 37f));
-            var preferred = new Vector2(flyRect.xMax - size.x, Bounds(stats).yMax + 6f);
-
-            obstacles.Clear();
-            Avoid(fly);
-            Avoid(buy ? buy.transform as RectTransform : null);
-            Avoid(requisition ? requisition.transform as RectTransform : null);
-            Avoid(inventoryTiles);
-
-            float xmin = bounds.xMin, xmax = bounds.xMax - size.x;
-            float ymin = bounds.yMin, ymax = bounds.yMax - size.y;
-            candidateX.Clear();
-            candidateY.Clear();
-            candidateX.Add(preferred.x);
-            candidateX.Add(xmin);
-            candidateX.Add(xmax);
-            candidateY.Add(preferred.y);
-            candidateY.Add(ymin);
-            candidateY.Add(ymax);
-            foreach (var obstacle in obstacles)
-            {
-                candidateX.Add(obstacle.xMin - size.x);
-                candidateX.Add(obstacle.xMax);
-                candidateY.Add(obstacle.yMin - size.y);
-                candidateY.Add(obstacle.yMax);
-            }
-
-            Vector2 origin = new Vector2(Mathf.Clamp(preferred.x, xmin, xmax), Mathf.Clamp(preferred.y, ymin, ymax));
-            float best = float.PositiveInfinity;
-            foreach (float x in candidateX)
-            foreach (float y in candidateY)
-            {
-                var point = new Vector2(Mathf.Clamp(x, xmin, xmax), Mathf.Clamp(y, ymin, ymax));
-                float distance = (point - preferred).sqrMagnitude;
-                if (distance >= best) continue;
-                if (!IsClear(new Rect(point, size))) continue;
-                origin = point;
-                best = distance;
-            }
-
-            if (float.IsPositiveInfinity(best)) return false;
-            var position = new Vector2(origin.x + size.x, origin.y);
-            if (panel.anchoredPosition != position) panel.anchoredPosition = position;
-            if (panel.sizeDelta != size) panel.sizeDelta = size;
-            return true;
-        }
-
-        private bool IsClear(Rect candidate)
-        {
-            foreach (var obstacle in obstacles)
-                if (obstacle.Overlaps(candidate)) return false;
-            return true;
-        }
-
-        private Rect Bounds(RectTransform item)
-        {
-            item.GetWorldCorners(corners);
-            var first = root.InverseTransformPoint(corners[0]);
-            Vector2 min = first, max = first;
-            for (int i = 1; i < corners.Length; i++)
-            {
-                Vector2 point = root.InverseTransformPoint(corners[i]);
-                min = Vector2.Min(min, point);
-                max = Vector2.Max(max, point);
-            }
-            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
-        }
-
-        private void Avoid(RectTransform item)
-        {
-            if (!item || !item.gameObject.activeInHierarchy) return;
-            Rect area = Bounds(item);
-            if (area.width < 1f || area.height < 1f) return;
-            const float gap = 5f;
-            obstacles.Add(Rect.MinMaxRect(area.xMin - gap, area.yMin - gap, area.xMax + gap, area.yMax + gap));
         }
 
         private void SetInventoryHidden(bool hidden)
@@ -444,6 +439,7 @@ namespace Vortex.StrikeCrew
 
         private void OnDisable()
         {
+            RestoreLayout();
             soloWsoFor = null;
             soloLaunchRejected = false;
             SetInventoryHidden(false);
@@ -478,7 +474,17 @@ namespace Vortex.StrikeCrew
 
         private void SetRoleTint(Button button, bool selected)
         {
-            button.targetGraphic.color = selected ? Color.Lerp(roleColor, Color.white, .21f) : roleColor;
+            // The shared UISprite is white. Selection is driven by the Button's
+            // ColorBlock, separately from transient focus and pointer hover.
+            var colors = FlyButton(menu).colors;
+            if (!selected)
+            {
+                colors.normalColor = new Color(.23f, .29f, .32f, .75f);
+                colors.highlightedColor = colors.selectedColor = new Color(.34f, .46f, .48f, 1f);
+            }
+            else colors.normalColor = Color.Lerp(colors.normalColor, colors.highlightedColor, .38f);
+            colors.disabledColor = colors.normalColor;
+            button.colors = colors;
         }
 
         private static TMP_Text Label(RectTransform rect, TMP_Text template, string text)
@@ -488,9 +494,8 @@ namespace Vortex.StrikeCrew
             label.fontSharedMaterial = template.fontSharedMaterial;
             label.color = template.color;
             label.characterSpacing = template.characterSpacing;
-            label.enableAutoSizing = true;
-            label.fontSizeMin = 12f;
-            label.fontSizeMax = 20f;
+            label.fontSize = 20f;
+            label.enableAutoSizing = false;
             label.raycastTarget = false;
             label.text = text;
             return label;

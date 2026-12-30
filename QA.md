@@ -1,3 +1,9 @@
+# Hangar and crew checks for 0.8.2.9
+
+At a compatible airbase, open the FS-20 menu, select the Night Attack variant and reopen the menu. Check that each allowed variant appears once. Repeat with one variant disabled. For delayed registration, hold entries out of the initial inventory snapshot and return them while the grid is open. Confirm that other families keep their own selectors.
+
+On E, EX and G, check seat selection, shared targeting, radar, NAV and rear display interaction. With a private server and matching clients, check the pilot and WSO shares, a disconnect and a new reservation.
+
 # Hangar compatibility in 0.8.2.7
 
 The inventory patches now use Priority.Last. Other plugins can still modify the grid after grouping. See the release page for the tested combination.

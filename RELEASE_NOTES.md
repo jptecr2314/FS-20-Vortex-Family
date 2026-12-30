@@ -1,21 +1,25 @@
-# FS-20 Vortex Family 0.8.2.7
+# FS-20 Vortex Family 0.8.2.9
 
-## Hangar variant selector
+## Hangar fix
 
-Select **FS-20** in the hangar to open the available Vortex variants. This update addresses a report of separate aircraft tiles when using multiple mods. The family now groups its tiles at Harmony Priority.Last when the inventory opens or refreshes, matching the Ifrit and Mercator selectors.
+If the aircraft list was still loading when you opened the hangar, the FS-20 menu could show only the original Vortex or miss individual variants. The menu now picks up late arrivals while the aircraft grid is open. You can keep your existing stock and variant settings.
 
-The exact mod combination behind the report is unknown. If you still see separate entries, please share your NOMM modpack, the mission name and your BepInEx/LogOutput.log from the affected session.
+The hangar fix cannot restore a plugin that failed to load. If variants are still missing, please include the mission, your mod list and the BepInEx/LogOutput.log from that session.
 
-Aircraft, loadouts and flight controls are unchanged. The FQ-20A camera recovery fix from 0.8.2.6 is included.
+## Two-seat Vortex updates
 
-## Update the whole group
+- On the FS-20E, FS-20EX and E/F-20G, choose pilot or WSO in the hangar. Invite a teammate flying the same variant, opt into Quick Match or choose an AI pilot. The crew shortcut defaults to F9.
+- The rear cockpit keeps the Vortex panel. Hold Alt and click the side keys for FLT, TAC, STRS and SYS. Both TAC displays share a zoom setting. Radar state, weapon counts, countermeasures and warnings follow the aircraft.
+- Select a tracked hostile on the map to designate it. Open NAV and right-click to set a destination. Shift and right-click append waypoints, up to 12 in total. Set altitude and speed per leg. A human pilot gets guidance and retains control.
+- Two human crew members share the aircraft's personal damage credit equally. A solo player or a WSO with an AI pilot keeps the full share. Faction rewards are counted once.
 
-1. Close Nuclear Option and stop the server. Update **both the host and every client** to **0.8.2.7**.
-2. In NOMM, choose the FS-20 Vortex Family pre-release. If you previously installed 0.8.3, select 0.8.2.7 manually. For a manual installation, download **FS-20-Vortex-Family.zip** and replace the entire `BepInEx/plugins/VortexConventional` folder.
-3. Keep **BuiltinPaints** and **Pathfinder** inside that folder. Disable any standalone Pathfinder copy. Restart the host and wait for the mods to finish loading before joining.
+## Installation
 
-Requires **BepInEx 5.4.23.6** and **Blueprinter 2.2.0 or later**. Use the same Blueprinter build and aircraft and weapon packs on both sides. Check that your exported mod list actually includes the FS-20 entry.
+- Close the game and stop the server. Use the same 0.8.2.9 package on the host and all clients.
+- In NOMM, update the existing FS-20 Vortex Family entry on the pre-release channel. For a manual install, use FS-20-Vortex-Family.zip and replace the entire BepInEx/plugins/VortexConventional folder.
+- Keep BuiltinPaints and Pathfinder inside that folder. Disable any standalone Pathfinder copy.
+- Requires BepInEx 5.4.23.6 and Blueprinter 2.2.0 or later. Use the same Blueprinter build on both sides.
 
-If joining still fails, save the host and affected client's `BepInEx/LogOutput.log` from the same attempt. Include the game build and mod versions with your report.
+Target game version is Nuclear Option 0.35.4.
 
-AI assisted development and verification. See the included notices for details.
+Jp.T

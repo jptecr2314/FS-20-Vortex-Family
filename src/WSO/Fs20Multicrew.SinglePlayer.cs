@@ -9,13 +9,33 @@ namespace Vortex.StrikeCrew
 {
     public sealed partial class Fs20Multicrew
     {
-        private sealed class SinglePlayerSortie
+        private sealed class AiSortie
         {
             internal Player Player;
             internal OwnedAirframe Airframe;
             internal float Deadline;
             internal Aircraft Aircraft;
             internal Airbase Airbase;
+            internal readonly WeaponSelection PilotSelection = new WeaponSelection(), WsoSelection = new WeaponSelection();
+            internal bool RunningAi, Controlled;
+            internal readonly Route Plan = new Route();
+
+            internal void BeginControl()
+            {
+                PilotSelection.Capture(Aircraft.weaponManager);
+                WsoSelection.Capture(Aircraft.weaponManager);
+                Controlled = true;
+            }
+
+            internal void EndControl()
+            {
+                Plan.Clear();
+                Controlled = false;
+                Fs20WsoControls.Release(Aircraft);
+                if (Aircraft && Aircraft.weaponManager && !RunningAi) PilotSelection.Apply(Aircraft.weaponManager);
+                WsoSelection.Targets.Clear();
+                PilotSelection.Targets.Clear();
+            }
         }
 
         private sealed class WeaponSelection
@@ -43,12 +63,11 @@ namespace Vortex.StrikeCrew
             AccessTools.FieldRefAccess<PilotBaseState, Aircraft>("aircraft");
         private static readonly AccessTools.FieldRef<CountermeasureManager, Aircraft> CountermeasureAircraft =
             AccessTools.FieldRefAccess<CountermeasureManager, Aircraft>("aircraft");
-        private readonly Dictionary<Aircraft, SinglePlayerSortie> singlePlayerSorties =
-            new Dictionary<Aircraft, SinglePlayerSortie>();
-        private readonly WeaponSelection aiWeapons = new WeaponSelection(), wsoWeapons = new WeaponSelection();
-        private SinglePlayerSortie pendingSinglePlayerSortie, returningSinglePlayerSortie;
+        private readonly Dictionary<Aircraft, AiSortie> aiSorties =
+            new Dictionary<Aircraft, AiSortie>();
+        private AiSortie pendingSoloSortie, returningAiSortie;
         private Aircraft singlePlayerRearAircraft;
-        private bool runningNativeAi;
+        private AiSortie soloControl;
         private float singlePlayerBailoutDeadline;
         private string soloBoardingNotice;
 
@@ -58,8 +77,11 @@ namespace Vortex.StrikeCrew
         private Aircraft SinglePlayerWsoAircraft => GameManager.gameState == GameState.SinglePlayer
             ? singlePlayerRearAircraft : null;
 
-        internal static bool IsSinglePlayerWso(Aircraft aircraft) => Instance && aircraft &&
-            Instance.SinglePlayerWsoAircraft == aircraft;
+        private static AiSortie ControlledSortie(Aircraft aircraft) =>
+            Instance && aircraft && Instance.aiSorties.TryGetValue(aircraft, out var sortie) &&
+            sortie.Controlled ? sortie : null;
+
+        internal static bool IsAiWso(Aircraft aircraft) => ControlledSortie(aircraft) != null;
 
         private void InstallSinglePlayerWso(Harmony harmony)
         {
@@ -93,7 +115,7 @@ namespace Vortex.StrikeCrew
 
         internal bool PrepareSinglePlayerWso(AircraftDefinition definition, Airbase airbase)
         {
-            if (GameManager.gameState != GameState.SinglePlayer || pendingSinglePlayerSortie != null ||
+            if (GameManager.gameState != GameState.SinglePlayer || pendingSoloSortie != null ||
                 !TandemDefinition(definition) || !GameManager.GetLocalPlayer(out Player local) || local.Aircraft ||
                 local.AircraftSpawnPending || !NetworkManagerNuclearOption.i ||
                 !NetworkManagerNuclearOption.i.Server.Active) return false;
@@ -101,7 +123,7 @@ namespace Vortex.StrikeCrew
             {
                 OwnedAirframe owned = local.OwnedAirframes[i];
                 if (owned.Definition != definition) continue;
-                pendingSinglePlayerSortie = new SinglePlayerSortie
+                pendingSoloSortie = new AiSortie
                 {
                     Player = local, Airframe = owned, Airbase = airbase, Deadline = Time.unscaledTime + 30f
                 };
@@ -111,137 +133,169 @@ namespace Vortex.StrikeCrew
         }
 
         private static bool TandemDefinition(AircraftDefinition definition) => definition &&
-            Fs20EPlugin.IsEFamily(definition.jsonKey);
+            Fs20Multicrew.Matches(definition);
 
         private static void BeforeSinglePlayerSpawn(ref Player player, GameObject prefab, Hangar spawningHangar,
-            out SinglePlayerSortie __state)
+            out AiSortie __state)
         {
             __state = null;
-            if (GameManager.gameState != GameState.SinglePlayer || !Instance || !player || !spawningHangar || !prefab)
-                return;
-            var pending = Instance.pendingSinglePlayerSortie;
-            if (pending == null || pending.Aircraft || pending.Player != player ||
+            if (!Instance || !player || !spawningHangar || !prefab) return;
+            AiSortie pending;
+            if (GameManager.gameState == GameState.SinglePlayer) pending = Instance.pendingSoloSortie;
+            else if (GameManager.gameState == GameState.Multiplayer && player.IsServer && player.Owner != null &&
+                Instance.crewQueue.TryGetValue(player.Owner, out var entry) && entry.Team == player.HQ &&
+                entry.AsWso && entry.Partner == null && !player.Aircraft) pending = entry.Ai;
+            else return;
+            if (pending == null || !ReferenceEquals(pending.Aircraft, null) || pending.Player != player ||
                 pending.Airframe.Definition.unitPrefab != prefab) return;
             // The normal hangar request still vets the loadout and charges the owned airframe.
             __state = pending;
             player = null;
         }
 
-        private static void AfterSinglePlayerSpawn(Aircraft __result, SinglePlayerSortie __state)
+        private static void AfterSinglePlayerSpawn(Aircraft __result, AiSortie __state)
         {
             if (__state == null || !__result || !Instance) return;
             __state.Aircraft = __result;
             __state.Deadline = Time.unscaledTime + 5f;
-            Instance.singlePlayerSorties[__result] = __state;
+            Instance.aiSorties[__result] = __state;
         }
 
         private static void TrackSinglePlayerSpawnRequest(AircraftDefinition definition, ref UniTask<bool> __result)
         {
-            if (GameManager.gameState != GameState.SinglePlayer || !Instance) return;
-            var pending = Instance.pendingSinglePlayerSortie;
+            if (!Instance) return;
+            if (GameManager.gameState == GameState.Multiplayer && Instance.LaunchingAi && TandemDefinition(definition))
+                __result = Instance.WaitForAiSpawn(__result, Instance.queueSequence);
+            if (GameManager.gameState != GameState.SinglePlayer) return;
+            var pending = Instance.pendingSoloSortie;
             if (pending != null && pending.Airframe.Definition == definition)
                 __result = Instance.WaitForSinglePlayerSpawnRequest(__result, pending);
         }
 
-        private async UniTask<bool> WaitForSinglePlayerSpawnRequest(UniTask<bool> request, SinglePlayerSortie pending)
+        private async UniTask<bool> WaitForAiSpawn(UniTask<bool> request, uint sequence)
         {
             bool accepted = false;
             try { return accepted = await request; }
             finally
             {
-                if (!accepted && !pending.Aircraft && pendingSinglePlayerSortie == pending)
-                    pendingSinglePlayerSortie = null;
+                if (!accepted && LaunchingAi && queueSequence == sequence)
+                {
+                    CancelQueue();
+                    queueStatus = "Launch declined. Check the loadout and airbase.";
+                }
             }
         }
 
-        private static void BeforeSinglePlayerReturn(Aircraft __instance, out SinglePlayerSortie __state)
+        private async UniTask<bool> WaitForSinglePlayerSpawnRequest(UniTask<bool> request, AiSortie pending)
         {
-            __state = null;
-            if (Instance && Instance.singlePlayerSorties.TryGetValue(__instance, out __state))
-                Instance.returningSinglePlayerSortie = __state;
+            bool accepted = false;
+            try { return accepted = await request; }
+            finally
+            {
+                if (!accepted && !pending.Aircraft && pendingSoloSortie == pending)
+                    pendingSoloSortie = null;
+            }
         }
 
-        private static void AfterSinglePlayerReturn(SinglePlayerSortie __state)
+        private static void BeforeSinglePlayerReturn(Aircraft __instance, out AiSortie __state)
         {
-            if (Instance && __state != null && Instance.returningSinglePlayerSortie == __state)
-                Instance.returningSinglePlayerSortie = null;
+            __state = null;
+            if (Instance && Instance.aiSorties.TryGetValue(__instance, out __state))
+                Instance.returningAiSortie = __state;
+        }
+
+        private static void AfterSinglePlayerReturn(AiSortie __state)
+        {
+            if (Instance && __state != null && Instance.returningAiSortie == __state)
+                Instance.returningAiSortie = null;
         }
 
         private static bool ReturnSinglePlayerAirframe(FactionHQ __instance, UnitDefinition unitDefinition, int amount)
         {
-            var sortie = Instance ? Instance.returningSinglePlayerSortie : null;
+            var sortie = Instance ? Instance.returningAiSortie : null;
             if (sortie == null || !sortie.Aircraft || sortie.Aircraft.NetworkHQ != __instance ||
                 sortie.Airframe.Definition != unitDefinition || amount != 1) return true;
             // This AI sortie spent the player's airframe, so return it to that inventory.
-            Instance.singlePlayerSorties.Remove(sortie.Aircraft);
+            Instance.aiSorties.Remove(sortie.Aircraft);
             if (!sortie.Player || sortie.Player.HQ != __instance) return true;
             sortie.Player.OwnedAirframes.Add(sortie.Airframe);
             return false;
         }
 
-        private static bool BeforeSinglePlayerAiFire(Pilot __instance) => !IsSinglePlayerWso(__instance.aircraft);
+        private static bool BeforeSinglePlayerAiFire(Pilot __instance) => !IsAiWso(__instance.aircraft);
 
-        private static bool BeforeSinglePlayerCountermeasure(Aircraft __instance) => !IsSinglePlayerWso(__instance) ||
+        private static bool BeforeSinglePlayerCountermeasure(Aircraft __instance) => !IsAiWso(__instance) ||
             __instance.TryGetComponent<Fs20WsoCountermeasurePulse>(out var pulse) && pulse.Writing;
 
         private static bool BeforeSinglePlayerAiFlares(CountermeasureManager __instance) =>
-            !IsSinglePlayerWso(CountermeasureAircraft(__instance));
+            !IsAiWso(CountermeasureAircraft(__instance));
 
-        private static bool BeforeSinglePlayerAiTargetReport(WeaponManager __instance) => !Instance ||
-            !Instance.runningNativeAi || !Instance.SinglePlayerWsoAircraft ||
-            Instance.SinglePlayerWsoAircraft.weaponManager != __instance;
-
-        private static void BeforeSinglePlayerAi(AIPilotCombatModes __instance, out bool __state)
+        private static bool BeforeSinglePlayerAiTargetReport(WeaponManager __instance)
         {
-            Aircraft plane = CombatAircraft(__instance);
-            __state = IsSinglePlayerWso(plane) && !Instance.runningNativeAi && plane.weaponManager;
-            if (!__state) return;
-            Instance.runningNativeAi = true;
-            Instance.aiWeapons.Apply(plane.weaponManager);
+            if (Instance)
+                foreach (var sortie in Instance.aiSorties.Values)
+                    if (sortie.RunningAi && sortie.Aircraft && sortie.Aircraft.weaponManager == __instance) return false;
+            return true;
         }
 
-        private static void AfterSinglePlayerAi(AIPilotCombatModes __instance, bool __state)
+        private static void BeforeSinglePlayerAi(AIPilotCombatModes __instance, out AiSortie __state)
         {
-            if (!__state || !Instance) return;
-            Instance.runningNativeAi = false;
+            __state = null;
             var plane = CombatAircraft(__instance);
-            if (!IsSinglePlayerWso(plane) || !plane.weaponManager) return;
-            Instance.aiWeapons.Capture(plane.weaponManager);
-            Instance.wsoWeapons.Apply(plane.weaponManager);
+            var sortie = ControlledSortie(plane);
+            if (sortie == null || sortie.RunningAi || !plane.weaponManager) return;
+            __state = sortie;
+            sortie.RunningAi = true;
+            sortie.PilotSelection.Apply(plane.weaponManager);
+        }
+
+        private static void AfterSinglePlayerAi(AiSortie __state)
+        {
+            if (__state == null) return;
+            __state.RunningAi = false;
+            var plane = __state.Aircraft;
+            if (!__state.Controlled || !plane || !plane.weaponManager) return;
+            __state.PilotSelection.Capture(plane.weaponManager);
+            __state.WsoSelection.Apply(plane.weaponManager);
+        }
+
+        private static void ClearAirframeInUse(AiSortie pending)
+        {
+            if (pending.Player && !pending.Player.Aircraft && pending.Player.AirframeInUse.HasValue &&
+                pending.Player.AirframeInUse.Value.Equals(pending.Airframe))
+                pending.Player.NetworkAirframeInUse = null;
         }
 
         private void UpdateSinglePlayerWso()
         {
             if (GameManager.gameState != GameState.SinglePlayer)
             {
-                pendingSinglePlayerSortie = null;
-                singlePlayerSorties.Clear();
+                pendingSoloSortie = null;
+                if (GameManager.gameState != GameState.Multiplayer) aiSorties.Clear();
                 if (!ReferenceEquals(singlePlayerRearAircraft, null)) LeaveSinglePlayerWso();
                 return;
             }
 
-            var pending = pendingSinglePlayerSortie;
+            var pending = pendingSoloSortie;
             if (pending != null)
             {
                 if (pending.Aircraft)
                 {
-                    if (pending.Player && !pending.Player.Aircraft && pending.Player.AirframeInUse.HasValue &&
-                        pending.Player.AirframeInUse.Value.Equals(pending.Airframe))
-                        pending.Player.NetworkAirframeInUse = null;
+                    ClearAirframeInUse(pending);
                     if (LiveSeat(pending.Aircraft) && pending.Aircraft.weaponManager && Fs20WsoView.Enter(pending.Aircraft))
                     {
                         singlePlayerRearAircraft = pending.Aircraft;
                         singlePlayerBailoutDeadline = 0f;
-                        aiWeapons.Capture(singlePlayerRearAircraft.weaponManager);
-                        wsoWeapons.Capture(singlePlayerRearAircraft.weaponManager);
-                        pendingSinglePlayerSortie = null;
+                        soloControl = pending;
+                        pending.BeginControl();
+                        pendingSoloSortie = null;
                         soloBoardingNotice = null;
                         SetWindow(false);
                     }
                 }
-                if (pendingSinglePlayerSortie == pending && Time.unscaledTime >= pending.Deadline)
+                if (pendingSoloSortie == pending && Time.unscaledTime >= pending.Deadline)
                 {
-                    pendingSinglePlayerSortie = null;
+                    pendingSoloSortie = null;
                     var plane = pending.Aircraft;
                     bool recovered = plane && plane.IsServer && !plane.disabled && plane.IsLanded() &&
                         plane.NetworkHQ == pending.Player?.HQ;
@@ -279,7 +333,7 @@ namespace Vortex.StrikeCrew
             var targets = plane.weaponManager ? plane.weaponManager.GetTargetList() : null;
             uint expected = action == Fs20WsoAction.Fire && targets?.Count == 1 && targets[0] ? targets[0].NetId : 0;
             bool accepted = LiveSeat(plane) && Fs20WsoControls.Execute(plane, action, argument, expected);
-            if (accepted && plane.weaponManager) wsoWeapons.Capture(plane.weaponManager);
+            if (accepted && plane.weaponManager) soloControl.WsoSelection.Capture(plane.weaponManager);
             if (!accepted && action == Fs20WsoAction.JammerOn) jammerRequested = false;
             notice = accepted ? "Command sent to aircraft." : "Command blocked by aircraft systems.";
             return true;
@@ -287,14 +341,11 @@ namespace Vortex.StrikeCrew
 
         private void LeaveSinglePlayerWso()
         {
-            var plane = singlePlayerRearAircraft;
-            Fs20WsoControls.Release(plane);
+            soloControl?.EndControl();
+            soloControl = null;
             singlePlayerRearAircraft = null;
             jammerRequested = false;
             contacts = System.Array.Empty<Unit>();
-            if (plane && plane.weaponManager && !runningNativeAi) aiWeapons.Apply(plane.weaponManager);
-            wsoWeapons.Targets.Clear();
-            aiWeapons.Targets.Clear();
             Fs20WsoView.Exit();
             SetWindow(false);
         }

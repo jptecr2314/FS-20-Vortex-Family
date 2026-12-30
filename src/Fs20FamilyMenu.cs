@@ -12,6 +12,95 @@ namespace JpT.NuclearOption.VortexConventional
     // The B tile opens the native A/B/C/T variant tiles.
     public sealed class Fs20FamilyMenu : MonoBehaviour
     {
+        // A late definition can miss the native Initialize snapshot. Refresh only updates
+        // existing buttons. Recover this family's missing entries without re-initializing
+        // the inventory (which also subscribes to reserve notifications).
+        private sealed class LateRoster : MonoBehaviour
+        {
+            private static readonly string[] Keys = Fs20VariantPolicy.Keys;
+            private const string Donor = "SmallFighter1";
+            private AircraftInventoryMenu owner;
+            private Player pilot;
+            private HoverText hover;
+            private List<AircraftSelectionButton> buttons;
+            private List<AircraftDefinition> snapshot;
+            private GameObject prefab;
+            private float next;
+            private readonly List<string> missing = new List<string>();
+            internal static void Bind(AircraftInventoryMenu menu, Player local, HoverText tip,
+                List<AircraftSelectionButton> current)
+            {
+                var pending = menu.GetComponent<LateRoster>();
+                if (pending) pending.enabled = false;
+                if (!local || current == null || !current.Exists(b => b && b.definition?.jsonKey == Donor)) return;
+                var original = (List<AircraftDefinition>)AccessTools.Field(typeof(AircraftInventoryMenu),"sortedAircraftList").GetValue(menu);
+                foreach (string key in Keys)
+                {
+                    if (key == Donor || original.Exists(d => d && d.jsonKey == key) ||
+                        current.Exists(b => b && b.definition?.jsonKey == key)) continue;
+                    if (!pending) pending = menu.gameObject.AddComponent<LateRoster>();
+                    if (!pending.enabled || !pending.owner)
+                    {
+                        pending.owner = menu;
+                        pending.pilot = local;
+                        pending.hover = tip;
+                        pending.snapshot = original;
+                        pending.buttons = current;
+                        pending.prefab = (GameObject)AccessTools.Field(typeof(AircraftInventoryMenu),"buttonPrefab").GetValue(menu);
+                        pending.missing.Clear();
+                        pending.enabled = true;
+                        pending.next = 0;
+                    }
+                    pending.missing.Add(key);
+                }
+            }
+
+            private void LateUpdate()
+            {
+                if (Time.unscaledTime < next) return;
+                next = Time.unscaledTime + .45f;
+                if (!owner || !pilot || !prefab || !owner.buttonsContainer || !owner.isActiveAndEnabled ||
+                    !owner.buttonsContainer.gameObject.activeInHierarchy || Encyclopedia.i == null ||
+                    Encyclopedia.i.aircraft == null || Encyclopedia.Lookup == null) return;
+                bool changed = false;
+                for (int i = missing.Count - 1; i >= 0; i--)
+                {
+                    string key = missing[i];
+                    if (!Encyclopedia.Lookup.TryGetValue(key, out var asset) ||
+                        !(asset is AircraftDefinition def) || !def || !def.unitPrefab ||
+                        !Encyclopedia.i.aircraft.Contains(def) || def.NotAllowed(MissionManager.AllowEventContent)) continue;
+                    if (!buttons.Exists(b => b && b.definition?.jsonKey == key))
+                    {
+                        var tile = Instantiate(prefab, owner.buttonsContainer);
+                        try
+                        {
+                            var button = tile.GetComponent<AircraftSelectionButton>();
+                            button.definition = def;
+                            button.Initialize(owner,pilot,hover);
+                            buttons.Add(button);
+                        }
+                        catch
+                        {
+                            Destroy(tile);
+                            enabled = false;
+                            throw;
+                        }
+                    }
+                    if (!snapshot.Contains(def)) snapshot.Add(def);
+                    missing.RemoveAt(i);
+                    changed = true;
+                }
+                if (missing.Count == 0) enabled = false;
+                if (!changed) return;
+                var selected = (AircraftDefinition)AccessTools.Field(typeof(AircraftInventoryMenu),"selectedType").GetValue(owner);
+                var group = owner.GetComponent<Fs20FamilyMenu>() ?? owner.gameObject.AddComponent<Fs20FamilyMenu>();
+                group.Rebuild(owner,buttons,pilot,hover);
+                owner.Refresh();
+                Debug.Log("[Fs20FamilyMenu] Recovered late hangar entries. Pending: " + missing.Count);
+            }
+        }
+
+
         // Shared Airframes reads these fields by reflection.
         private AircraftSelectionButton family;
         private Player player;
@@ -380,6 +469,7 @@ namespace JpT.NuclearOption.VortexConventional
             [HarmonyPriority(Priority.Last)]
             private static void Postfix(AircraftInventoryMenu __instance, List<AircraftSelectionButton> ___listAircraftButtons, Player ___localPlayer, HoverText ___hoverText, AircraftDefinition ___selectedType)
             {
+                LateRoster.Bind(__instance,___localPlayer,___hoverText,___listAircraftButtons);
                 var group = __instance.GetComponent<Fs20FamilyMenu>() ?? __instance.gameObject.AddComponent<Fs20FamilyMenu>();
                 group.Rebuild(__instance, ___listAircraftButtons, ___localPlayer, ___hoverText);
                 group.Refresh(___selectedType);

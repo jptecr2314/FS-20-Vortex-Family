@@ -5,10 +5,11 @@ using UnityEngine;
 
 namespace Vortex.StrikeCrew
 {
-    internal static class Fs20WsoView
+    internal static partial class Fs20WsoView
     {
         // The seated eye aligns with the rear headrest and clears the canopy bow.
-        internal static readonly Vector3 RearEye = new Vector3(.0008f, .7784f, 4.411f);
+        internal static bool LookingAtPanel(Vector3 dir) => active?.pointer?.LookingAt(dir) == true;
+        private static readonly Vector3 RearEye = new Vector3(.0008f, .7784f, 4.411f);
         private const float RestingPitch = 23f;
         private const float MinimumEntryFieldOfView = 68f;
         private static readonly AccessTools.FieldRef<Pilot, SkinnedMeshRenderer> PilotSkin =
@@ -23,6 +24,10 @@ namespace Vortex.StrikeCrew
 
         internal static void InstallMapHooks(Harmony harmony)
         {
+            InstallRearInputs(harmony);
+            // A spectator launch envelope is projected across the rear MFD glass.
+            harmony.Patch(AccessTools.Method(typeof(global::NuclearOption.PhysicalHUD.PhysicalHUDRoot),
+                "UpdateSpectatorReticle"), prefix: new HarmonyMethod(typeof(Fs20WsoView), nameof(RearReticle)));
             // The back-seater deliberately has no local pilot aircraft. The stock map
             // consequently offers spectator jumps and respawn controls while seated.
             harmony.Patch(AccessTools.Method(typeof(DynamicMap), "JumpCameraTo"),
@@ -31,6 +36,34 @@ namespace Vortex.StrikeCrew
                 prefix: new HarmonyMethod(typeof(Fs20WsoView), nameof(AllowSpectatorAction)));
             harmony.Patch(AccessTools.Method(typeof(DynamicMap), "ShouldShowAirbase"),
                 postfix: new HarmonyMethod(typeof(Fs20WsoView), nameof(FilterSpawnIcons)));
+            harmony.Patch(AccessTools.Method(typeof(UnitMapIcon), nameof(UnitMapIcon.ClickIcon)),
+                prefix: new HarmonyMethod(typeof(Fs20WsoView), nameof(RearMapClick)));
+        }
+
+        // The stock icon selects a spectator camera when CombatHUD.aircraft is null.
+        // Send the same crew command as a sight designation, without claiming the pilot HUD.
+        private static bool RearMapClick(UnitMapIcon __instance)
+        {
+            if (!IsActive || !DynamicMap.mapMaximized) return true;
+            var map = DynamicMap.i;
+            var crew = Fs20Multicrew.Instance;
+            var plane = active.Aircraft;
+            if (!map || !map.IsCursorInMapRectangle() || !__instance.isActiveAndEnabled ||
+                !crew || !crew.MfdKeysAvailable || crew.WsoAircraft != plane ||
+                GameplayUI.GameIsPaused || InputFieldChecker.InsideInputField || RadialMenuIsVisible)
+                return false;
+
+            var target = __instance.unit;
+            if (!Fs20WsoControls.CanSelectTarget(plane, target) ||
+                (TargetListSelector.i && TargetListSelector.i.CheckExclusions(target))) return false;
+            crew.RequestAction(Fs20WsoAction.SelectTarget, target.NetId);
+            active?.SyncMapMarker();
+            return false;
+        }
+
+        private static void RearReticle(Aircraft __0, ref bool __1)
+        {
+            if (IsActive && __0 == active.Aircraft) __1 = false;
         }
 
         private static bool AllowSpectatorAction() => !IsActive || !DynamicMap.mapMaximized;
@@ -57,7 +90,7 @@ namespace Vortex.StrikeCrew
         }
 
         internal static void DrawPointer() { if (IsActive) active.pointer?.Draw(); }
-        internal static void ReleasePointer() => active?.pointer?.Release();
+        internal static void ReleasePointer() { active?.pointer?.Release(); active?.MouseLook(false); }
         internal static Vector3 LookDirection => IsActive ? active.Manager.transform.forward : Vector3.zero;
 
         internal static bool RadialMenuIsVisible
@@ -109,7 +142,7 @@ namespace Vortex.StrikeCrew
 
         private static bool CanSeeSeat(Aircraft aircraft) =>
             aircraft && aircraft.definition &&
-            Fs20EPlugin.IsEFamily(aircraft.definition.jsonKey) &&
+            Fs20Multicrew.Matches(aircraft.definition) &&
             !aircraft.disabled && aircraft.cockpit && !aircraft.cockpit.IsDetached() &&
             aircraft.pilots != null && aircraft.pilots.Length == 2 && aircraft.pilots[1] &&
             !aircraft.pilots[1].dead && !aircraft.pilots[1].ejected;
@@ -120,6 +153,34 @@ namespace Vortex.StrikeCrew
             internal readonly Aircraft Aircraft;
             internal readonly Unit PreviousFollow;
             internal bool DisplacedByMap;
+            private UnitMapIcon rearMarker;
+
+            // Show only a confirmed weapon target. A map highlight alone is not a lock.
+            internal void SyncMapMarker()
+            {
+                var map = DynamicMap.i;
+                var targets = map && DynamicMap.mapMaximized && Aircraft && Aircraft.weaponManager
+                    ? Aircraft.weaponManager.GetTargetList() : null;
+                var target = targets != null && targets.Count == 1 ? targets[0] : null;
+                if (rearMarker && target && rearMarker.unit == target &&
+                    map.selectedIcons.Contains(rearMarker) && Fs20WsoControls.CanSelectTarget(Aircraft, target)) return;
+                ClearMapMarker();
+                if (!target || !map.TryGetIcon(target, out var icon) || !icon ||
+                    !icon.isActiveAndEnabled || map.selectedIcons.Contains(icon) ||
+                    !Fs20WsoControls.CanSelectTarget(Aircraft, target) ||
+                    (TargetListSelector.i && TargetListSelector.i.CheckExclusions(target))) return;
+                map.SelectIcon(target);
+                if (map.selectedIcons.Contains(icon)) rearMarker = icon;
+            }
+
+            private void ClearMapMarker()
+            {
+                var icon = rearMarker;
+                rearMarker = null;
+                var map = DynamicMap.i;
+                if (map && icon && icon.unit && map.selectedIcons.Contains(icon))
+                    map.DeselectIcon(icon.unit);
+            }
             private readonly Vector3 cockpitEye;
             private readonly Quaternion cockpitOrientation;
             private readonly Pilot rear;
@@ -130,7 +191,43 @@ namespace Vortex.StrikeCrew
             private readonly List<SpectatorMask> spectatorMasks = new List<SpectatorMask>();
             private SkinnedMeshRenderer rearSkin;
             private bool restoreRearSkin, entered;
-            private bool overlayWasEnabled;
+            private readonly List<Renderer> maskedFlightSymbols = new List<Renderer>();
+            private bool overlayWasEnabled, restoreMap, mapCaptured, lookCaptured, previousVisible;
+            private CursorLockMode previousLock;
+            private int wheelFrame = -1;
+            private RearWarnings warnings;
+            private RearWidgets widgets;
+            internal readonly Defense defense = new Defense();
+            internal void MouseLook(bool enable)
+            {
+                if (enable)
+                {
+                    if (!lookCaptured)
+                    {
+                        previousLock = Cursor.lockState;
+                        previousVisible = Cursor.visible;
+                        lookCaptured = true;
+                    }
+                    if (Cursor.lockState != CursorLockMode.Locked) Cursor.lockState = CursorLockMode.Locked;
+                    if (Cursor.visible) Cursor.visible = false;
+                }
+                else if (lookCaptured)
+                {
+                    lookCaptured = false;
+                    if (Cursor.lockState != CursorLockMode.Locked) return;
+                    Cursor.lockState = previousLock;
+                    Cursor.visible = previousVisible;
+                }
+            }
+
+            private void ShowMap()
+            {
+                if (!DynamicMap.i || DynamicMap.mapMaximized) return;
+                var map = DynamicMap.i.gameObject;
+                if (!mapCaptured) { restoreMap = map.activeSelf; mapCaptured = true; }
+                bool visible = !GameplayUI.UIHidden;
+                if (map.activeSelf != visible) DynamicMap.EnableCanvas(visible);
+            }
             private float priorNear, priorOverlayFieldOfView, priorMainFieldOfView;
             private float yaw;
             private float pitch = RestingPitch;
@@ -157,8 +254,21 @@ namespace Vortex.StrikeCrew
                 restoreRearSkin = rearSkin && rearSkin.enabled;
                 if (rearSkin) rearSkin.enabled = false;
                 Aircraft.SetCockpitRenderers(true);
+                warnings = new RearWarnings(Aircraft);
+                warnings.Update();
                 Aircraft.SetDoppler(false);
                 FlightHud.EnableCanvas(false);
+                widgets = new RearWidgets();
+                // The native projected pilot ladder otherwise crosses both rear displays.
+                // Preserve pre-existing masks and leave target and warning markers live.
+                var hud = SceneSingleton<global::NuclearOption.PhysicalHUD.PhysicalHUDRoot>.i;
+                if (hud)
+                    foreach (var symbol in hud.GetComponentsInChildren<MeshRenderer>(true))
+                    {
+                        if (symbol.forceRenderingOff || (symbol.name != "PitchLadderTape" && symbol.name != "Waterline")) continue;
+                        symbol.forceRenderingOff = true;
+                        maskedFlightSymbols.Add(symbol);
+                    }
                 foreach (var widgets in Object.FindObjectsOfType<UnitDebug>(true))
                     spectatorMasks.Add(new SpectatorMask(widgets.gameObject));
                 priorNear = manager.mainCamera.nearClipPlane;
@@ -180,7 +290,7 @@ namespace Vortex.StrikeCrew
                 display = Fs20WsoDisplay.Create(Aircraft);
                 hmd = Fs20WsoHmd.Attach(manager, Aircraft);
                 if (display != null) navigation = new Fs20WsoMfdNavigation(display);
-                if (display != null && display.Interactive)
+                if (display != null)
                     pointer = new Fs20WsoPointer(Aircraft.cockpit.transform, cockpitEye, navigation);
             }
 
@@ -214,10 +324,29 @@ namespace Vortex.StrikeCrew
 
             internal void ReleasePresentation()
             {
+                ClearMapMarker();
                 pointer?.Dispose();
+                warnings?.Close();
+                warnings = null;
+                defense.Stop();
+                MouseLook(false);
+                if (mapCaptured && DynamicMap.i && !DynamicMap.mapMaximized)
+                    DynamicMap.EnableCanvas(restoreMap);
+                mapCaptured = false;
+                var menu = SceneSingleton<RadialMenuMain>.i;
+                if (menu && WheelAircraft(menu) == Aircraft)
+                {
+                    menu.CloseMenu();
+                    WheelAircraft(menu) = null;
+                }
+                widgets?.Restore();
+                widgets = null;
                 pointer = null;
                 foreach (var mask in spectatorMasks) mask.Restore();
                 spectatorMasks.Clear();
+                foreach (var symbol in maskedFlightSymbols)
+                    if (symbol) symbol.forceRenderingOff = false;
+                maskedFlightSymbols.Clear();
                 if (hmd) hmd.Release();
                 hmd = null;
                 if (rear && rear.ejected) display?.PowerOff();
@@ -244,29 +373,34 @@ namespace Vortex.StrikeCrew
                     (Input.GetKeyDown(KeyCode.LeftAlt) || Input.GetKeyDown(KeyCode.RightAlt)))
                     DynamicMap.i.Minimize();
                 bool controlsAvailable = inputReady && !DynamicMap.mapMaximized;
-                bool freeLook = controlsAvailable && input.GetButton("Free Look");
-                bool available = controlsAvailable && Fs20Multicrew.Instance && Fs20Multicrew.Instance.MfdKeysAvailable;
-                bool pointing = pointer != null && pointer.Update(manager.mainCamera, available && display.Interactive);
-                navigation?.Update(input, available && !freeLook && !pointing);
-                if (controlsAvailable && !pointing)
+                ShowMap();
+                if (DynamicMap.mapMaximized || rearMarker) SyncMapMarker();
+                warnings?.Update();
+                bool alt = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+                bool ready = controlsAvailable && Fs20Multicrew.Instance && Fs20Multicrew.Instance.MfdKeysAvailable;
+                if (RadialMenuIsVisible) wheelFrame = Time.frameCount;
+                bool flying = ready && !alt && wheelFrame < Time.frameCount - 1 && Application.isFocused;
+                if (!flying) { MouseLook(false); defense.Stop(); }
+                pointer?.Update(manager.mainCamera, ready && display.Interactive);
+                navigation?.Update(input, flying && display.Interactive);
+                if (flying)
                 {
+                    MouseLook(true);
                     if (input.GetButtonDown("Center"))
                     {
                         yaw = 0f;
                         pitch = RestingPitch;
                     }
-                    if (freeLook || !PlayerSettings.virtualJoystickEnabled && !Cursor.visible)
-                    {
-                        float rate = 120f * PlayerSettings.viewSensitivity * Time.unscaledDeltaTime;
-                        yaw = Mathf.Clamp(yaw + rate * input.GetAxis("Pan View"), -155f, 155f);
-                        float tilt = rate * input.GetAxis("Tilt View") * (PlayerSettings.viewInvertPitch ? -1f : 1f);
-                        pitch = Mathf.Clamp(pitch + tilt, -60f, 65f);
-                    }
+                    float rate = 120f * PlayerSettings.viewSensitivity * Time.unscaledDeltaTime;
+                    yaw = Mathf.Clamp(yaw + rate * input.GetAxis("Pan View"), -155f, 155f);
+                    float tilt = rate * input.GetAxis("Tilt View") * (PlayerSettings.viewInvertPitch ? -1f : 1f);
+                    pitch = Mathf.Clamp(pitch + tilt, -60f, 65f);
                     fieldOfView = Mathf.Clamp(fieldOfView - 5f * input.GetAxis("Zoom View"), 35f, 100f);
                 }
                 manager.mainCamera.fieldOfView = Mathf.Lerp(manager.mainCamera.fieldOfView, fieldOfView, .2f);
                 manager.cockpitCamRender.fieldOfView = manager.mainCamera.fieldOfView;
                 ApplyPose(manager);
+                if (flying) ReadControls(input, Aircraft, manager.mainCamera);
                 display?.Update();
             }
 

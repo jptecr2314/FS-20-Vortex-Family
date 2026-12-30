@@ -1,5 +1,7 @@
+using Vortex.StrikeCrew.Networking;
 using System;
 using System.Collections.Generic;
+using System.Reflection.Emit;
 using HarmonyLib;
 using Mirage;
 using NuclearOption.Networking;
@@ -18,12 +20,17 @@ namespace Vortex.StrikeCrew
         }
 
         private readonly Dictionary<uint, Fs20CrewMessage> crewLosses = new Dictionary<uint, Fs20CrewMessage>();
+        private Fs20CrewMessage pendingCrewKill;
+        private static readonly AccessTools.FieldRef<Unit, Dictionary<PersistentID, float>> DamageCredit =
+            AccessTools.FieldRefAccess<Unit, Dictionary<PersistentID, float>>("damageCredit");
         private static Func<FactionHQ, Color> feedFactionColor;
 
         private static void InstallCrewDeathFeed(Harmony harmony)
         {
             feedFactionColor = AccessTools.MethodDelegate<Func<FactionHQ, Color>>(
                 AccessTools.Method(typeof(MessageManager), "ColorFromFaction"));
+            harmony.Patch(AccessTools.Method(typeof(Unit), "ReportKilled", new[] { typeof(KillCause) }),
+                transpiler: new HarmonyMethod(typeof(Fs20Multicrew), nameof(BeforePlayerRewards)));
             harmony.Patch(AccessTools.Method(typeof(MessageManager), nameof(MessageManager.RpcKillMessage)),
                 prefix: new HarmonyMethod(typeof(Fs20Multicrew), nameof(AnnounceCrewLoss)));
             harmony.Patch(AccessTools.GetDeclaredMethods(typeof(MessageManager)).Find(m => m.Name.StartsWith("UserCode_RpcKillMessage_", StringComparison.Ordinal)),
@@ -31,11 +38,98 @@ namespace Vortex.StrikeCrew
                 finalizer: new HarmonyMethod(typeof(Fs20Multicrew), nameof(RestoreCrewKillLabel)));
         }
 
-        private static void AnnounceCrewLoss(MessageManager __instance, PersistentID killedID, KillType killedType)
+        // Resolve the current crew on the authority only. A client never sends a score or a claim.
+        private bool AttackingCrew(PersistentID id, FactionHQ victim, out Player pilot, out Player wso)
+        {
+            pilot = wso = null;
+            if (!victim || !id.TryGetUnit(out Unit source) || !(source is Aircraft plane) ||
+                !plane.IsServer || !LiveSeat(plane) || plane.NetworkHQ == victim || !plane.NetworkHQ) return false;
+            if (GameManager.gameState == GameState.SinglePlayer)
+            {
+                wso = ControlledSortie(plane)?.Player;
+                return wso && wso.HQ == plane.NetworkHQ && !wso.Aircraft;
+            }
+            if (GameManager.gameState != GameState.Multiplayer ||
+                !seats.TryGetValue(plane.NetId, out Seat seat) || seat.Aircraft != plane ||
+                seat.Guest == null || !CanBoard(seat.Guest, seat) || !PlayerFor(seat.Guest, out wso)) return false;
+            pilot = plane.Player;
+            return seat.Ai != null || (pilot && pilot != wso && pilot.HQ == plane.NetworkHQ);
+        }
+
+        // At this point the game has already paid the faction. Edit only the per-player
+        // factors before the stock loop calculates score, allocation and notifications.
+        private static IEnumerable<CodeInstruction> BeforePlayerRewards(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = new List<CodeInstruction>(instructions);
+            var enumerate = AccessTools.Method(typeof(Dictionary<Player, float>), "GetEnumerator", Type.EmptyTypes);
+            var reward = AccessTools.Method(typeof(FactionHQ), "ReportKillAction");
+            int at = code.FindIndex(i => i.Calls(enumerate));
+            if (at < 0 || at != code.FindLastIndex(i => i.Calls(enumerate)) ||
+                reward == null || code.FindIndex(i => i.Calls(reward)) <= at)
+            {
+                Debug.LogWarning("[FS-20 WSO] Unknown kill reward loop. Keeping native rewards.");
+                return code;
+            }
+            code.InsertRange(at, new[] {
+                new CodeInstruction(OpCodes.Dup).MoveLabelsFrom(code[at]),
+                new CodeInstruction(OpCodes.Ldarg_0),
+                new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(Fs20Multicrew), nameof(ShareCrewCredit)))
+            });
+            return code;
+        }
+
+        private static void ShareCrewCredit(Dictionary<Player, float> credits, Unit target)
         {
             var service = Instance;
-            if (!service || !__instance.IsServer || GameManager.gameState != GameState.Multiplayer ||
-                killedType != KillType.Aircraft || !killedID.TryGetUnit(out Unit killed) ||
+            if (!service || !target.IsServer || (service.seats.Count == 0 && service.aiSorties.Count == 0) ||
+                !UnitRegistry.TryGetPersistentUnit(target.persistentID, out var victim)) return;
+            var damage = DamageCredit(target);
+            if (damage == null || damage.Count == 0) return;
+            float total = 0f;
+            foreach (var amount in damage.Values) total += amount;
+            if (!(total > 0f) || float.IsInfinity(total)) return;
+
+            // Match Unit.ReportKilled's per-source cutoff and denominator, including other attackers.
+            // Only transfer this aircraft's contribution. A pilot can have damage from a prior sortie.
+            var hq = victim.GetHQ();
+            foreach (var entry in damage)
+            {
+                float share = entry.Value / total;
+                if (!(share >= .01f && share <= 1f) ||
+                    !service.AttackingCrew(entry.Key, hq, out var pilot, out var wso) ||
+                    !UnitRegistry.TryGetPersistentUnit(entry.Key, out var attacker) ||
+                    attacker.GetHQ() != wso.HQ || (attacker.player && attacker.player != pilot && attacker.player != wso))
+                    continue;
+                if (!pilot && attacker.player == wso) continue;
+                float portion = pilot ? share * .5f : share;
+                if (attacker.player)
+                {
+                    if (!credits.TryGetValue(attacker.player, out float original) || original < portion) continue;
+                    credits[attacker.player] = original - portion;
+                }
+                if (attacker.player != wso) AddCredit(credits, wso, portion);
+                if (pilot && attacker.player != pilot) AddCredit(credits, pilot, portion);
+            }
+        }
+
+        private static void AddCredit(Dictionary<Player, float> credits, Player player, float portion)
+        {
+            credits.TryGetValue(player, out float current);
+            credits[player] = current + portion;
+        }
+
+        private static void AnnounceCrewLoss(MessageManager __instance, PersistentID killerID, PersistentID killedID, KillType killedType)
+        {
+            var service = Instance;
+            if (!service || !__instance.IsServer || GameManager.gameState != GameState.Multiplayer) return;
+            if (killerID.IsValid && UnitRegistry.TryGetPersistentUnit(killedID, out var victim) &&
+                service.AttackingCrew(killerID, victim.GetHQ(), out var front, out var rear))
+            {
+                var kill = Message(Fs20CrewOp.CrewKill, killerID.Id, front ? front.NetId : 0, target: rear.NetId);
+                kill.ExpectedTarget = killedID.Id;
+                service.SendFeedMetadata(__instance, kill);
+            }
+            if (killedType != KillType.Aircraft || !killedID.TryGetUnit(out Unit killed) ||
                 !(killed is Aircraft plane) || !Tandem(plane) ||
                 !service.seats.TryGetValue(plane.NetId, out Seat seat) || seat.Aircraft != plane ||
                 plane.pilots == null || plane.pilots.Length != 2 || !plane.pilots[0] || !plane.pilots[1] ||
@@ -59,6 +153,7 @@ namespace Vortex.StrikeCrew
                 {
                     // A listen host renders the stock RPC synchronously rather than receiving it on the network.
                     if (message.Operation == Fs20CrewOp.CrewLoss) ReceiveCrewLoss(message);
+                    else if (message.Operation == Fs20CrewOp.CrewKill) pendingCrewKill = message;
                     else ReceiveCrewEjection(message);
                 }
             }
@@ -78,29 +173,58 @@ namespace Vortex.StrikeCrew
                 ? identity.GetComponent<Player>() : null;
         }
 
-        private static void SetCrewKillLabel(PersistentID killedID, KillType killedType, out KillLabel __state)
+        private struct FeedLabels
+        {
+            internal KillLabel Attacker, Victim;
+        }
+
+        private static void SetCrewKillLabel(PersistentID killerID, PersistentID killedID, KillType killedType, out FeedLabels __state)
         {
             __state = default;
             var service = Instance;
-            if (!service || killedType != KillType.Aircraft ||
+            if (!service) return;
+            var kill = service.pendingCrewKill;
+            service.pendingCrewKill = default;
+            if (killerID.IsValid && killerID.Id != killedID.Id)
+            {
+                if (GameManager.gameState == GameState.SinglePlayer &&
+                    UnitRegistry.TryGetPersistentUnit(killedID, out var victim) &&
+                    service.AttackingCrew(killerID, victim.GetHQ(), out _, out var solo))
+                    __state.Attacker = LabelCrew(killerID, null, solo);
+                else if (kill.Aircraft == killerID.Id && kill.ExpectedTarget == killedID.Id)
+                {
+                    var front = FeedPlayer(kill.Lease);
+                    if (front || kill.Lease == 0)
+                        __state.Attacker = LabelCrew(killerID, front, FeedPlayer(kill.Target));
+                }
+            }
+            if (killedType != KillType.Aircraft ||
                 !service.crewLosses.TryGetValue(killedID.Id, out var loss)) return;
 
             service.crewLosses.Remove(killedID.Id);
-            if (!UnitRegistry.TryGetPersistentUnit(killedID, out var unit) ||
-                !(unit.definition is AircraftDefinition definition) || VariantCode(definition) == 0) return;
-
             var pilot = FeedPlayer(loss.Lease);
-            var wso = FeedPlayer(loss.Target);
-            if (!pilot || !wso) return;
+            if (pilot) __state.Victim = LabelCrew(killedID, pilot, FeedPlayer(loss.Target));
+        }
 
-            __state = new KillLabel { Unit = unit, Name = unit.unitName, Player = unit.player };
-            string pilotName = pilot.GetDisplayName(PlayerNameContext.Other);
+        private static KillLabel LabelCrew(PersistentID id, Player pilot, Player wso)
+        {
+            if (!wso || !UnitRegistry.TryGetPersistentUnit(id, out var unit) ||
+                !(unit.definition is AircraftDefinition definition) || VariantCode(definition) == 0) return default;
+            var original = new KillLabel { Unit = unit, Name = unit.unitName, Player = unit.player };
+            string pilotName = pilot ? pilot.GetDisplayName(PlayerNameContext.Other) : "AI";
             string wsoName = wso.GetDisplayName(PlayerNameContext.Other);
             unit.unitName = $"({pilotName} & {wsoName}) [{definition.unitName}]";
             if (GameManager.IsLocalPlayer(wso)) unit.player = wso;
+            return original;
         }
 
-        private static void RestoreCrewKillLabel(KillLabel __state)
+        private static void RestoreCrewKillLabel(FeedLabels __state)
+        {
+            RestoreLabel(__state.Attacker);
+            RestoreLabel(__state.Victim);
+        }
+
+        private static void RestoreLabel(KillLabel __state)
         {
             if (__state.Unit == null) return;
             __state.Unit.unitName = __state.Name;
@@ -145,4 +269,3 @@ namespace Vortex.StrikeCrew
         }
     }
 }
-

@@ -34,12 +34,32 @@ namespace Vortex.StrikeCrew
                 prefix: new HarmonyMethod(typeof(Fs20WsoControls), nameof(KeepWsoCountermeasure)));
         }
 
+        internal enum RadarMode : byte { Unknown, Standby, On, Failed, Missing }
+
+        internal static RadarMode ReadRadar(Aircraft plane)
+        {
+            if (!plane || !plane.radar) return RadarMode.Missing;
+            if (!plane.radar.IsOperational()) return RadarMode.Failed;
+            return plane.radar.activated ? RadarMode.On : RadarMode.Standby;
+        }
+
+        internal static string RadarLabel(Aircraft plane)
+        {
+            switch (Fs20Multicrew.RearRadar(plane))
+            {
+                case RadarMode.On: return "ON";
+                case RadarMode.Standby: return "STBY";
+                case RadarMode.Failed: return "FAIL";
+                default: return "N/A";
+            }
+        }
+
         internal static bool Owns(Aircraft aircraft)
         {
             return aircraft && aircraft.Identity.IsSpawned && aircraft.LocalSim && aircraft.definition &&
                 (aircraft.HasAuthority && aircraft.Player && aircraft.Player.IsLocalPlayer ||
-                 aircraft.IsServer && Fs20Multicrew.IsSinglePlayerWso(aircraft)) &&
-                Fs20EPlugin.IsEFamily(aircraft.definition.jsonKey);
+                 aircraft.IsServer && Fs20Multicrew.IsAiWso(aircraft)) &&
+                Fs20Multicrew.Matches(aircraft.definition);
         }
 
         internal static bool CanSelectTarget(Aircraft aircraft, Unit target)
@@ -107,7 +127,7 @@ namespace Vortex.StrikeCrew
                     if (targets.Count > 1 || (targets.Count == 1 && !CanSelectTarget(aircraft, targets[0]))) return false;
                     uint activeTarget = targets.Count == 1 ? targets[0].NetId : 0;
                     if (activeTarget != expectedTarget) return false;
-                    if (Fs20Multicrew.IsSinglePlayerWso(aircraft)) weapons.Fire();
+                    if (Fs20Multicrew.IsAiWso(aircraft)) weapons.Fire();
                     else aircraft.pilots[0].Fire();
                     return true;
 
@@ -126,8 +146,8 @@ namespace Vortex.StrikeCrew
                     return true;
 
                 case Fs20WsoAction.ToggleRadar:
-                    if (!aircraft.radar) return false;
-                    if (Fs20Multicrew.IsSinglePlayerWso(aircraft)) SetRadar(aircraft, !aircraft.radar.activated);
+                    if (!aircraft.radar || !aircraft.radar.IsOperational()) return false;
+                    if (Fs20Multicrew.IsAiWso(aircraft)) SetRadar(aircraft, !aircraft.radar.activated);
                     else aircraft.CmdToggleRadar();
                     return true;
 

@@ -1,3 +1,4 @@
+using Vortex.StrikeCrew.Networking;
 using System.Collections.Generic;
 using System.Linq;
 using Mirage;
@@ -25,8 +26,12 @@ namespace Vortex.StrikeCrew
             internal uint Variant, Request;
             internal ulong Order;
             internal bool AsWso;
-            internal CrewQueueEntry Partner;
+            internal CrewQueueEntry Partner, Invitation;
+            internal bool Quick, Incoming;
+            internal uint InvitationId;
+            internal float Expires;
             internal float BoardingDeadline;
+            internal AiSortie Ai;
         }
 
         private readonly Dictionary<INetworkPlayer, CrewQueueEntry> crewQueue = new Dictionary<INetworkPlayer, CrewQueueEntry>();
@@ -34,6 +39,28 @@ namespace Vortex.StrikeCrew
         private uint queuedVariant, queueSequence, pendingQueuedBoard, boardingVariant;
         private float queueReplyDeadline;
         private string queueStatus;
+        private enum AiLaunch { None, Offered, Requested, Approved, Launching }
+        private AiLaunch aiLaunch;
+        private const byte OfferAi = 4, ApproveAi = 8;
+        internal bool CanRequestAi => IsQueued && QueuedAsWso && !IsMatched && aiLaunch == AiLaunch.Offered;
+        internal bool AiApproved => aiLaunch == AiLaunch.Approved;
+        internal bool LaunchingAi => aiLaunch == AiLaunch.Launching;
+
+        internal void RequestAiPilot()
+        {
+            if (!CanRequestAi) return;
+            aiLaunch = AiLaunch.Requested;
+            queueStatus = "Requesting AI pilot…";
+            queueReplyDeadline = Time.unscaledTime + 5f;
+            if (!Send(Fs20CrewOp.RequestAiPilot, queuedVariant, queueSequence)) ClearLocalQueue();
+        }
+
+        internal void LaunchAiPilot()
+        {
+            aiLaunch = AiLaunch.Launching;
+            queueReplyDeadline = Time.unscaledTime + 35f;
+            queueStatus = "Waiting for the aircraft…";
+        }
 
         internal bool IsQueued => queuedVariant != 0;
         internal bool IsSelectorBoarding => pendingQueuedBoard != 0 || guestBoarding;
@@ -61,6 +88,8 @@ namespace Vortex.StrikeCrew
             if (variant == 0 || !CrewQueueAvailable || IsQueuedFor(definition) && QueuedAsWso == asWso) return;
             if (++queueSequence == 0) ++queueSequence;
             pendingQueuedBoard = 0;
+            ResetChoice();
+            aiLaunch = AiLaunch.None;
             queuedVariant = variant;
             QueuedAsWso = asWso;
             IsMatched = false;
@@ -84,6 +113,8 @@ namespace Vortex.StrikeCrew
 
         private void ClearLocalQueue()
         {
+            aiLaunch = AiLaunch.None;
+            ResetChoice();
             queuedVariant = 0;
             pendingQueuedBoard = 0;
             if (!guestBoarding) boardingVariant = 0;
@@ -124,9 +155,26 @@ namespace Vortex.StrikeCrew
             if (state.Aircraft != queuedVariant) return;
             QueuedAsWso = (state.Action & 1) != 0;
             IsMatched = (state.Action & 2) != 0;
-            queueStatus = IsMatched
-                ? (QueuedAsWso ? "Pilot found. Waiting for them to fly." : "WSO found. Select your loadout and fly.")
-                : (QueuedAsWso ? "Waiting for a pilot on your team…" : "Waiting for a WSO on your team…");
+            Quick = (state.Action & Auto) != 0;
+            Incoming = (state.Action & Received) != 0;
+            OtherPlayer = state.Target;
+            invitationId = state.ExpectedTarget;
+            if (IsMatched || OtherPlayer != 0) candidates.Clear();
+            // A match or an incoming request takes precedence over a late AI click.
+            if (QueuedAsWso && !IsMatched && (state.Action & ApproveAi) != 0 && aiLaunch == AiLaunch.Requested)
+            {
+                aiLaunch = AiLaunch.Approved;
+                queueReplyDeadline = Time.unscaledTime + 4f;
+                return;
+            }
+            aiLaunch = (state.Action & OfferAi) != 0 ? AiLaunch.Offered : AiLaunch.None;
+            queueStatus = IsMatched ? (QueuedAsWso ? "Waiting for pilot to fly" : "Crew ready")
+                : OtherPlayer != 0 ? (Incoming ? (QueuedAsWso ? "Pilot invitation" : "WSO request") : "Awaiting reply")
+                : (state.Action & Gone) == Gone ? "Partner unavailable"
+                : (state.Action & Denied) != 0 ? "Request declined"
+                : (state.Action & Expired) != 0 ? "Request expired"
+                : Quick ? "Searching for crew…"
+                : QueuedAsWso ? "Available pilots" : "Available WSOs";
         }
 
         private void UpdateLocalQueue()
@@ -165,41 +213,35 @@ namespace Vortex.StrikeCrew
                 AsWso = request.Action == 1
             };
             crewQueue.Add(sender, entry);
+            rosterDirty = true;
             SweepCrewQueue();
             if (entry.Partner == null) ReportQueue(entry);
-        }
-
-        private static void ReportQueue(CrewQueueEntry entry)
-        {
-            byte state = (byte)((entry.AsWso ? 1 : 0) | (entry.Partner != null ? 2 : 0));
-            Reply(entry.Peer, Message(Fs20CrewOp.QueueState, entry.Variant, entry.Request, state));
         }
 
         private void DropQueueEntry(CrewQueueEntry entry, CrewQueueReason reason, bool notifyEntry = true)
         {
             if (!crewQueue.Remove(entry.Peer)) return;
+            rosterDirty = true;
+            if (entry.Invitation != null) EndInvitation(entry, Gone, false);
             if (notifyEntry)
                 Reply(entry.Peer, Message(Fs20CrewOp.QueueState, lease: entry.Request, target: (uint)reason));
             if (entry.Partner == null) return;
             CrewQueueEntry waiting = entry.Partner;
             entry.Partner = waiting.Partner = null;
-            ReportQueue(waiting);
+            waiting.BoardingDeadline = 0;
+            ReportQueue(waiting, Gone);
         }
 
         private void MatchWaitingCrew()
         {
-            var waitingPilots = crewQueue.Values.Where(entry => !entry.AsWso && entry.Partner == null && !entry.Player.Aircraft)
+            var waitingPilots = crewQueue.Values.Where(entry => !entry.AsWso && entry.Quick && Available(entry))
                 .OrderBy(entry => entry.Order);
             foreach (CrewQueueEntry pilot in waitingPilots)
             {
-                CrewQueueEntry wso = crewQueue.Values.Where(entry => entry.AsWso && entry.Partner == null &&
-                    entry.Variant == pilot.Variant && entry.Team == pilot.Team && !entry.Player.Aircraft)
+                CrewQueueEntry wso = crewQueue.Values.Where(entry => entry.AsWso && entry.Quick && Compatible(pilot, entry))
                     .OrderBy(entry => entry.Order).FirstOrDefault();
                 if (wso == null) continue;
-                pilot.Partner = wso;
-                wso.Partner = pilot;
-                ReportQueue(pilot);
-                ReportQueue(wso);
+                Pair(pilot, wso);
             }
         }
 
@@ -212,14 +254,73 @@ namespace Vortex.StrikeCrew
                     DropQueueEntry(entry, CrewQueueReason.Unavailable);
                     continue;
                 }
+                if (entry.Invitation != null && Time.unscaledTime >= entry.Expires) EndInvitation(entry, Expired);
                 Aircraft plane = player.Aircraft;
                 if (plane && (entry.AsWso || entry.Partner == null || plane.disabled ||
                     plane.definition && VariantCode(plane.definition) != entry.Variant))
                     DropQueueEntry(entry, CrewQueueReason.DeployEnded);
             }
+            foreach (var entry in crewQueue.Values.Where(e => e.Ai != null).ToArray())
+                TryBoardAiCrew(entry);
             MatchWaitingCrew();
             foreach (CrewQueueEntry pilot in crewQueue.Values.Where(entry => !entry.AsWso && entry.Partner != null).ToArray())
                 TryBoardMatchedCrew(pilot);
+            PublishRoster();
+        }
+
+        private void ReserveAiPilot(INetworkPlayer peer, Player player, Fs20CrewMessage request)
+        {
+            if (!crewQueue.TryGetValue(peer, out var entry) || entry.Request != request.Lease ||
+                entry.Variant != request.Aircraft || !entry.AsWso || entry.Player != player || entry.Ai != null) return;
+            if (entry.Partner != null || entry.Invitation != null)
+            {
+                ReportQueue(entry);
+                return;
+            }
+            // Reserve this queue entry before acknowledging the click. The stock launch still
+            // validates the inventory, airbase and loadout. No aircraft is created by this packet.
+            if (!player.Aircraft && !player.AircraftSpawnPending && player.HQ && player.HQ == entry.Team &&
+                !seats.Values.Any(seat => seat.Guest == peer))
+            {
+                for (int i = player.OwnedAirframes.Count - 1; i >= 0; i--)
+                {
+                    var owned = player.OwnedAirframes[i];
+                    if (!TandemDefinition(owned.Definition)) continue;
+                    entry.Quick = false;
+                    rosterDirty = true;
+                    entry.Ai = new AiSortie
+                    {
+                        Player = player, Airframe = owned, Deadline = Time.unscaledTime + 30f
+                    };
+                    ReportQueue(entry);
+                    PublishRoster();
+                    return;
+                }
+            }
+            DropQueueEntry(entry, CrewQueueReason.Unavailable);
+        }
+
+        private void TryBoardAiCrew(CrewQueueEntry entry)
+        {
+            var pending = entry.Ai;
+            var plane = pending.Aircraft;
+            if (plane)
+            {
+                ClearAirframeInUse(pending);
+                var seat = new Seat { Aircraft = plane, Ai = pending };
+                if (plane.weaponManager && CanBoard(entry.Peer, seat) && !seats.ContainsKey(plane.NetId))
+                {
+                    pending.BeginControl();
+                    seats.Add(plane.NetId, seat);
+                    DropQueueEntry(entry, CrewQueueReason.AircraftReady);
+                    GrantSeat(plane.NetId, seat, entry.Peer, entry.Request);
+                    return;
+                }
+            }
+            if (Time.unscaledTime < pending.Deadline) return;
+            DropQueueEntry(entry, CrewQueueReason.AircraftNotVisible);
+            if (plane && plane.IsServer && !plane.Player && !plane.disabled && plane.IsLanded() &&
+                plane.NetworkHQ == entry.Team) plane.ReturnToInventory();
         }
 
         private void TryBoardMatchedCrew(CrewQueueEntry pilot)

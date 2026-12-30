@@ -1,4 +1,4 @@
-# FS-20 Vortex Family 0.8.2.7
+# FS-20 Vortex Family 0.8.2.9
 
 **By Jp.T** · Nuclear Option 0.35.4
 
@@ -69,7 +69,10 @@ The radiation badge is drawn separately beside the aircraft name so it fits the 
 
 ## Rear cockpit and multiplayer
 
-The E, EX and G support a weapons systems officer. In single player, select **WSO** and press **Fly** for an AI pilot. Use **F9** for crew functions. Hold **Alt** to select a page on a lower display.
+- On the FS-20E, FS-20EX and E/F-20G, choose pilot or WSO in the hangar. Invite a teammate flying the same variant, opt into Quick Match or choose an AI pilot. The crew shortcut defaults to F9.
+- The rear cockpit keeps the Vortex panel. Hold Alt and click the side keys for FLT, TAC, STRS and SYS. Both TAC displays share a zoom setting. Radar state, weapon counts, countermeasures and warnings follow the aircraft.
+- Select a tracked hostile on the map to designate it. Open NAV and right-click to set a destination. Shift and right-click append waypoints, up to 12 in total. Set altitude and speed per leg. A human pilot gets guidance and retains control.
+- Two human crew members share the aircraft's personal damage credit equally. A solo player or a WSO with an AI pilot keeps the full share. Faction rewards are counted once.
 
 Multiplayer is experimental. Use the same family package, game build, Blueprinter version and shared aircraft and weapon content on the host and clients. Leave Pathfinder unequipped in network sessions. Update all participants together. Wait for the mods to load before starting a session.
 

@@ -37,6 +37,17 @@ namespace Vortex.StrikeCrew
             for (var t = filter.transform; t && t != tub; t = t.parent)
                 relative = Matrix4x4.TRS(t.localPosition, t.localRotation, t.localScale) * relative;
             for (int i = 0; i < vertices.Length; ++i) vertices[i] = relative.MultiplyPoint3x4(vertices[i]);
+            // The overview, both MFDs and their central bezel form one visual field.
+            Vector2 lo = Vector2.positiveInfinity, hi = Vector2.negativeInfinity;
+            foreach (int index in mesh.triangles)
+            {
+                Vector3 offset = vertices[index] - origin;
+                if (offset.z <= .001f) continue;
+                var point = new Vector2(offset.x/offset.z, offset.y/offset.z);
+                lo = Vector2.Min(lo,point);
+                hi = Vector2.Max(hi,point);
+            }
+            gazeBounds = Rect.MinMaxRect(lo.x-.015f,lo.y-.015f,hi.x+.015f,hi.y+.015f);
         }
 
         internal bool Update(Camera camera, bool available)
@@ -67,6 +78,7 @@ namespace Vortex.StrikeCrew
             var dir = camera.ScreenPointToRay(mouse).direction;
             hover = Hit(cockpit.worldToLocalMatrix.MultiplyVector(dir).normalized);
             if (right) navigation.Handle(Fs20WsoMfdKey.Back);
+            else if(left && hover<0 && hitSide>=0) navigation.Activate(hitSide,hitPixel);
             else if (hover >= 0)
             {
                 if (wheel != 0) navigation.Step(hover / 4, wheel < 0 ? -1 : 1);
@@ -75,9 +87,16 @@ namespace Vortex.StrikeCrew
             return true;
         }
 
+        private Rect gazeBounds;
+        internal bool LookingAt(Vector3 dir)
+        {
+            var local = cockpit.worldToLocalMatrix.MultiplyVector(dir);
+            return local.z > .001f && gazeBounds.Contains(new Vector2(local.x/local.z, local.y/local.z));
+        }
+        private int hitSide; private Vector2Int hitPixel;
         private int Hit(Vector3 direction)
         {
-            for (int side = 0; side < surfaces.Length; ++side)
+            hitSide=-1; for (int side = 0; side < surfaces.Length; ++side)
             {
                 var indices = surfaces[side];
                 for (int i = 0; i < indices.Length; i += 3)
@@ -98,7 +117,7 @@ namespace Vortex.StrikeCrew
                     float px = (at.x*RearMfdCanvas.Width - rect.x) * RearMfdCanvas.PageWidth / rect.width;
                     float py = ((1f-at.y)*RearMfdCanvas.Height - rect.y) * RearMfdCanvas.PageHeight / rect.height;
                     var pixel = new Vector2Int(Mathf.FloorToInt(px), Mathf.FloorToInt(py));
-                    for (int tab = 0; tab < 4; ++tab)
+                    hitSide=side; hitPixel=pixel; for (int tab = 0; tab < 4; ++tab)
                         if (Fs20WsoDisplay.TabRect(tab).Contains(pixel)) return side * 4 + tab;
                     return -1;
                 }

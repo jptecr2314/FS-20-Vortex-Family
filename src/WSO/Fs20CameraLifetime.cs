@@ -15,7 +15,7 @@ namespace Vortex.StrikeCrew
             if (GameManager.gameState != GameState.SinglePlayer && GameManager.gameState != GameState.Multiplayer) return;
             if (!__instance || !(__instance.parentUnit is Aircraft owner)) return;
             var definition = owner.definition;
-            if (!definition || !Fs20EPlugin.IsEFamily(definition.jsonKey)) return;
+            if (!Fs20Multicrew.Matches(definition)) return;
 
             var manager = CameraStateManager.i;
             if (!manager) return;

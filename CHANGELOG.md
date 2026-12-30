@@ -1,5 +1,10 @@
 # FS-20 Vortex Family
 
+## 0.8.2.9
+
+- Restore missing Vortex entries when their aircraft definitions reach the hangar after the initial inventory snapshot. Existing stock and variant filters still apply.
+- Update crew selection, rear displays, radar and NAV for the E, EX and G. Split personal damage credit between human crew members.
+
 ## 0.8.2.7
 
 - Run FS-20 grouping at Harmony Priority.Last when the hangar inventory opens or refreshes. This improves compatibility with other inventory patches.

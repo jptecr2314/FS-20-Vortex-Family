@@ -1,3 +1,4 @@
+using Vortex.StrikeCrew.Networking;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -11,12 +12,12 @@ using Object = UnityEngine.Object;
 namespace Vortex.StrikeCrew
 {
     /// <summary>Owns the local operator's instruments for the duration of one seat assignment.</summary>
-    internal sealed class Fs20WsoDisplay : IDisposable
+    internal sealed partial class Fs20WsoDisplay : IDisposable
     {
         private const float KnotsPerMetrePerSecond = 1.9438445f;
         private const float FeetPerMetre = 3.28084f;
         internal const string PanelName = Fs20WsoCockpitGeometry.CameraPrefix + Fs20WsoCockpitGeometry.Face;
-        private static readonly string[] PageNames = { "PFD / FLIGHT", "TSD / TACTICAL", "SMS / STORES", "ENGINE / SYSTEMS" };
+        private static readonly string[] PageNames = { "ATT / FLIGHT", "TSD / RADAR", "STORES", "ENG / SYSTEMS" };
         private static readonly string[] TabNames = { "FLT", "TAC", "STRS", "SYS" };
         private static readonly AccessTools.FieldRef<TacScreen, TextMeshProUGUI> TacticalClock =
             AccessTools.FieldRefAccess<TacScreen, TextMeshProUGUI>("timeDisplay");
@@ -209,11 +210,11 @@ namespace Vortex.StrikeCrew
             float now = Time.unscaledTime;
             if (now < nextDraw) return;
             nextDraw = now + .1f;
-            ReadInstruments();
-            canvas.Begin();
+            ReadInstruments(); UpdateScope();
+            canvas.Begin(); DrawOverview();
             for (int screen = 0; screen < pages.Length; screen++)
                 DrawPage(screen, pages[screen]);
-            DrawOverview();
+
             canvas.Commit();
         }
 
@@ -255,123 +256,165 @@ namespace Vortex.StrikeCrew
             nextDraw = 0f;
         }
 
+        private static readonly int[] RangeKm = { 10, 20, 40, 80, 160 };
+        private static readonly int[] RangeNm = { 5, 10, 20, 40, 80 };
+        private static readonly RectInt RangePlus = new RectInt(10, 238, 92, 34);
+        private static readonly RectInt RangeMinus = new RectInt(10, 279, 92, 34);
+        private int rangeIndex = 2;
+        private float externalKg;
+        private readonly List<global::JpT.NuclearOption.Fs20EEscort.EscortPod> pods = new List<global::JpT.NuclearOption.Fs20EEscort.EscortPod>();
+        private float nextPodCheck;
+        private bool IsEscortVariant => aircraft.definition.jsonKey=="JP_EF20_G";
+        private string TypeName => IsEscortVariant ? "E/F-20G" : aircraft.definition.jsonKey=="JP_FS20_EX" ? "FS-20EX" : "FS-20E";
+        private string Gear => aircraft.gearState==LandingGear.GearState.LockedRetracted?"UP":aircraft.gearState==LandingGear.GearState.LockedExtended?"DOWN":"TRANSIT";
+        private string Ecm => aircraft.GetECMIntensity() > .001f ? "ON" : Fs20WsoControls.CanUseCountermeasure(aircraft,Fs20WsoAction.JammerOn) ? "RDY" : "--";
+        private string Flares => dispensers.Length==0?"--":FlareCount().ToString(CultureInfo.InvariantCulture);
+        private string Cm(string key) => Fs20WsoView.DefenseName==key?"["+key+"]":key;
+        private void Cell(int x,int y,int w,string name,string value,Color32? ink=null)
+        {
+            canvas.Box(x,y,w,30,canvas.Rule);
+            int n=w*43/100;
+            canvas.Text(x+4,y,n,30,name,16,canvas.Green);
+            canvas.Text(x+n+5,y,w-n-10,30,value,18,ink??RearMfdCanvas.White,Right);
+        }
         private void DrawOverview()
         {
+            externalKg=0;
+            foreach(var tank in aircraft.GetFuelTanks())
+                if(tank&&tank.GetComponentInParent<Weapon>()) externalKg+=tank.GetLevel();
+            if(IsEscortVariant && Time.unscaledTime>=nextPodCheck)
+            {
+                nextPodCheck=Time.unscaledTime+1;
+                aircraft.GetComponentsInChildren(false,pods);
+            }
             canvas.Screen(2);
-            bool metric = PlayerSettings.unitSystem == PlayerSettings.UnitSystem.Metric;
-            var selected = aircraft.weaponManager ? aircraft.weaponManager.GetTargetList() : null;
-            var designation = selected?.FirstOrDefault(target => target);
-            var origin = aircraft.transform.position;
-            var current = aircraft.weaponManager ? aircraft.weaponManager.currentWeaponStation : null;
-            bool safe = current == null || current.SafetyIsOn(aircraft);
-            canvas.Text(95, 12, 280, 32, "RDR  /  " + RadarState(), 20, canvas.Green);
-            canvas.Text(387, 12, 343, 32, "W S O    /    T A C T I C A L", 20, canvas.Green, RearMfdCanvas.Align.Center);
-            canvas.Text(745, 12, 275, 32, "HDG  " + Bearing(aircraft.transform.eulerAngles.y), 20, canvas.Green, RearMfdCanvas.Align.Right);
-            canvas.Line(72, 51, 1045, 51, canvas.Dim);
-            int count = Scope(203, 196, 123, metric);
-            canvas.Text(39, 309, 110, 27, metric ? "40 KM" : "20 NM", 17, canvas.Dim);
-            canvas.Text(250, 309, 110, 27, "TRK " + count, 17, canvas.Dim, RearMfdCanvas.Align.Right);
-            canvas.Line(374, 67, 374, 334, canvas.Rule);
-            canvas.Text(395, 71, 315, 29, "DESIGNATION", 19, canvas.Dim);
-            canvas.Text(395, 109, 320, 45, designation ? designation.unitName.ToUpperInvariant() : "NO TARGET",
-                29, designation ? canvas.Amber : RearMfdCanvas.White);
-            Vector3 offset = designation ? designation.transform.position - origin : Vector3.zero;
-            Readout(392, 171, 320, "BRG", designation ? Bearing(Mathf.Atan2(offset.x,offset.z)*Mathf.Rad2Deg) : "---");
-            Readout(392, 212, 320, "RANGE", designation ? Number(offset.magnitude / (metric ? 1000f : 1852f), "0.0") +
-                (metric ? " KM" : " NM") : "---");
-            Readout(392, 253, 320, "ALT", designation ? Number((float)designation.GlobalPosition().y *
-                (metric ? 1f : FeetPerMetre)) + (metric ? " M" : " FT") : "---");
-            Readout(392, 294, 320, "FUEL", Number(aircraft.GetFuelQuantity()) + " KG");
-            canvas.Line(732, 67, 732, 334, canvas.Rule);
-            canvas.Text(754, 71, 289, 29, "WEAPON STATION", 19, canvas.Dim);
-            canvas.Text(754, 109, 303, 45, current?.WeaponInfo ? current.WeaponInfo.weaponName.ToUpperInvariant() :
-                "NO STATION", 28, RearMfdCanvas.White);
-            Readout(751, 171, 310, "SMS", safe ? "SAFE" : "ARMED");
-            Readout(751, 212, 310, "FLARES", dispensers.Length == 0 ? "--" : FlareCount().ToString(CultureInfo.InvariantCulture));
-            Readout(751, 253, 310, "POWER", Percent(charge));
-            var gear = aircraft.gearState;
-            Readout(751, 294, 310, "GEAR", gear == LandingGear.GearState.LockedRetracted ? "UP" :
-                gear == LandingGear.GearState.LockedExtended ? "DOWN" : "TRANSIT");
+            var station=aircraft.weaponManager ? aircraft.weaponManager.currentWeaponStation : null;
+            bool safe=station==null||station.SafetyIsOn(aircraft);
+            float alt=aircraft.GlobalPosition().y;
+            Tape(5,true,"SPD",metricScope?"KM/H":"KT",aircraft.speed*(metricScope?3.6f:KnotsPerMetrePerSecond),metricScope?50:20,95);
+            Tape(1020,false,"ALT",metricScope?"M MSL":"FT MSL",alt*(metricScope?1:FeetPerMetre),metricScope?200:500,95);
+            canvas.Box(107,8,348,307,canvas.Rule);
+            canvas.Text(126,12,225,26,"TSD / "+(RadarState()=="ON"?"RADAR":RadarState()),18,canvas.Green);
+            canvas.Text(352,12,90,26,Bearing(heading),18,canvas.Dim,Right);
+            DrawTactical(true);
+            canvas.Text(116,284,115,27,scale+units,17,canvas.Green);
+            canvas.Text(326,284,120,27,"TRK "+plots.Count,17,canvas.Green,Right);
+            canvas.Text(461,8,165,31,TypeName,22,canvas.Green,Center);
+            canvas.Box(465,43,156,31,safe?canvas.Dim:canvas.Amber);
+            canvas.Text(466,43,154,31,safe?"SMS SAFE":"SMS ARMED",18,safe?canvas.Dim:canvas.Amber,Center);
+            Cell(465,84,156,"RA",Number(aircraft.radarAlt*(metricScope?1:FeetPerMetre))+(metricScope?" M":" FT"));
+            Cell(465,114,156,"M",Number(aircraft.speed/LevelInfo.GetSpeedOfSound(alt),"0.00"));
+            Cell(465,151,156,"FCS",aircraft.flightAssist?"AUTO":"MAN");
+            Cell(465,181,156,"RDR",RadarState(),RadarState()=="FAIL"?canvas.Red:canvas.Green);
+            Cell(465,211,156,"PWR",Percent(charge));
+            Cell(465,241,156,"ENG",fire[0]||fire[1]?"FIRE":!float.IsFinite(rpm[0]+rpm[1])?"--":aircraft.Ignition?"ON":"OFF",fire[0]||fire[1]?canvas.Red:canvas.Green);
+            Cell(465,271,156,"GEAR",Gear);
+            canvas.Text(639,9,250,28,"STORES",20,canvas.Green);
+            canvas.Text(883,9,105,28,"WSO",17,canvas.Dim,Right);
+            canvas.Box(633,39,374,143,canvas.Rule);
+            canvas.Text(642,44,268,35,station?.WeaponInfo?station.WeaponInfo.weaponName.ToUpperInvariant():"NO STATION",21,RearMfdCanvas.White);
+            canvas.Text(908,44,90,35,station?.GetAmmoReadout()??"--",24,canvas.Green,Right);
+            canvas.Line(634,82,1006,82,canvas.Rule);
+            canvas.Text(641,85,358,32,designation!=null&&designated?designated.unitName.ToUpperInvariant():designated?"TRACK LOST":"NO TARGET",20,designation!=null?canvas.Amber:canvas.Dim);
+            var offset=designation!=null?designation.GetPosition()-aircraft.GlobalPosition():Vector3.zero;
+            Cell(637,124,146,"BRG",designation!=null?Bearing(Mathf.Atan2(offset.x,offset.z)*Mathf.Rad2Deg):"--");
+            Cell(787,124,214,"RNG",designation!=null?Number(offset.magnitude/distanceUnit,"0.0")+units:"--");
+            canvas.Line(633,192,1007,192,canvas.Dim);
+            canvas.Text(637,199,120,25,"FUEL KG",16,canvas.Green,Center);
+            canvas.Text(637,231,120,34,Number(aircraft.GetFuelQuantity()),22,RearMfdCanvas.White,Center);
+            canvas.Text(760,199,240,25,"ENG / RPM",16,canvas.Green,Center);
+            for(int i=0;i<2;i++)Cell(760+i*122,232,120,i==0?"L":"R",Percent(rpm[i]),fire[i]?canvas.Red:canvas.Green);
+            Cell(637,276,179,Fs20WsoView.DefenseName=="CHF"?"FLR [CHF]":Cm("FLR"),Flares);
+            Cell(820,276,181,Cm("ECM"),Ecm);
+            canvas.Text(641,314,335,27,designation!=null?"ALT  "+Number(designation.GetPosition().y*(metricScope?1:FeetPerMetre))+(metricScope?" M":" FT"):"",17,canvas.Green,Center);
         }
-
-        internal static RectInt TabRect(int tab) => new RectInt(15 + 145 * tab, 296, 135, 26);
-
-        private void DrawPage(int screen, int page)
+        internal static RectInt TabRect(int tab) => new RectInt(9,47+47*tab,94,39);
+        private void DrawPage(int screen,int page)
         {
             canvas.Screen(screen);
-            canvas.Text(16, 8, 372, 29, PageNames[page], 24, canvas.Green);
-            bool focused = screen == focusedScreen;
-            if (focused) canvas.Box(412, 9, 171, 26, canvas.Green);
-            canvas.Text(418, 9, 159, 26, focused ? (pageOpen ? "ACTIVE" : "SELECT PAGE") : "LIVE",
-                17, focused ? canvas.Green : canvas.Dim, RearMfdCanvas.Align.Right);
-            canvas.Line(14, 39, 586, 39, canvas.Dim);
-            switch (page)
+            bool focus=screen==focusedScreen;
+            canvas.Text(10,6,92,29,screen==0?"L":"R",18,focus?canvas.Green:canvas.Dim,Center);
+            canvas.Text(119,5,295,30,PageNames[page],20,canvas.Green);
+            canvas.Text(416,6,173,28,focus?(pageOpen?"ACTIVE":"SELECT"):TypeName,16,focus?canvas.Green:canvas.Dim,Right);
+            canvas.Line(8,37,590,37,canvas.Rule);
+            for(int i=0;i<4;i++)
             {
-                case 0: DrawFlight(screen); break;
-                case 1: DrawTactical(); break;
-                case 2: DrawStores(); break;
-                case 3: DrawSystems(); break;
+                var r=TabRect(i);
+                bool cursor=focus&&!pageOpen&&i==highlightedPage;
+                canvas.Box(r.x,r.y,r.width,r.height,cursor?canvas.Amber:canvas.Green);
+                if(page==i)canvas.Fill(r.x+2,r.y+2,r.width-4,r.height-4,canvas.Green);
+                canvas.Text(r.x,r.y,r.width,r.height,TabNames[i],17,page==i?RearMfdCanvas.Black:cursor?canvas.Amber:canvas.Green,Center);
             }
-            canvas.Line(14, 288, 586, 288, canvas.Dim);
-            for (int tab = 0; tab < TabNames.Length; tab++)
-            {
-                var rect = TabRect(tab);
-                bool cursor = focused && !pageOpen && tab == highlightedPage;
-                canvas.Fill(rect.x, rect.y, rect.width, rect.height, cursor ? canvas.Green : RearMfdCanvas.Rail);
-                canvas.Box(rect.x, rect.y, rect.width, rect.height, tab == page || cursor ? canvas.Green : canvas.Rule);
-                canvas.Text(rect.x + 2, rect.y, rect.width - 4, rect.height, TabNames[tab], 17,
-                    cursor ? RearMfdCanvas.Black : tab == page ? canvas.Green : canvas.Dim, RearMfdCanvas.Align.Center);
+            switch(page){
+                case 0: DrawFlight(screen);break;
+                case 1: DrawTactical(screen:screen);break;
+                case 2: DrawStores();break;
+                case 3: DrawSystems();break;
             }
         }
 
         private void DrawFlight(int screen)
         {
-            bool metric = PlayerSettings.unitSystem == PlayerSettings.UnitSystem.Metric;
-            var body = aircraft.CockpitRB();
-            var velocity = body ? body.velocity : Vector3.zero;
-            float heightScale = metric ? 1f : FeetPerMetre;
-            Tape(14, true, "SPD", metric ? "KM/H" : "KT",
-                aircraft.speed * (metric ? 3.6f : KnotsPerMetrePerSecond), metric ? 50 : 20);
-            Tape(494, false, "ALT", metric ? "M MSL" : "FT MSL",
-                (float)aircraft.GlobalPosition().y * heightScale, metric ? 200 : 500);
-
-            canvas.Box(115, 50, 370, 195, canvas.Rule);
-            canvas.Screen(screen, new RectInt(116, 51, 368, 193));
-            var attitude = aircraft.transform.eulerAngles;
-            float pitch = -Mathf.DeltaAngle(0f, attitude.x);
-            float roll = Mathf.DeltaAngle(0f, attitude.z) * Mathf.Deg2Rad;
-            var right = new Vector2(Mathf.Cos(roll), Mathf.Sin(roll));
-            var down = new Vector2(-right.y, right.x);
-            right.x *= canvas.UnitX;
-            down.x *= canvas.UnitX;
-            var center = new Vector2(300, 150);
-            for (int mark = -90; mark <= 90; mark += 5)
-            {
-                if (Mathf.Abs(mark - pitch) > 35f) continue;
-                var slot = center + down * (pitch - mark) * 4.2f;
-                float length = mark == 0 ? 300 : mark % 10 == 0 ? 58 : 29;
-                canvas.Line(slot - right * length, slot + right * length, mark == 0 ? canvas.Green : canvas.Dim);
+            canvas.Box(116,46,297,220,canvas.Rule);
+            canvas.Screen(screen,new RectInt(117,47,295,218));
+            var attitude=aircraft.transform.eulerAngles;
+            float pitch=-Mathf.DeltaAngle(0,attitude.x);
+            float roll=Mathf.DeltaAngle(0,attitude.z)*Mathf.Deg2Rad;
+            var right=new Vector2(Mathf.Cos(roll)*canvas.UnitX,Mathf.Sin(roll));
+            var down=new Vector2(-Mathf.Sin(roll)*canvas.UnitX,Mathf.Cos(roll));
+            var center=new Vector2(264,156);
+            for(int mark=-90;mark<=90;mark+=5){
+                if(Mathf.Abs(mark-pitch)>36)continue;
+                if(Mathf.Abs(mark-pitch)>13)continue;
+                var slot=center+down*(pitch-mark)*4;
+                int length=mark==0?54:mark%10==0?32:20;
+                foreach(int side in Sides)canvas.Line(slot+right*(side*8),slot+right*(side*length),mark==0?canvas.Green:canvas.Dim);
             }
-            canvas.Line(238, 150, 277, 150, RearMfdCanvas.White, 2f);
-            canvas.Line(323, 150, 362, 150, RearMfdCanvas.White, 2f);
-            int halfWidth = Mathf.RoundToInt(5 * canvas.UnitX);
-            canvas.Box(300 - halfWidth, 145, 2 * halfWidth, 10, RearMfdCanvas.White);
+            const float radius=91;
+            canvas.Arc(264,156,radius,0,360,canvas.Dim,1.4f);
+            for(int degree=0;degree<360;degree+=10)
+            {
+                float relative=degree-heading;
+                canvas.Line(Radial(center,relative,radius),Radial(center,relative,radius-(degree%30==0?8:4)),canvas.Dim);
+                if(degree%30!=0)continue;
+                var loc=Radial(center,relative,74);
+                bool cardinal=degree%90==0;
+                canvas.Text(loc.x-15,loc.y-10,30,20,cardinal?"NESW"[degree/90].ToString():Azimuths[degree/30],14,cardinal?RearMfdCanvas.White:canvas.Dim,Center);
+            }
+            canvas.Line(254,55,264,65,RearMfdCanvas.White,2);
+            canvas.Line(264,65,274,55,RearMfdCanvas.White,2);
+            bool hasNav=Fs20Multicrew.NavBearing(aircraft,out var course,out var range);
+            if(hasNav)
+            {
+                var cue=global::Fs20EPilotCanvas.Magenta;
+                canvas.Line(Radial(center,course-heading,18),Radial(center,course-heading,86),cue,2);
+                canvas.Text(119,242,290,23,"NAV  "+Bearing(course)+(range<0?"  HDG":"   "+Number(range/distanceUnit,"0.0")+units),16,cue,Center);
+            }
+            canvas.Line(225,156,254,156,RearMfdCanvas.White,2);
+            canvas.Line(274,156,303,156,RearMfdCanvas.White,2);
+            canvas.Box(258,151,12,10,RearMfdCanvas.White);
             canvas.Screen(screen);
-
-            Readout(14, 250, 160, "RA", Number(aircraft.radarAlt * heightScale) + (metric ? " M" : " FT"));
-            Readout(184, 250, 158, "HDG", Bearing(aircraft.transform.eulerAngles.y));
-            Readout(351, 250, 234, "V/S", Number(velocity.y * (metric ? 1f : FeetPerMetre * 60f), "+0;-0;0") +
-                (metric ? " M/S" : " FT/MIN"));
+            var body=aircraft.CockpitRB();
+            Cell(422,47,166,"HDG",Bearing(heading));
+            Cell(422,79,166,"RA",Number(aircraft.radarAlt*(metricScope?1:FeetPerMetre))+(metricScope?" M":" FT"));
+            Cell(422,111,166,"V/S",body?Number(body.linearVelocity.y*(metricScope?1:FeetPerMetre*60),"+0;-0;0")+(metricScope?" M/S":" FPM"):"--");
+            Cell(422,143,166,"FCS",aircraft.flightAssist?"AUTO":"MAN");
+            Cell(422,175,166,"GEAR",Gear);
+            Cell(422,207,166,"RDR",RadarState());
+            Cell(422,239,166,"PWR",Percent(charge));
+            Cell(117,279,229,"SPD",Number(aircraft.speed*(metricScope?3.6f:KnotsPerMetrePerSecond))+(metricScope?" KM/H":" KT"));
+            Cell(353,279,235,"ALT",Number(aircraft.GlobalPosition().y*(metricScope?1:FeetPerMetre))+(metricScope?" M":" FT"));
         }
 
-        private void Tape(int x, bool speed, string label, string unit, float value, int step)
+
+        private void Tape(int x, bool speed, string label, string unit, float value, int step, int vertical)
         {
-            const int mid = 163;
+            int mid = 163+vertical;
             int edge = speed ? x + 90 : x + 1;
             int inward = speed ? -1 : 1;
-            canvas.Text(x, 46, 92, 27, label, 22, canvas.Green, RearMfdCanvas.Align.Center);
-            canvas.Text(x, 72, 92, 21, unit, 15, canvas.Dim, RearMfdCanvas.Align.Center);
-            canvas.Line(edge, 97, edge, 236, canvas.Dim);
+            canvas.Text(x, 46+vertical, 92, 27, label, 22, canvas.Green, RearMfdCanvas.Align.Center);
+            canvas.Text(x, 72+vertical, 92, 21, unit, 15, canvas.Dim, RearMfdCanvas.Align.Center);
+            canvas.Line(edge, 97+vertical, edge, 236+vertical, canvas.Dim);
             if (float.IsFinite(value))
             {
                 int start = Mathf.FloorToInt(value / step) - 2;
@@ -379,7 +422,7 @@ namespace Vortex.StrikeCrew
                 {
                     int number = tick * step;
                     int y = mid - Mathf.RoundToInt(29f * (number - value) / step);
-                    if (y < 103 || y > 230 || Mathf.Abs(y - mid) < 22 || speed && number < 0) continue;
+                    if (y < 103+vertical || y > 230+vertical || Mathf.Abs(y - mid) < 22 || speed && number < 0) continue;
                     canvas.Line(edge, y, edge + 12 * inward, y, canvas.Dim);
                     canvas.Text(x + (speed ? 3 : 18), y - 10, 70, 20,
                         number.ToString(CultureInfo.InvariantCulture), 16, canvas.Dim, RearMfdCanvas.Align.Center);
@@ -390,154 +433,115 @@ namespace Vortex.StrikeCrew
             canvas.Text(x + 2, mid - 15, 88, 30, Number(value), 24, RearMfdCanvas.White, RearMfdCanvas.Align.Center);
         }
 
-        private void DrawTactical()
+        private void DrawRangeKey(RectInt key, bool plus, bool available)
         {
-            bool metric = PlayerSettings.unitSystem == PlayerSettings.UnitSystem.Metric;
-            canvas.Box(15, 50, 286, 229, canvas.Rule);
-            int count = Scope(157, 167, 89, metric);
-            var origin = aircraft.transform.position;
-            var selected = aircraft.weaponManager ? aircraft.weaponManager.GetTargetList() : null;
-            canvas.Text(21, 52, 95, 24, metric ? "40 KM" : "20 NM", 16, canvas.Dim);
-            canvas.Text(199, 52, 96, 24, "HDG " + Bearing(aircraft.transform.eulerAngles.y), 16,
-                canvas.Dim, RearMfdCanvas.Align.Right);
-
-            canvas.Text(320, 53, 253, 29, "TACTICAL DATA", 20, canvas.Green);
-            Readout(319, 87, 264, "RADAR", RadarState());
-            Readout(319, 118, 264, "TRACKS IN RANGE", count.ToString(CultureInfo.InvariantCulture));
-            canvas.Line(319, 151, 583, 151, canvas.Rule);
-            canvas.Text(320, 159, 257, 27, "DESIGNATED", 17, canvas.Dim);
-            var designation = selected?.FirstOrDefault(target => target);
-            if (designation)
-            {
-                Vector3 offset = designation.transform.position - origin;
-                canvas.Text(320, 184, 257, 33, designation.unitName.ToUpperInvariant(), 24, RearMfdCanvas.White);
-                Readout(319, 220, 264, "BRG", Bearing(Mathf.Atan2(offset.x, offset.z) * Mathf.Rad2Deg));
-                Readout(319, 250, 264, "RANGE", Number(offset.magnitude / (metric ? 1000f : 1852f), "0.0") +
-                    (metric ? " KM" : " NM"));
-            }
-            else canvas.Text(320, 184, 257, 33, "NO TARGET", 21, canvas.Dim);
+            var ink = available ? canvas.Green : canvas.Rule;
+            canvas.Fill(key.x, key.y, key.width, key.height, RearMfdCanvas.Rail);
+            canvas.Box(key.x, key.y, key.width, key.height, available ? canvas.Dim : canvas.Rule);
+            var c = key.center;
+            canvas.Line(c.x - 10, c.y, c.x + 10, c.y, ink, 3f);
+            if (plus) canvas.Line(c.x, c.y - 8, c.x, c.y + 8, ink, 3f);
         }
 
-        private int Scope(int x, int y, int radius, bool metric)
-        {
-            float range = metric ? 40000f : 20f * 1852f;
-            for (int ring = 1; ring <= 4; ring++)
-                canvas.Arc(x, y, radius * ring / 4f, 0, 360, canvas.Rule);
-            float horizontal = radius * canvas.UnitX;
-            canvas.Line(x - horizontal, y, x + horizontal, y, canvas.Rule);
-            canvas.Line(x, y - radius, x, y + radius, canvas.Rule);
-            canvas.Line(x, y - 7, x - 7, y + 5, canvas.Green, 2f);
-            canvas.Line(x, y - 7, x + 7, y + 5, canvas.Green, 2f);
-            Quaternion yaw = Quaternion.Euler(0f, -aircraft.transform.eulerAngles.y, 0f);
-            var origin = aircraft.transform.position;
-            var selected = aircraft.weaponManager ? aircraft.weaponManager.GetTargetList() : null;
-            int count = 0;
-            foreach (var target in Fs20WsoControls.Targets(aircraft))
-            {
-                Vector3 delta = yaw * (target.transform.position - origin);
-                if (new Vector2(delta.x, delta.z).sqrMagnitude > range * range) continue;
-                count++;
-                var point = new Vector2(x + horizontal * delta.x / range, y - radius * delta.z / range);
-                bool designated = selected != null && selected.Contains(target);
-                Color32 tint = designated ? canvas.Amber : canvas.Green;
-                if (target is Aircraft || target is Missile)
-                {
-                    canvas.Line(point + new Vector2(0, -5), point + new Vector2(-5, 0), tint);
-                    canvas.Line(point + new Vector2(-5, 0), point + new Vector2(0, 5), tint);
-                    canvas.Line(point + new Vector2(0, 5), point + new Vector2(5, 0), tint);
-                    canvas.Line(point + new Vector2(5, 0), point + new Vector2(0, -5), tint);
-                }
-                else canvas.Box(Mathf.RoundToInt(point.x) - 4, Mathf.RoundToInt(point.y) - 4, 9, 9, tint);
-            }
 
-            return count;
+        private static readonly RectInt ReleaseKey = new RectInt(434,45,153,44);
+        private static RectInt StoreCell(int count,int i)
+        {
+            int columns=count<=4?2:count<=9?3:4;
+            int step=474/columns, row=202/Mathf.Max(2,(count+columns-1)/columns);
+            return new RectInt(116+(i%columns)*step,103+i/columns*row,step-4,row-4);
+        }
+
+        internal void Activate(int screen, float x, float y)
+        {
+            if (!Interactive || !aircraft || (uint)screen >= pages.Length) return;
+            if (pages[screen] == 1)
+            {
+                var point = Vector2Int.FloorToInt(new Vector2(x, y));
+                if (RangePlus.Contains(point) && rangeIndex < RangeKm.Length - 1) rangeIndex++;
+                else if (RangeMinus.Contains(point) && rangeIndex > 0) rangeIndex--;
+                else return;
+                nextDraw = 0f;
+                return;
+            }
+            if (pages[screen] != 2) return;
+            if (ReleaseKey.Contains(Vector2Int.FloorToInt(new Vector2(x,y))))
+            {
+                Fs20WsoView.ReleaseStore(aircraft);
+                return;
+            }
+            int count = Mathf.Min(aircraft.weaponStations?.Count ?? 0, 16);
+            for (int i = 0; i < count; i++)
+                if (StoreCell(count, i).Contains(new Vector2Int((int)x, (int)y)))
+                {
+                    Fs20WsoView.SelectStore(aircraft.weaponStations[i]);
+                    return;
+                }
         }
 
         private void DrawStores()
         {
-            var current = aircraft.weaponManager ? aircraft.weaponManager.currentWeaponStation : null;
-            canvas.Box(15, 50, 570, 41, canvas.Rule);
-            canvas.Text(22, 52, 387, 37, current?.WeaponInfo ? current.WeaponInfo.weaponName.ToUpperInvariant() : "NO STATION",
-                23, RearMfdCanvas.White);
-            bool safe = current == null || current.SafetyIsOn(aircraft);
-            canvas.Text(416, 52, 160, 37, safe ? "SMS SAFE" : "SMS ARMED", 21,
-                safe ? canvas.Dim : canvas.Green, RearMfdCanvas.Align.Right);
-
-            var stations = aircraft.weaponStations;
-            int count = Mathf.Min(stations?.Count ?? 0, 16);
-            if (count == 0) canvas.Text(23, 109, 530, 34, "NO STORES LOADED", 21, canvas.Dim);
-            int columns = count <= 6 ? 2 : count <= 12 ? 3 : 4;
-            int pitch = 576 / columns;
-            int row = count <= 6 ? 60 : 45;
-            for (int i = 0; i < count; i++)
-            {
-                var station = stations[i];
-                if (station == null) continue;
-                int x = 15 + (i % columns) * pitch;
-                int y = 100 + (i / columns) * row;
-                int title = row == 60 ? 24 : 17;
-                bool active = station == current;
-                Color32 tint = active ? canvas.Green : canvas.Dim;
-                if (active) canvas.Fill(x, y, pitch - 6, row - 4, RearMfdCanvas.Rail);
-                canvas.Box(x, y, pitch - 6, row - 4, active ? canvas.Green : canvas.Rule);
-                canvas.Text(x + 6, y + 1, pitch - 66, title, "STA " + station.Number.ToString("00"), title - 3, tint);
-                canvas.Text(x + pitch - 59, y + 1, 47, title, station.GetAmmoReadout(), title - 2,
-                    station.Ammo > 0 ? RearMfdCanvas.White : canvas.Amber, RearMfdCanvas.Align.Right);
-                canvas.Text(x + 6, y + title + 1, pitch - 18, row - title - 7,
-                    station.WeaponInfo ? station.WeaponInfo.weaponName.ToUpperInvariant() : "EMPTY",
-                    row == 60 ? 23 : 17, active ? RearMfdCanvas.White : canvas.Green);
+            var current=aircraft.weaponManager?aircraft.weaponManager.currentWeaponStation:null;
+            bool safe=current==null||current.SafetyIsOn(aircraft), ready=Fs20WsoView.CanRelease(aircraft,current);
+            canvas.Text(118,43,305,26,current?.WeaponInfo?current.WeaponInfo.weaponName.ToUpperInvariant():"NO STATION",20,RearMfdCanvas.White);
+            canvas.Text(118,69,300,22,(safe?"SMS SAFE":"SMS ARMED")+"    "+(current?.GetAmmoReadout()??"--"),16,safe?canvas.Dim:canvas.Amber);
+            var r=ReleaseKey;
+            canvas.Box(r.x,r.y,r.width,r.height,ready?canvas.Amber:canvas.Rule);
+            canvas.Text(r.x,r.y,r.width,r.height,!Fs20WsoControls.CanSelectStation(current)?"PILOT":safe?"SAFE":ready?"RELEASE":"WAIT",19,ready?canvas.Amber:canvas.Dim,Center);
+            canvas.Line(116,95,588,95,canvas.Dim);
+            int count=Mathf.Min(aircraft.weaponStations?.Count??0,16);
+            if(count==0)canvas.Text(116,135,470,40,"NO STORES",22,canvas.Dim,Center);
+            for(int i=0;i<count;i++){
+                var station=aircraft.weaponStations[i];if(station==null)continue;
+                var b=StoreCell(count,i);
+                bool active=station==current;
+                var color=active?canvas.Green:canvas.Dim;
+                canvas.Box(b.x,b.y,b.width,b.height,color);
+                int row=b.height/2;
+                if(active){canvas.Box(b.x+2,b.y+2,b.width-4,b.height-4,canvas.Green);canvas.Fill(b.x+3,b.y+4,4,row-6,canvas.Green);}
+                canvas.Text(b.x+10,b.y,b.width/2-5,row,"S"+station.Number.ToString("00"),17,active?RearMfdCanvas.White:color);
+                canvas.Text(b.x+b.width/2,b.y,b.width/2-5,row,station.GetAmmoReadout(),21,station.Ammo>0?RearMfdCanvas.White:canvas.Amber,Right);
+                canvas.Text(b.x+4,b.y+row,b.width-8,row,station.WeaponInfo?(string.IsNullOrEmpty(station.WeaponInfo.shortName)?station.WeaponInfo.weaponName:station.WeaponInfo.shortName).ToUpperInvariant():"EMPTY",20,active?RearMfdCanvas.White:canvas.Green,Center);
             }
         }
-
         private void DrawSystems()
         {
-            for (int i = 0; i < 2; i++) Engine(i, 94 + 164 * i);
-            canvas.Line(176, 54, 176, 223, canvas.Rule);
-            canvas.Line(339, 54, 339, 223, canvas.Rule);
-            canvas.Text(354, 54, 228, 26, "SYSTEM STATUS", 19, canvas.Green);
-            string gear = aircraft.gearState == LandingGear.GearState.LockedRetracted ? "UP" :
-                aircraft.gearState == LandingGear.GearState.LockedExtended ? "DOWN" : "TRANSIT";
-            Readout(353, 83, 230, "RADAR", RadarState());
-            Readout(353, 113, 230, "FCS", aircraft.flightAssist ? "ASSIST" : "MAN");
-            Readout(353, 143, 230, "GEAR", gear);
-            Readout(353, 173, 230, "POWER", Percent(charge));
-            Readout(353, 203, 230, "FLARES", dispensers.Length != 0 ? FlareCount().ToString(CultureInfo.InvariantCulture) : "--");
-
-            canvas.Line(16, 237, 584, 237, canvas.Dim);
-            float fuel = aircraft.NetworkfuelLevel;
-            canvas.Text(17, 242, 216, 38, "FUEL " + Number(aircraft.GetFuelQuantity()) + " KG", 22, canvas.Green);
-            canvas.Box(245, 252, 266, 17, canvas.Dim);
-            int fill = Mathf.RoundToInt(260 * Mathf.Clamp01(fuel));
-            canvas.Fill(248, 255, fill, 11, canvas.Green);
-            for (int tick = 1; tick < 10; tick++)
-                canvas.Line(248 + 26 * tick, 254, 248 + 26 * tick, 267, canvas.Rule);
-            canvas.Text(516, 243, 66, 35, Percent(fuel), 19, RearMfdCanvas.White, RearMfdCanvas.Align.Right);
+            canvas.Text(120,42,265,24,"ENG / RPM",17,canvas.Green,Center);
+            for(int i=0;i<2;i++){
+                int x=181+142*i;
+                float ratio=rpm[i];
+                var ink=fire[i]?canvas.Red:canvas.Green;
+                canvas.Arc(x,115,42,-130,130,canvas.Rule,5);
+                if(float.IsFinite(ratio))canvas.Arc(x,115,42,-130,-130+260*Mathf.Clamp01(ratio),ink,5);
+                canvas.Text(x-50,86,100,23,i==0?"L":"R",18,ink,Center);
+                canvas.Text(x-54,110,108,31,Percent(ratio),25,RearMfdCanvas.White,Center);
+                canvas.Text(x-66,159,132,29,fire[i]?"FIRE":Number(thrustKn[i],"0.0")+" KN",18,ink,Center);
+            }
+            Cell(397,47,191,"PWR",Percent(charge));
+            Cell(397,79,191,"FCS",aircraft.flightAssist?"AUTO":"MAN");
+            Cell(397,111,191,"GEAR",Gear);
+            Cell(397,143,191,"RDR",RadarState(),RadarState()=="FAIL"?canvas.Red:canvas.Green);
+            Cell(116,194,144,Fs20WsoView.DefenseName=="CHF"?"FLR [CHF]":Cm("FLR"),Flares);
+            Cell(263,194,148,Cm("ECM"),Ecm);
+            int mounted=0;
+            foreach(var pod in pods)if(pod&&pod.isActiveAndEnabled&&pod.transform.IsChildOf(aircraft.transform))mounted++;
+            if(IsEscortVariant)Cell(415,194,173,"MJP-67",mounted.ToString());
+            else Cell(415,194,173,"TRK",plots.Count.ToString());
+            canvas.Line(9,237,590,237,canvas.Dim);
+            var fuel=aircraft.GetFuelQuantity();
+            canvas.Text(8,247,99,29,"FUEL KG",17,canvas.Green,Center);
+            Cell(116,245,148,"INT",Number(Mathf.Max(0,fuel-externalKg)));
+            Cell(267,245,146,"EXT",Number(externalKg));
+            Cell(416,245,172,"TOT",Number(fuel));
+            float fraction=aircraft.NetworkfuelLevel;
+            canvas.Text(8,279,99,25,Percent(fraction),18,RearMfdCanvas.White,Center);
+            canvas.Box(116,286,472,16,canvas.Dim);
+            canvas.Fill(119,289,Mathf.RoundToInt(466*Mathf.Clamp01(fraction)),10,canvas.Green);
+            for(int i=1;i<12;i++)canvas.Line(119+39*i,288,119+39*i,300,canvas.Rule);
         }
 
-        private void Engine(int index, int x)
-        {
-            float ratio = rpm[index];
-            Color32 tint = fire[index] ? canvas.Red : canvas.Green;
-            canvas.Text(x - 67, 54, 134, 25, index == 0 ? "ENG L" : "ENG R", 19, canvas.Green, RearMfdCanvas.Align.Center);
-            canvas.Arc(x, 134, 46, -130, 130, canvas.Rule, 5f);
-            if (float.IsFinite(ratio)) canvas.Arc(x, 134, 46, -130, -130 + 260 * Mathf.Clamp01(ratio), tint, 5f);
-            canvas.Text(x - 40, 104, 80, 20, "RPM", 15, canvas.Dim, RearMfdCanvas.Align.Center);
-            canvas.Text(x - 49, 124, 98, 38, Percent(ratio), 29, RearMfdCanvas.White, RearMfdCanvas.Align.Center);
-            Readout(x - 68, 188, 136, "THR", float.IsFinite(thrustKn[index]) ? Number(thrustKn[index], "0.0") + " KN" : "--");
-            if (fire[index])
-                canvas.Text(x - 63, 213, 126, 20, "FIRE", 18, tint, RearMfdCanvas.Align.Center);
-        }
 
-        private void Readout(int x, int y, int width, string label, string value)
-        {
-            int labelWidth = label.Length <= 3 ? width / 3 : width / 2 + 6;
-            canvas.Box(x, y, width, 26, canvas.Rule);
-            canvas.Text(x + 4, y, labelWidth - 7, 26, label, 16, canvas.Green);
-            canvas.Text(x + labelWidth, y, width - labelWidth - 5, 26, value, 17, RearMfdCanvas.White, RearMfdCanvas.Align.Right);
-        }
-
-        private string RadarState() => !aircraft.radar ? "N/A" :
-            !aircraft.radar.IsOperational() ? "FAIL" : aircraft.radar.activated ? "ON" : "STBY";
+        private string RadarState() => Fs20WsoControls.RadarLabel(aircraft);
 
         private static string Bearing(float angle) =>
             (Mathf.RoundToInt(Mathf.Repeat(angle, 360f)) % 360).ToString("000", CultureInfo.InvariantCulture);
@@ -550,7 +554,7 @@ namespace Vortex.StrikeCrew
         public void Dispose()
         {
             if (disposed) return;
-            disposed = true;
+            disposed = true; BindRadar(null);
             if (ejection && ejection.Display == this) ejection.Display = null;
             if (panel && offMaterials != null) SetScreens(DisplayState.Off, offMaterials, normalMesh);
             canvas?.Dispose();
@@ -803,6 +807,12 @@ namespace Vortex.StrikeCrew
         internal void Arc(float x, float y, float radius, float from, float to, Color32 color, float thickness = 1.25f) =>
             Stroke(color, thickness).Arc(new Vector2(x, y), radius, from, to);
 
+        internal void Sector(Vector2 center, float radius, float from, float to, Color32 color) =>
+            Stroke(color, 0).Arc(center, radius, from, to, RearMfdStroke.Shape.Sector);
+
+        internal void Ticks(Vector2 center, float radius, Color32 color) =>
+            Stroke(color, 1.5f).Arc(center, radius, 0, 360, RearMfdStroke.Shape.Ticks);
+
         public void Dispose()
         {
             if (camera) camera.targetTexture = null;
@@ -818,35 +828,62 @@ namespace Vortex.StrikeCrew
         internal float Thickness;
         private Vector2 start, end;
         private float radius, fromAngle, toAngle;
-        private bool curved;
+        internal enum Shape { Line, Arc, Sector, Ticks }
+        private Shape shape;
 
         internal void Line(Vector2 a, Vector2 b)
         {
             start = a;
             end = b;
-            curved = false;
+            shape = Shape.Line;
             SetVerticesDirty();
         }
 
-        internal void Arc(Vector2 center, float r, float from, float to)
+        internal void Arc(Vector2 center, float r, float from, float to, Shape mode = Shape.Arc)
         {
             start = center;
             radius = r;
             fromAngle = from;
             toAngle = to;
-            curved = true;
+            shape = mode;
             SetVerticesDirty();
         }
 
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();
+            bool curved = shape != Shape.Line;
             int count = curved ? Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(toAngle - fromAngle) / 3f)) : 1;
             Vector2 previous = curved ? Polar(fromAngle) : start;
             var solid = (Color32)color;
             var clear = solid;
             clear.a = 0;
             float half = Thickness * .5f;
+            if (shape == Shape.Ticks)
+            {
+                // One retained graphic for the whole azimuth scale.
+                for (int i = 0; i < 72; i++)
+                {
+                    bool major = i % 6 == 0;
+                    var a = Polar(i * 5);
+                    var b = start + (a - start) * (1 + (major ? 5f : i % 2 == 0 ? 4f : 2f) / radius);
+                    var dir = (b - a).normalized;
+                    var normal = new Vector2(-dir.y, dir.x);
+                    float h = major ? 1.25f : half;
+                    Strip(mesh, a, b, normal, -h, h, solid, solid);
+                }
+                return;
+            }
+            if (shape == Shape.Sector)
+            {
+                mesh.AddVert(Point(start), solid, Vector2.zero);
+                for (int i = 0; i <= count; i++)
+                {
+                    mesh.AddVert(Point(Polar(Mathf.Lerp(fromAngle, toAngle, (float)i / count))), clear, Vector2.zero);
+                    if (i > 0) mesh.AddTriangle(0, i, i + 1);
+                }
+                return;
+            }
             for (int i = 1; i <= count; i++)
             {
                 Vector2 next = curved ? Polar(Mathf.Lerp(fromAngle, toAngle, (float)i / count)) : end;
@@ -880,4 +917,3 @@ namespace Vortex.StrikeCrew
         }
     }
 }
-
