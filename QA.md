@@ -1,3 +1,9 @@
+# Multiplayer checks
+
+## 0.8.3
+
+Check a clean join, a client-only cosmetic child in the hierarchy and a changed weapon option. The first two should connect. The third should fail before the map loads and identify both entries. Reconnect with a compatible client.
+
 # Hangar and crew checks for 0.8.2.9
 
 At a compatible airbase, open the FS-20 menu, select the Night Attack variant and reopen the menu. Check that each allowed variant appears once. Repeat with one variant disabled. For delayed registration, hold entries out of the initial inventory snapshot and return them while the grid is open. Confirm that other families keep their own selectors.

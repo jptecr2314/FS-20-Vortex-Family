@@ -1,5 +1,10 @@
 # FS-20 Vortex Family
 
+## 0.8.3
+
+- Compare ordered aircraft components without counting unrelated cosmetic siblings. Report the first incompatible network entry to both peers. Distinguish remote closure from a confirmed mismatch.
+
+
 ## 0.8.2.9
 
 - Restore missing Vortex entries when their aircraft definitions reach the hangar after the initial inventory snapshot. Existing stock and variant filters still apply.

@@ -1,4 +1,9 @@
-# FS-20 Vortex Family 0.8.2.9
+# FS-20 Vortex Family 0.8.3
+
+## Multiplayer compatibility
+
+Install matching protocol 7 builds for multiplayer. When the join window names a conflict, compare the host and client entries in BepInEx/LogOutput.log. If a connection closes before verification completes, check both logs from the same attempt.
+
 
 **By Jp.T** · Nuclear Option 0.35.4
 

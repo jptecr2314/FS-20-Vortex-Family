@@ -13,16 +13,60 @@ internal static class Fs20MultiplayerPolicyTests
     private static readonly byte[] Nonce = Enumerable.Range(40, 16).Select(i => (byte)i).ToArray();
     private static void Check(bool value, string reason) { if (!value) throw new Exception(reason);checks++; }
     private static void Invalid(Action action) { try { action(); } catch (FormatException) { checks++;return; }throw new Exception("Malformed packet was accepted."); }
-    private static Fs20CompatibilityMessage Read(Stream stream)
+    private static VortexCompatibilityTransferRecordV01 Read(Stream stream)
     {
-        var data = new byte[Fs20CompatibilityMessage.Length];int read = 0;
+        var data = new byte[VortexCompatibilityTransferRecordV01.Length];int read = 0;
         while (read < data.Length) { int n = stream.Read(data, read, data.Length - read);if (n == 0) throw new EndOfStreamException();read += n; }
-        return Fs20CompatibilityMessage.Decode(data);
+        return VortexCompatibilityTransferRecordV01.Decode(data);
     }
-    private static void Send(Stream stream, Fs20CompatibilityMessage message)
+    private static void Send(Stream stream, VortexCompatibilityTransferRecordV01 message)
     {
         byte[] data = message.Encode();stream.Write(data, 0, data.Length);stream.Flush();
     }
+    private static void TestDifferences()
+    {
+        var baseline = Enumerable.Range(0, 4099).Select(i=>new System.Collections.Generic.KeyValuePair<string,string>("Mount "+i,"stock")).ToList();
+        var a = new Fs20Manifest(baseline);
+        Check(Fs20NetworkPolicy.Same(a.Digest,new Fs20Manifest(baseline).Digest,32),"nondeterministic digest");
+        var reversed = baseline.ToList();
+        reversed[4097] = baseline[4098];reversed[4098] = baseline[4097];
+        var pair=new Fs20Manifest(reversed);
+        var left=new Fs20Manifest.Difference(a,Nonce);
+        var right=new Fs20Manifest.Difference(pair,Nonce);
+        for(int j=0;j<4;j++){
+            Check(right.Compare(left.Query(),out var reply),"order page");
+            Check(left.Advance(reply,out _),"order reply");
+        }
+        Check(left.Label==a.Describe(4097) && right.Label==pair.Describe(4097),"ordered station difference");
+        foreach (int i in new[]{0,1,15,16,17,255,256,4095,4096,4098,4099})
+        {
+            var changed=baseline.ToList();
+            var item=new System.Collections.Generic.KeyValuePair<string,string>("Changed "+i+"<b>\n","alternate");
+            if (i==changed.Count) changed.Add(item); else changed[i]=item;
+            var b=new Fs20Manifest(changed);
+            var host=new Fs20Manifest.Difference(a,Nonce);
+            var client=new Fs20Manifest.Difference(b,Nonce);
+            var replay=new Fs20Manifest.Difference(b,new byte[16]);
+            Check(!replay.Compare(host.Query(),out _),"accepted wrong nonce");
+            Check(!host.Advance(host.Query(),out _),"accepted reflected packet");
+            var tiny=host.Query();tiny.Detail=new byte[1];
+            Check(!client.Compare(tiny,out _),"truncated diagnostic page");
+            var forged=host.Query();forged.Phase=4;forged.Detail=new byte[]{16};
+            Check(!host.Advance(forged,out _),"invalid branch");
+            Check(!client.Finish(host.Query(),out _),"early verdict");
+            string label=null;
+            for (int j=0;j<4;j++)
+            {
+                Check(client.Compare(host.Query(),out var response),"cannot compare");
+                Check(host.Advance(response,out label),"cannot advance");
+            }
+            Check(host.Done && client.Done && host.Label==a.Describe(i) && label==b.Describe(i),"first difference");
+            Check(!label.Contains("<") && !label.Contains("\n"),"untrusted label");
+            Check(client.Finish(host.Query(),out var other) && other==host.Label,"verdict");
+            Check(!host.Advance(host.Query(),out _),"duplicate comparison");
+        }
+    }
+
     private static void Loopback(bool matching)
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);listener.Start();
@@ -37,7 +81,7 @@ internal static class Fs20MultiplayerPolicyTests
                     var hello = Read(stream);var peer = new Fs20NetworkPolicy.Peer(Digest);peer.NativeResult(true);
                     if (!peer.Hello(hello.Protocol, hello.Digest)) return false;
                     Check(peer.Offer(Nonce, false, 2), "Host offer not formed.");
-                    Send(stream, new Fs20CompatibilityMessage { Protocol = Fs20NetworkPolicy.Protocol, Phase = 1, Variants = Fs20VariantPolicy.All, Digest = Digest, Nonce = Nonce, Stock = false, Flaps = 2 });
+                    Send(stream, new VortexCompatibilityTransferRecordV01 { Protocol = Fs20NetworkPolicy.Protocol, Phase = 1, Variants = Fs20VariantPolicy.All, Digest = Digest, Nonce = Nonce, Stock = false, Flaps = 2 });
                     var ack = Read(stream);return peer.Acknowledge(ack.Protocol, ack.Digest, ack.Nonce, ack.Stock, ack.Flaps);
                 }
             }
@@ -50,7 +94,7 @@ internal static class Fs20MultiplayerPolicyTests
                 using (var stream = socket.GetStream())
                 {
                     byte[] remote = (byte[])Digest.Clone();if (!matching) remote[0] ^= 1;
-                    Send(stream, new Fs20CompatibilityMessage { Protocol = Fs20NetworkPolicy.Protocol, Phase = 0, Digest = remote, Nonce = Nonce });
+                    Send(stream, new VortexCompatibilityTransferRecordV01 { Protocol = Fs20NetworkPolicy.Protocol, Phase = 0, Digest = remote, Nonce = Nonce });
                     if (matching)
                     {
                         var offer = Read(stream);var client = new Fs20NetworkPolicy.ClientPolicy();client.Begin(Digest);
@@ -69,12 +113,12 @@ internal static class Fs20MultiplayerPolicyTests
     {
         try
         {
-            var message = new Fs20CompatibilityMessage { Protocol = Fs20NetworkPolicy.Protocol, Phase = 1, Stock = true, Flaps = 3, Variants = Fs20VariantPolicy.All, Digest = Digest, Nonce = Nonce };
-            var copy = Fs20CompatibilityMessage.Decode(message.Encode());
+            var message = new VortexCompatibilityTransferRecordV01 { Protocol = Fs20NetworkPolicy.Protocol, Phase = 1, Stock = true, Flaps = 3, Variants = Fs20VariantPolicy.All, Digest = Digest, Nonce = Nonce };
+            var copy = VortexCompatibilityTransferRecordV01.Decode(message.Encode());
             Check(copy.Encode().SequenceEqual(message.Encode()), "Packet did not round-trip.");
-            for (int size = 0; size < Fs20CompatibilityMessage.Length; size++) Invalid(() => Fs20CompatibilityMessage.Decode(new byte[size]));
-            Invalid(() => Fs20CompatibilityMessage.Decode(new byte[Fs20CompatibilityMessage.Length+1]));
-            foreach (int position in new[] { 1, 2, 3, 53 }) { var bytes = message.Encode();bytes[position] = 255;Invalid(() => Fs20CompatibilityMessage.Decode(bytes)); }
+            for (int size = 0; size < VortexCompatibilityTransferRecordV01.Length; size++) Invalid(() => VortexCompatibilityTransferRecordV01.Decode(new byte[size]));
+            Invalid(() => VortexCompatibilityTransferRecordV01.Decode(new byte[VortexCompatibilityTransferRecordV01.Length+1]));
+            foreach (int position in new[] { 1, 2, 3, 53 }) { var bytes = message.Encode();bytes[position] = 255;Invalid(() => VortexCompatibilityTransferRecordV01.Decode(bytes)); }
             var before = new Fs20NetworkPolicy.Peer(Digest);
             Check(before.Hello(Fs20NetworkPolicy.Protocol, Digest) && !before.Offer(Nonce, true, 0), "Offer bypassed native authentication.");
             Check(!before.Acknowledge(Fs20NetworkPolicy.Protocol, Digest, Nonce, true, 0) && !before.Accepted, "ACK bypassed native authentication.");
@@ -105,7 +149,7 @@ internal static class Fs20MultiplayerPolicyTests
             Check(clientPolicy.Offer(Fs20NetworkPolicy.Protocol, Digest, Nonce, true, 1) && !clientPolicy.Authenticate(false), "Client overrode native rejection.");
             Check(clientPolicy.Authenticate(true), "Matching client failed activation.");clientPolicy.Reset();
             Check(!clientPolicy.Active && !clientPolicy.OfferReceived && !clientPolicy.SharedStock && clientPolicy.Nonce == null, "Host settings leaked after disconnect.");
-            Loopback(true);Loopback(false);
+            TestDifferences();Loopback(true);Loopback(false);
             Console.WriteLine("FS20_MULTIPLAYER_POLICY_PASS checks=" + checks + " loopbackCases=2 gameLaunched=false");return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error);return 1; }

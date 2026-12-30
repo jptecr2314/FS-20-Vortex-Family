@@ -1,25 +1,18 @@
-# FS-20 Vortex Family 0.8.2.9
+# FS-20 Vortex Family 0.8.3
 
-## Hangar fix
+**Update the host and every client together.** This pre-release uses multiplayer protocol 7. Older versions cannot join. If you kept the withdrawn December 27 build numbered 0.8.3, replace it with this download even if your mod manager shows the same version. Check SHA256SUMS.txt to identify the new build.
 
-If the aircraft list was still loading when you opened the hangar, the FS-20 menu could show only the original Vortex or miss individual variants. The menu now picks up late arrivals while the aircraft grid is open. You can keep your existing stock and variant settings.
+## Multiplayer fixes
 
-The hangar fix cannot restore a plugin that failed to load. If variants are still missing, please include the mission, your mod list and the BepInEx/LogOutput.log from that session.
-
-## Two-seat Vortex updates
-
-- On the FS-20E, FS-20EX and E/F-20G, choose pilot or WSO in the hangar. Invite a teammate flying the same variant, opt into Quick Match or choose an AI pilot. The crew shortcut defaults to F9.
-- The rear cockpit keeps the Vortex panel. Hold Alt and click the side keys for FLT, TAC, STRS and SYS. Both TAC displays share a zoom setting. Radar state, weapon counts, countermeasures and warnings follow the aircraft.
-- Select a tracked hostile on the map to designate it. Open NAV and right-click to set a destination. Shift and right-click append waypoints, up to 12 in total. Set altitude and speed per leg. A human pilot gets guidance and retains control.
-- Two human crew members share the aircraft's personal damage credit equally. A solo player or a WSO with an AI pilot keeps the full share. Faction rewards are counted once.
+- A cosmetic object added beside a damage part could prevent a join even when the synchronized parts matched. The FS-20E, FS-20EX and E/F-20G now ignore unrelated visual siblings when comparing component paths.
+- When network content differs, the join window and host log show the first differing entry on each side. A weapon mismatch can identify the aircraft, station, option and weapon keys. Indices start at zero. Compare the short fingerprints if the names match.
+- A connection that closes before the host replies now reports an unconfirmed check. Save BepInEx/LogOutput.log from both sides before restarting if this happens.
+- The check still blocks incompatible network data. Fix the first reported difference and reconnect to check for any others.
 
 ## Installation
 
-- Close the game and stop the server. Use the same 0.8.2.9 package on the host and all clients.
-- In NOMM, update the existing FS-20 Vortex Family entry on the pre-release channel. For a manual install, use FS-20-Vortex-Family.zip and replace the entire BepInEx/plugins/VortexConventional folder.
-- Keep BuiltinPaints and Pathfinder inside that folder. Disable any standalone Pathfinder copy.
-- Requires BepInEx 5.4.23.6 and Blueprinter 2.2.0 or later. Use the same Blueprinter build on both sides.
+Use **FS-20-Vortex-Family.zip** with Nuclear Option 0.35.4, BepInEx 5.4.23.6 and Blueprinter 2.2.0 or newer. Extract the BepInEx folder into the game directory or use the bundled installer. Keep one complete copy including BuiltinPaints and Pathfinder. Leave Pathfinder unequipped in multiplayer.
 
-Target game version is Nuclear Option 0.35.4.
+Multiplayer remains experimental. Local dedicated server checks used Blueprinter 2.2.2 and 240 ms simulated round-trip delay. Separate PCs and the original players' mod collection were not tested.
 
 Jp.T

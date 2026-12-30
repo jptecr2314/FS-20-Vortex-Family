@@ -8,10 +8,10 @@ namespace JpT.NuclearOption.VortexConventional
         internal byte Protocol, Phase, Flaps;
         internal ushort Variants;
         internal bool Stock;
-        internal byte[] Digest, Nonce;
+        internal byte[] Digest, Nonce, Detail;
         internal byte[] Encode()
         {
-            if (Digest == null || Digest.Length != 32 || Nonce == null || Nonce.Length != 16 || Phase > 2 || Flaps > 3 || Variants > Fs20VariantPolicy.All)
+            if (Digest == null || Digest.Length != 32 || Nonce == null || Nonce.Length != 16 || Phase > 5 || Flaps > 3 || Variants > Fs20VariantPolicy.All)
                 throw new FormatException("Invalid FS-20 compatibility packet.");
             var bytes = new byte[Length];bytes[0] = Protocol;bytes[1] = Phase;bytes[2] = Stock ? (byte)1 : (byte)0;bytes[3] = Flaps;
             bytes[52] = (byte)(Variants & 0xff);bytes[53] = (byte)(Variants >> 8);
@@ -20,7 +20,7 @@ namespace JpT.NuclearOption.VortexConventional
         }
         internal static VortexCompatibilityTransferRecordV01 Decode(byte[] bytes)
         {
-            if (bytes == null || bytes.Length != Length || bytes[1] > 2 || bytes[2] > 1 || bytes[3] > 3 || ((bytes[52] | (bytes[53] << 8)) & ~Fs20VariantPolicy.All) != 0)
+            if (bytes == null || bytes.Length != Length || bytes[1] > 5 || bytes[2] > 1 || bytes[3] > 3 || ((bytes[52] | (bytes[53] << 8)) & ~Fs20VariantPolicy.All) != 0)
                 throw new FormatException("Invalid FS-20 compatibility packet.");
             var message = new VortexCompatibilityTransferRecordV01 { Protocol = bytes[0], Phase = bytes[1], Stock = bytes[2] != 0, Flaps = bytes[3], Variants = (ushort)(bytes[52] | (bytes[53] << 8)), Digest = new byte[32], Nonce = new byte[16] };
             Buffer.BlockCopy(bytes, 4, message.Digest, 0, 32);Buffer.BlockCopy(bytes, 36, message.Nonce, 0, 16);
@@ -30,7 +30,7 @@ namespace JpT.NuclearOption.VortexConventional
 
     internal static class Fs20NetworkPolicy
     {
-        internal const byte Protocol = 6;
+        internal const byte Protocol = 7;
         internal const int TimeoutMilliseconds = 10000;
         internal const string Mismatch = "FS-20 compatibility mismatch. Match the family ZIP, Blueprinter, aircraft, weapons and load order.";
         internal static bool Same(byte[] a, byte[] b, int size)

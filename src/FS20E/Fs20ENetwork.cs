@@ -1,6 +1,4 @@
 using System;
-using System.IO;
-using System.Security.Cryptography;
 using System.Text;
 using Mirage;
 using UnityEngine;
@@ -15,17 +13,14 @@ internal static class Fs20ENetwork
             throw new InvalidOperationException("Expected two native FS-20E slat devices.");
     }
 
-    // The family already fingerprints the running binaries and catalog indices.
-    // Extend the handshake with the ordered E prefab that those binaries produced.
-    internal static byte[] IncludeAircraftContract(byte[] familySignature)
+    internal static void AppendAircraftContracts(Action<string,string> record)
     {
-        familySignature = IncludeAircraftContract(familySignature, Fs20EPlugin.Key, Fs20EPlugin.Hash);
-        familySignature = IncludeAircraftContract(familySignature, Fs20EPlugin.ExKey, Fs20EPlugin.ExHash);
-        return IncludeAircraftContract(familySignature, JpT.NuclearOption.Fs20EEscort.Ef20gTanks.AircraftKey,
-            JpT.NuclearOption.Fs20EEscort.Ef20gTanks.PrefabHash);
+        Append(record, Fs20EPlugin.Key, Fs20EPlugin.Hash);
+        Append(record, Fs20EPlugin.ExKey, Fs20EPlugin.ExHash);
+        Append(record, JpT.NuclearOption.Fs20EEscort.Ef20gTanks.AircraftKey, JpT.NuclearOption.Fs20EEscort.Ef20gTanks.PrefabHash);
     }
 
-    static byte[] IncludeAircraftContract(byte[] familySignature, string key, int prefabHash)
+    static void Append(Action<string,string> record, string key, int prefabHash)
     {
         if (!Encyclopedia.Lookup.TryGetValue(key, out var value) ||
             !(value is AircraftDefinition definition) || !definition.unitPrefab)
@@ -36,50 +31,41 @@ internal static class Fs20ENetwork
         var parts = prefab.GetComponentsInChildren<UnitPart>(true);
         if (!identity || identity.PrefabHash != prefabHash || !aircraft ||
             parts.Length == 0 || parts.Length > byte.MaxValue)
-            throw new InvalidOperationException("Invalid FS-20E network prefab or part index range.");
+            throw new InvalidOperationException("Invalid " + key + " network prefab or part index range.");
 
-        using (var stream = new MemoryStream())
-        using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
-        using (var hash = SHA256.Create())
+        // The ordered network, damage, seat and hardpoint arrays define the indices.
+        // Transform indices also count local-only nodes. Use named ancestry and
+        // disambiguate equal names without counting unrelated visual siblings.
+        void ComponentRow(string group, int i, Component component)
         {
-            writer.Write(familySignature);
-            writer.Write(key);
-            writer.Write(parts.Length);
-            foreach (var part in parts) WriteComponent(writer, prefab.transform, part);
-            var behaviours = prefab.GetComponentsInChildren<NetworkBehaviour>(true);
-            writer.Write(behaviours.Length);
-            foreach (var behaviour in behaviours) WriteComponent(writer, prefab.transform, behaviour);
-            writer.Write(aircraft.pilots.Length);
-            foreach (var pilot in aircraft.pilots) WriteComponent(writer, prefab.transform, pilot);
-            var sets = aircraft.weaponManager.hardpointSets;
-            writer.Write(sets.Length);
-            foreach (var set in sets)
+            var root = prefab.transform;
+            if (!component || !component.transform.IsChildOf(root))
+                throw new InvalidOperationException(key + " network reference outside the aircraft: " + group + " " + i);
+            var path = new StringBuilder(component.GetType().FullName);
+            for (var node = component.transform; node != root; node = node.parent)
             {
-                writer.Write(set.name ?? "");
-                writer.Write(set.hardpoints.Count);
-                foreach (var point in set.hardpoints) WriteComponent(writer, prefab.transform, point.transform);
-                writer.Write(set.weaponOptions.Count);
-                foreach (var option in set.weaponOptions) writer.Write(option ? option.jsonKey : "");
+                int ordinal = 0, index = node.GetSiblingIndex();
+                string name = node.name;
+                for (int j = 0; j < index; j++)
+                    if (node.parent.GetChild(j).name == name) ordinal++;
+                path.Append(':').Append(name.Length).Append(':').Append(name).Append('#').Append(ordinal);
             }
-            writer.Flush();
-            stream.Position = 0;
-            return hash.ComputeHash(stream);
+            record(key + " " + group + " " + i + " " + component.name, path.ToString());
         }
-    }
-
-    static void WriteComponent(BinaryWriter writer, Transform root, Component component)
-    {
-        if (!component || !component.transform.IsChildOf(root))
-            throw new InvalidOperationException("FS-20E network reference points outside the aircraft.");
-        writer.Write(component.GetType().FullName);
-        for (var node = component.transform; node != root; node = node.parent)
+        for (int i = 0; i < parts.Length; i++) ComponentRow("damage path", i, parts[i]);
+        var behaviours = prefab.GetComponentsInChildren<NetworkBehaviour>(true);
+        for (int i = 0; i < behaviours.Length; i++) ComponentRow("net path", i, behaviours[i]);
+        for (int i = 0; i < aircraft.pilots.Length; i++) ComponentRow("seat", i, aircraft.pilots[i]);
+        var sets = aircraft.weaponManager.hardpointSets;
+        for (int i = 0; i < sets.Length; i++)
         {
-            writer.Write(node.GetSiblingIndex());
-            writer.Write(node.name);
+            var set = sets[i];
+            int j = 0;
+            foreach (var point in set.hardpoints) ComponentRow("station " + i + " hardpoint", j++, point.transform);
         }
-        writer.Write(-1);
     }
 }
+
 
 internal sealed class Fs20ENetworkSlats : MonoBehaviour
 {

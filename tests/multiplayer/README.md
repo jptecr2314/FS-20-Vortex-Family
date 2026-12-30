@@ -1,6 +1,8 @@
 # Multiplayer regression tests
 
-The family uses protocol 5 and 54-byte compatibility packets. Compile the policy tests with `Fs20VariantPolicy.cs` as well as `Fs20NetworkPolicy.cs`. Recompute the complete signature once per connection attempt before starting transport. Each plugin GUID contributes to the signature even when several share one file.
+Protocol 7 keeps the 54-byte handshake on compatible joins. A rejected content check has up to four bounded comparison rounds. Phases 3, 4 and 5 use a two-byte size field followed by a 512-byte page, a 1 to 105 byte answer or a verdict of up to 104 bytes. The server never admits a player from this branch. Display labels are diagnostic only. Admission compares the complete content digest. A connection closed before an answer is inconclusive.
+
+Compare the same ZIP on both ends, then add a differently named cosmetic child before a damage part on the client. The raw sibling index must change while the damage array stays ordered. Repeat with two weapon options swapped. Verify that the first case connects and the second case reports both keys without loading the map on the joining client.
 
 Mirage sends AuthSuccess before invoking the server admission callback. Wait for native authentication on both ends before exchanging compatibility packets. When profiling slow machines, check that there are no signature scans between transport connection and ticket completion. Test a second connection after returning to the main menu.
 
@@ -11,7 +13,7 @@ text file as its four arguments. It reproduces `OpenRead(Assembly.Location)`
 failing after an actual `Assembly.Load(byte[])`, verifies the loader-path
 fallback, full-file hashing, path independence and actionable rejections.
 
-`TestCompatibilityPolicy.cs` compiles alongside `Fs20NetworkPolicy.cs` and
+`TestCompatibilityPolicy.cs` compiles alongside `Fs20Manifest.cs`, `Fs20VariantPolicy.cs` and `Fs20NetworkPolicy.cs` and
 executes matching/mismatched TCP loopback exchanges, malformed packets,
 native-authentication gating, acknowledgement/nonces and host-policy checks.
 The native authentication result is a fixture input, not a Steam login.

@@ -1,5 +1,5 @@
 {
-  "version": "0.8.2.9",
+  "version": "0.8.3",
   "folder": "VortexConventional",
   "dll": "VortexConventional.dll",
   "parent": false,
@@ -131,6 +131,7 @@
     "src/Fs20BaySupports.cs",
     "src/SharedAirframes/AirframePool.cs",
     "src/SharedAirframes/SharedAirframesPlugin.cs",
+    "src/Multiplayer/Fs20Manifest.cs",
     "src/Multiplayer/Fs20NetworkPolicy.cs",
     "src/Multiplayer/Fs20NetworkSession.cs",
     "src/Multiplayer/Fs20NetworkSignature.cs",

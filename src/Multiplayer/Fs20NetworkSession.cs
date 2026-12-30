@@ -31,13 +31,34 @@ namespace JpT.NuclearOption.VortexConventional
     {
         internal static void Write(NetworkWriter writer, VortexCompatibilityTransferRecordV01 message)
         {
-            byte[] bytes = message.Encode();writer.WriteBytes(bytes, 0, bytes.Length);
+            byte[] bytes = message.Encode();
+            writer.WriteBytes(bytes, 0, bytes.Length);
+            if (message.Phase < 3) return;
+            int size = message.Detail?.Length ?? 0;
+            CheckSize(message.Phase,size);
+            writer.WriteBytes(new byte[]{(byte)size, (byte)(size >> 8)},0,2);
+            writer.WriteBytes(message.Detail,0,size);
+        }
+        private static void CheckSize(byte phase, int size)
+        {
+            if (phase == 3 ? size != Fs20Manifest.PageSize : size < 1 || size > (phase == 4 ? 105 : 104))
+                throw new FormatException("Invalid FS-20 comparison length.");
         }
         internal static VortexCompatibilityTransferRecordV01 Read(NetworkReader reader)
         {
             if (!reader.CanReadBytes(VortexCompatibilityTransferRecordV01.Length)) throw new FormatException("Truncated FS-20 compatibility packet.");
             var bytes = new byte[VortexCompatibilityTransferRecordV01.Length];reader.ReadBytes(bytes, 0, bytes.Length);
-            return VortexCompatibilityTransferRecordV01.Decode(bytes);
+            var message = VortexCompatibilityTransferRecordV01.Decode(bytes);
+            if (message.Phase < 3) return message;
+            if (!reader.CanReadBytes(2)) throw new FormatException("Missing FS-20 comparison size.");
+            var header = new byte[2];
+            reader.ReadBytes(header,0,2);
+            int size = header[0] | (header[1] << 8);
+            CheckSize(message.Phase,size);
+            if (!reader.CanReadBytes(size)) throw new FormatException("Truncated FS-20 comparison.");
+            message.Detail = new byte[size];
+            reader.ReadBytes(message.Detail,0,size);
+            return message;
         }
     }
 
@@ -110,16 +131,18 @@ namespace JpT.NuclearOption.VortexConventional
             if (enabled == null || !enabled.Value) return Reject("FS-20 multiplayer is disabled. Enable matching modded sessions on the host and every client, or disable this mod to join an ordinary server.");
             return true;
         }
-        private static bool PrepareTransport(out byte[] digest)
+        private static bool PrepareTransport(out byte[] digest, out Fs20Manifest manifest)
         {
             digest = null;
+            manifest = null;
             if (!AllowStart()) return false;
             notice = null;
             try
             {
                 EnsureMessageType();
                 var watch = System.Diagnostics.Stopwatch.StartNew();
-                digest = Fs20NetworkSignature.Create();
+                manifest = Fs20NetworkSignature.Create();
+                digest = manifest.Digest;
                 logger?.LogInfo("FS-20 compatibility prepared before transport in " + watch.ElapsedMilliseconds + " ms.");
                 return true;
             }
@@ -152,6 +175,7 @@ namespace JpT.NuclearOption.VortexConventional
         {
             foreach (var peer in peers.Values) peer.Reject("Server stopped.");
             awaitingBroadcast = null;
+            conflicts.Clear();serverManifest = null;
             peers.Clear();serverOnline = false;serverDigest = null;serverHandler = null;serverVariants = Fs20VariantPolicy.All;
         }
         private static void Register(MessageHandler handler, bool server)
@@ -166,31 +190,78 @@ namespace JpT.NuclearOption.VortexConventional
             Fs20NetworkSurfaces.Register(handler, server);
             global::Vortex.Buddy.BuddyOps.RegisterNetwork(handler, server);
         }
-        private static void ReceiveServer(INetworkPlayer player, VortexCompatibilityTransferRecordV01 message)
+        static readonly Dictionary<INetworkPlayer, Fs20Manifest.Difference> conflicts =
+            new Dictionary<INetworkPlayer, Fs20Manifest.Difference>();
+        static Fs20Manifest serverManifest, clientManifest;
+        static Fs20Manifest.Difference comparison;
+        static byte[] clientHello;
+
+        static string Explain(string host, string client) =>
+            "FS-20 conflict - first difference\nHost: " + host + "\nClient: " + client;
+        static void ReceiveServer(INetworkPlayer player, VortexCompatibilityTransferRecordV01 message)
         {
-            if (!serverOnline || player.IsHost) { player.Disconnect();return; }
+            if (!serverOnline || player.IsHost || !player.IsAuthenticated) { player.Disconnect();return; }
             var peer = Peer(player);
-            if (message.Phase == 0)
+            if (conflicts.TryGetValue(player, out var diff))
             {
-                if (!peer.Hello(message.Protocol, message.Digest))
-                {
-                    logger?.LogWarning(peer.Failure);
-                    player.Disconnect();
-                }
+                // This branch never reaches Hello or Acknowledge. Wait for the client
+                // to close after reading the verdict, bounded by the admission timer.
+                if (!diff.Advance(message, out var client)) { player.Disconnect();return; }
+                if (diff.Done) logger.LogWarning(Explain(diff.Label,client));
+                player.Send(diff.Query(), Channel.Reliable);
                 return;
             }
-            bool accepted = message.Phase == 2 && peer.Acknowledge(message.Protocol, message.Digest, message.Nonce, message.Stock, message.Flaps, message.Variants);
+            if (message.Phase == 0 && !peer.HelloReceived && peer.Failure == null)
+            {
+                if (message.Protocol != Fs20NetworkPolicy.Protocol)
+                {
+                    logger.LogWarning("FS-20 protocol mismatch. Host " + Fs20NetworkPolicy.Protocol + ", client " + message.Protocol);
+                    // A v6 client understands only the original fixed-size offer.
+                    // It rejects our newer protocol and can show its mismatch message.
+                    conflicts.Add(player, new Fs20Manifest.Difference(serverManifest, message.Nonce));
+                    player.Send(new VortexCompatibilityTransferRecordV01 { Protocol=Fs20NetworkPolicy.Protocol, Phase=1,
+                        Nonce=message.Nonce, Digest=serverDigest }, Channel.Reliable);
+                    return;
+                }
+                if (!Fs20NetworkPolicy.Same(serverDigest,message.Digest,32))
+                {
+                    var pending = new Fs20Manifest.Difference(serverManifest, message.Nonce);
+                    conflicts.Add(player,pending);
+                    logger.LogWarning("FS-20 content differs. Comparing network entries before disconnect.");
+                    player.Send(pending.Query(),Channel.Reliable);
+                    return;
+                }
+                if (!peer.Hello(message.Protocol,message.Digest)) player.Disconnect();
+                return;
+            }
+            bool accepted = message.Phase == 2 && !peer.Accepted && peer.Acknowledge(message.Protocol, message.Digest, message.Nonce, message.Stock, message.Flaps, message.Variants);
             if (!accepted) { peer.Reject(peer.Failure ?? "Invalid FS-20 handshake order.");player.Disconnect(); }
         }
         private static void ReceiveClient(INetworkPlayer player, VortexCompatibilityTransferRecordV01 message)
         {
             if (!ReferenceEquals(checkingClient, player)) { player.Disconnect();return; }
-            if (message.Phase != 1 || clientDigest == null || !clientPolicy.Offer(message.Protocol, message.Digest, message.Nonce, message.Stock, message.Flaps, message.Variants))
+            if (message.Protocol != Fs20NetworkPolicy.Protocol)
+                checkFailure = "FS-20 protocol conflict. Host " + message.Protocol + ", client " + Fs20NetworkPolicy.Protocol + ". Update both copies.";
+            else if (message.Phase == 3 && !clientPolicy.OfferReceived)
             {
-                checkFailure = Fs20NetworkPolicy.Mismatch;
-                player.Disconnect();
+                if (comparison == null) comparison = new Fs20Manifest.Difference(clientManifest,clientHello);
+                if (comparison.Compare(message, out var answer))
+                {
+                    player.Send(answer,Channel.Reliable);
+                    return;
+                }
+                checkFailure = "Invalid FS-20 comparison from host.";
             }
+            else if (comparison != null)
+            {
+                checkFailure = comparison.Finish(message, out var host) ? Explain(host, comparison.Label) :
+                    "FS-20 content differs. The host did not complete the comparison.";
+            }
+            else if (message.Phase == 1 && clientDigest != null && clientPolicy.Offer(message.Protocol, message.Digest, message.Nonce, message.Stock, message.Flaps, message.Variants)) return;
+            else checkFailure = "FS-20 received an invalid compatibility offer.";
+            player.Disconnect();
         }
+
         private static async UniTask<bool> WaitForCompatibility(INetworkPlayer player, CancellationToken token)
         {
             // Mirage has already stored the game's real authentication data.
@@ -214,7 +285,7 @@ namespace JpT.NuclearOption.VortexConventional
                 if (!player.IsConnected) break;
                 await UniTask.Delay(100, ignoreTimeScale: true, cancellationToken: token);
             }
-            peer.Reject("FS-20 handshake timed out. Install matching mods and enable the mod on both sides.");
+            if (player.IsConnected) peer.Reject(conflicts.ContainsKey(player) ? "FS-20 conflict. Peer did not close after rejection." : "FS-20 handshake timed out before confirmation.");
             return false;
         }
 
@@ -245,8 +316,9 @@ namespace JpT.NuclearOption.VortexConventional
                 JoinLobbyOverlay.Open(JoinProgress.Joining("Checking FS-20 Family " + VortexConventionalPlugin.ReleaseVersion + " with host"));
                 Register(manager.Client.MessageHandler, false);
                 clientPolicy.Begin(digest);
+                clientHello = Guid.NewGuid().ToByteArray();
                 player.Send(new VortexCompatibilityTransferRecordV01 { Protocol = Fs20NetworkPolicy.Protocol, Phase = 0,
-                    Digest = digest, Nonce = Guid.NewGuid().ToByteArray() }, Channel.Reliable);
+                    Digest = digest, Nonce = clientHello }, Channel.Reliable);
                 float deadline = Time.realtimeSinceStartup + Fs20NetworkPolicy.TimeoutMilliseconds / 1000f;
                 while (player.IsConnected && player.IsAuthenticated && ReferenceEquals(checkingClient, player) && ReferenceEquals(digest, clientDigest) && Time.realtimeSinceStartup < deadline)
                 {
@@ -266,7 +338,8 @@ namespace JpT.NuclearOption.VortexConventional
                     await UniTask.Yield();
                 }
                 if (!ReferenceEquals(digest, clientDigest) || !ReferenceEquals(checkingClient, player) || !player.IsConnected) return;
-                checkFailure = "FS-20 check timed out. Check the host and client mod versions.";
+                checkFailure = comparison == null ? "No FS-20 reply in 10 s. Check host LogOutput.log and FS-20 version."
+                    : "FS-20 content differs. Comparison timed out. Check host LogOutput.log.";
                 player.Disconnect();
             }
             catch (Exception error)
@@ -309,10 +382,11 @@ namespace JpT.NuclearOption.VortexConventional
                 // The native duplicate-connect exception must leave an active session alone.
                 if (__instance.Active) return true;
                 clientAttempt++;
+                comparison = null;clientHello = null;
                 checkingClient = null;
                 checkFailure = null;
                 clientPolicy.Reset();
-                return PrepareTransport(out clientDigest);
+                return PrepareTransport(out clientDigest, out clientManifest);
             }
         }
         [HarmonyPatch(typeof(NetworkServer), "StartServer")]
@@ -324,7 +398,7 @@ namespace JpT.NuclearOption.VortexConventional
                 if (__instance.Active) return true; // Keep the native duplicate-start failure.
                 ClearServer();
                 if (!__instance.Listening) return true;
-                if (!PrepareTransport(out serverDigest)) return false;
+                if (!PrepareTransport(out serverDigest, out serverManifest)) return false;
                 serverStock = localStock.Value && (bool)AccessTools.Field(typeof(SharedAirframeStock), "installed").GetValue(null);
                 serverFlaps = (byte)localFlaps.Value;
                 serverVariants = Fs20VariantAvailability.LocalMask;
@@ -416,7 +490,7 @@ namespace JpT.NuclearOption.VortexConventional
             }
         }
         [HarmonyPatch(typeof(NetworkAuthenticatorNuclearOption), "OnServerDisconnected")]
-        private static class ServerDisconnected { private static void Postfix(INetworkPlayer __0) { if (peers.TryGetValue(__0, out var p)) p.Reject("Disconnected.");peers.Remove(__0); } }
+        private static class ServerDisconnected { private static void Postfix(INetworkPlayer __0) { if (peers.TryGetValue(__0, out var p)) p.Reject("Disconnected.");peers.Remove(__0);conflicts.Remove(__0); } }
         [HarmonyPatch(typeof(NetworkAuthenticatorNuclearOption), "OnClientDisconnected")]
         private static class ClientDisconnected
         {
@@ -426,9 +500,11 @@ namespace JpT.NuclearOption.VortexConventional
                 var reason = checkFailure;
                 if (checkingClient != null && reason == null && __0 != ClientStoppedReason.LocalConnectionClosed &&
                     __0 != ClientStoppedReason.ConnectingCancel && __0 != ClientStoppedReason.HostModeStopped)
-                    reason = "Connection lost during FS-20 check. Compare the family ZIP, Blueprinter, aircraft and weapons with the host.";
+                    reason = comparison != null ? "FS-20 content differs. Connection closed before details arrived. Check host LogOutput.log."
+                        : "Connection closed before FS-20 confirmation (" + __0 + "). No mismatch confirmed. Check host LogOutput.log.";
                 checkingClient = null;
                 checkFailure = null;
+                comparison = null;clientManifest = null;clientHello = null;
                 clientPolicy.Reset();clientDigest = null;clientHandler = null;
                 if (reason == null) return;
                 logger.LogWarning(reason + " (" + __0 + ")");

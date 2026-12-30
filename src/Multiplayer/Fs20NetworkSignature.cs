@@ -15,7 +15,7 @@ namespace JpT.NuclearOption.VortexConventional
 {
     internal static class Fs20NetworkSignature
     {
-        internal static byte[] Create()
+        internal static Fs20Manifest Create()
         {
             var encyclopedia = Encyclopedia.i;
             if (encyclopedia == null || Encyclopedia.Lookup == null || Encyclopedia.WeaponLookup == null || encyclopedia.IndexLookup == null ||
@@ -34,25 +34,28 @@ namespace JpT.NuclearOption.VortexConventional
                     throw new InvalidOperationException("SR-116 content is not ready. Check the Pathfinder folder and Blueprinter.");
                 register.Invoke(null, new object[] { encyclopedia });
             }
-            var text = new StringBuilder("FS20/network/").Append(Fs20NetworkPolicy.Protocol).Append('/')
-                .Append(VortexConventionalPlugin.ReleaseVersion).Append('\n');
-            text.Append("paint-catalog:").Append(Fs20PreparedLiveries.Signature()).Append("\n");
+            var rows = new List<KeyValuePair<string,string>>();
+            var catalog = new List<KeyValuePair<string,string>>();
+            void Add(string key, string value) => rows.Add(new KeyValuePair<string,string>(key, value));
+            void Entry(string key, string value) => catalog.Add(new KeyValuePair<string,string>(key, value));
+            Add("FS-20 " + VortexConventionalPlugin.ReleaseVersion, "FS20/network/" + Fs20NetworkPolicy.Protocol);
+            var paints = Fs20PreparedLiveries.Signature().Split('\n');
+            var providers = new HashSet<Assembly> { typeof(VortexConventionalPlugin).Assembly };
+            var behaviours = new List<NetworkBehaviour>();
+            var weapons = new List<Weapon>();
             using (var hash = SHA256.Create())
             {
-                // Resolve providers from the actual catalog, not the entire BepInEx
-                // inventory. A private HUD can differ without changing flight state.
-                var providers = new HashSet<Assembly> { typeof(VortexConventionalPlugin).Assembly };
-                var behaviours = new List<NetworkBehaviour>();
-                var weapons = new List<Weapon>();
                 var game = typeof(Aircraft).Assembly;
-                text.Append(Fs20AssemblyFingerprint.Digest(game, Path.Combine(Paths.ManagedPath, game.GetName().Name + ".dll"), "game assembly " + game.GetName().Name, hash)).Append('\n');
+                Add("Game Assembly-CSharp", Fs20AssemblyFingerprint.Digest(game, Path.Combine(Paths.ManagedPath, game.GetName().Name + ".dll"), "game assembly " + game.GetName().Name, hash));
                 for (int i = 0; i < encyclopedia.IndexLookup.Count; i++)
                 {
                     var definition = encyclopedia.IndexLookup[i];
-                    if (definition == null || definition.LookupIndex != i) throw new InvalidOperationException("Network definition indices are inconsistent.");
-                    var unit = definition as UnitDefinition;var mount = definition as WeaponMount;
+                    if (definition == null || definition.LookupIndex != i) throw new InvalidOperationException("Inconsistent network definition at index " + i);
+                    var unit = definition as UnitDefinition;
+                    var mount = definition as WeaponMount;
                     string key = unit != null ? unit.jsonKey : mount != null ? mount.jsonKey : ((UnityEngine.Object)definition).name;
-                    text.Append(i).Append(':').Append(definition.GetType().FullName).Append(':').Append(key);
+                    string id = (unit != null ? "Unit " : mount != null ? "Mount " : "Catalog ") + i + " " + key;
+                    Entry(id, definition.GetType().FullName);
                     providers.Add(definition.GetType().Assembly);
                     if (mount && mount.prefab)
                     {
@@ -60,37 +63,37 @@ namespace JpT.NuclearOption.VortexConventional
                         foreach (var weapon in weapons)
                             if (weapon) providers.Add(weapon.GetType().Assembly);
                     }
-                    if (unit != null && unit.unitPrefab != null)
+                    if (unit == null || unit.unitPrefab == null) continue;
+                    var identity = unit.unitPrefab.GetComponent<NetworkIdentity>();
+                    if (identity != null) Entry(id + " prefab " + identity.PrefabHash.ToString("X8"), "");
+                    unit.unitPrefab.GetComponentsInChildren(true, behaviours);
+                    int networkIndex = 0;
+                    foreach (var behaviour in behaviours)
                     {
-                        var identity = unit.unitPrefab.GetComponent<NetworkIdentity>();
-                        if (identity != null) text.Append(':').Append(identity.PrefabHash);
-                        unit.unitPrefab.GetComponentsInChildren(true, behaviours);
-                        foreach (var behaviour in behaviours)
-                        {
-                            if (!behaviour) continue;
-                            providers.Add(behaviour.GetType().Assembly);
-                            text.Append("\nnet:").Append(behaviour.GetType().FullName);
-                        }
-                        if (global::Vortex.Buddy.BuddyPlugin.Family.Contains(unit.jsonKey))
-                        {
-                            var parts = unit.unitPrefab.GetComponentsInChildren<UnitPart>(true);
-                            if (parts.Length > 255) throw new InvalidOperationException("FS-20 exceeds the native byte part-index limit.");
-                            foreach (var part in parts)
-                            {
-                                string path = part.name;
-                                for (var p = part.transform.parent; p != null && p != unit.unitPrefab.transform; p = p.parent) path = p.name + "/" + path;
-                                text.Append("\npart:").Append(path).Append(':').Append(part.GetType().FullName);
-                            }
-                            var aircraft = unit.unitPrefab.GetComponent<Aircraft>();
-                            foreach (var set in aircraft.weaponManager.hardpointSets)
-                            {
-                                text.Append("\nstation:").Append(set.name).Append(':').Append(set.hardpoints.Count);
-                                foreach (var option in set.weaponOptions)
-                                    text.Append("\noption:").Append(option ? option.jsonKey : "");
-                            }
-                        }
+                        if (!behaviour) continue;
+                        providers.Add(behaviour.GetType().Assembly);
+                        Entry(id + " net " + networkIndex++ + " " + behaviour.GetType().Name, behaviour.GetType().FullName);
                     }
-                    text.Append('\n');
+                    if (!global::Vortex.Buddy.BuddyPlugin.Family.Contains(unit.jsonKey)) continue;
+                    var parts = unit.unitPrefab.GetComponentsInChildren<UnitPart>(true);
+                    if (parts.Length > 255) throw new InvalidOperationException(key + " exceeds the native byte part-index limit.");
+                    for (int j = 0; j < parts.Length; j++)
+                    {
+                        var part = parts[j];
+                        string path = part.name;
+                        for (var p = part.transform.parent; p != null && p != unit.unitPrefab.transform; p = p.parent) path = p.name + "/" + path;
+                        Entry(key + " part " + j + " " + part.name, path + ":" + part.GetType().FullName);
+                    }
+                    var aircraft = unit.unitPrefab.GetComponent<Aircraft>();
+                    int slot = 0;
+                    foreach (var set in aircraft.weaponManager.hardpointSets)
+                    {
+                        var station = key + " station " + slot++;
+                        Entry(station + " " + set.name + " x" + set.hardpoints.Count, "");
+                        int optionIndex = 0;
+                        foreach (var option in set.weaponOptions)
+                            Entry(station + " option " + optionIndex++ + " " + (option ? option.jsonKey : "(empty)"), "");
+                    }
                 }
                 const string blueprint = "com.nikkorap.blueprinter";
                 if (!Chainloader.PluginInfos.ContainsKey(blueprint) || !Chainloader.PluginInfos.ContainsKey(Fs20IdentityMigration.Id))
@@ -101,19 +104,19 @@ namespace JpT.NuclearOption.VortexConventional
                     if (plugin.Value.Instance == null) throw new InvalidOperationException("FS-20 cannot inspect loaded plugin " + plugin.Key + ".");
                     var assembly = plugin.Value.Instance.GetType().Assembly;
                     if (plugin.Key != blueprint && !providers.Contains(assembly)) continue;
-                    text.Append(plugin.Key).Append(':').Append(plugin.Value.Metadata.Version).Append(':');
-                    var label = "plugin " + plugin.Key;
+                    var label = "Plugin " + plugin.Key;
                     var path = Fs20AssemblyFingerprint.Resolve(assembly, plugin.Value.Location, label);
                     if (!files.TryGetValue(path, out var digest))
                         files.Add(path, digest = Fs20AssemblyFingerprint.DigestFile(path, label, hash));
-                    text.Append(digest);
-                    text.Append('\n');
+                    Add(label + " " + plugin.Value.Metadata.Version, digest);
                 }
-                // A failed stock-hook install must not be hidden by a host
-                // policy that enables sharing on only one participant.
-                text.Append("stock-hooks:").Append(AccessTools.Field(typeof(JpT.NuclearOption.SharedAirframes.SharedAirframeStock), "installed").GetValue(null));
-                return Fs20ENetwork.IncludeAircraftContract(hash.ComputeHash(Encoding.UTF8.GetBytes(text.ToString())));
+                foreach (var paint in paints) Add("Paint " + paint.Split(':')[0], paint);
+                rows.AddRange(catalog);
+                Add("Stock hooks " + AccessTools.Field(typeof(JpT.NuclearOption.SharedAirframes.SharedAirframeStock), "installed").GetValue(null), "");
+                Fs20ENetwork.AppendAircraftContracts(Add);
+                return new Fs20Manifest(rows);
             }
         }
     }
 }
+
