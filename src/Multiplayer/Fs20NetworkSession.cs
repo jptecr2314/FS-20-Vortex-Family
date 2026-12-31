@@ -91,6 +91,12 @@ namespace JpT.NuclearOption.VortexConventional
         internal static ushort VariantMask => serverOnline ? serverVariants : clientPolicy.Active ? clientPolicy.Variants : Fs20VariantAvailability.LocalMask;
         internal static bool Accepted(INetworkPlayer player) => player.IsHost || (serverOnline && peers.TryGetValue(player, out var p) && p.Accepted);
 
+        internal static void InstallGuards(Harmony harmony)
+        {
+            foreach (var guard in new[] { typeof(TransportClientGate), typeof(TransportServerGate),
+                typeof(ClientGate), typeof(HostGate), typeof(MenuGate) }) harmony.PatchAll(guard);
+        }
+
         internal static void Install(Harmony harmony, ManualLogSource log)
         {
             logger = log;
@@ -103,8 +109,7 @@ namespace JpT.NuclearOption.VortexConventional
             Reader<VortexCompatibilityTransferRecordV01>.Read = Fs20CompatibilitySerialization.Read;
             Fs20NetworkSurfaces.Install(harmony);
             global::Vortex.Buddy.BuddyOps.InstallNetwork();
-            foreach (var patch in new[] { typeof(MenuGate), typeof(ClientGate), typeof(HostGate), typeof(TransportClientGate), typeof(TransportServerGate),
-                typeof(ServerAdmission), typeof(ClientAdmission),
+            foreach (var patch in new[] { typeof(ServerAdmission), typeof(ClientAdmission),
                 typeof(MapRotation), typeof(IndividualMap), typeof(MapBroadcast),
                 typeof(ServerDisconnected), typeof(ClientDisconnected), typeof(ServerStopped), typeof(StockPolicy), typeof(FlapPolicy), typeof(FlightAuthority), typeof(HookForceAuthority), typeof(BayMassAuthority) })
                 harmony.PatchAll(patch);
@@ -128,6 +133,9 @@ namespace JpT.NuclearOption.VortexConventional
         }
         private static bool AllowStart()
         {
+            var modules = VortexConventionalPlugin.Modules;
+            var issue = modules == null ? "startup unavailable" : modules.NetworkProblem;
+            if (issue != null) return Reject("FS-20 online unavailable: " + issue + ". Check the FS-20 compatibility report in LogOutput.log.");
             if (enabled == null || !enabled.Value) return Reject("FS-20 multiplayer is disabled. Enable matching modded sessions on the host and every client, or disable this mod to join an ordinary server.");
             return true;
         }
@@ -361,7 +369,7 @@ namespace JpT.NuclearOption.VortexConventional
         }
 
         [HarmonyPatch(typeof(MainMenu), "SelectMultiplayer")]
-        private static class MenuGate { private static bool Prefix() => enabled.Value || Reject("Enable FS-20 matching modded sessions in the mod configuration first."); }
+        private static class MenuGate { private static bool Prefix() => AllowStart(); }
         [HarmonyPatch(typeof(NetworkManagerNuclearOption), "StartClient")]
         private static class ClientGate { private static bool Prefix() => AllowStart(); }
         [HarmonyPatch(typeof(NetworkManagerNuclearOption), "StartHostAsync")]

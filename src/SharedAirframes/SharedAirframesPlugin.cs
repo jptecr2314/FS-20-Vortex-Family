@@ -28,39 +28,38 @@ namespace JpT.NuclearOption.SharedAirframes
             return sharedStock;
         }
 
+        private static bool readsValid;
+
         internal static void Enable(ManualLogSource logger)
         {
             harmony = new Harmony(PatchId);
+            readsValid = true;
             try
             {
-                if (new[]
-                {
-                    FamilyButton,
-                    FamilyPlayer,
-                    OwnedLabel,
-                    SupplyLabel
-                }.Any(f => f == null))
-                    throw new MissingFieldException("FS-20 family inventory badge API changed.");
-                foreach (var patch in new[]
-                {
-                    typeof(SupplyReads),
-                    typeof(SupplyDebit),
-                    typeof(OwnedDebit),
-                    typeof(FamilyBadge),
-                    typeof(UpdateBadge)
-                }
-
-                )
-                    harmony.PatchAll(patch);
+                harmony.PatchAll(typeof(SupplyReads));
+                if (!readsValid) throw new InvalidOperationException("Missing native stock read.");
+                harmony.PatchAll(typeof(SupplyDebit));
+                harmony.PatchAll(typeof(OwnedDebit));
                 installed = true;
                 logger.LogInfo("Integrated FS-20 stock controls ready. Shared stock: " + Enabled);
             }
             catch (Exception error)
             {
-                harmony.UnpatchSelf();
                 installed = false;
-                logger.LogError("Shared airframe API mismatch; stock patches removed: " + error);
+                try { harmony.UnpatchSelf(); }
+                catch (Exception cleanup) { logger.LogError("FS-20 stock rollback: " + cleanup); }
+                throw new InvalidOperationException("Shared airframe API mismatch.", error);
             }
+        }
+
+        // Badge placement depends on the active hangar UI. Its failure must
+        // never change the authority, accounting or ownership of an airframe.
+        internal static void EnableBadges(Fs20Modules modules)
+        {
+            if (new[] { FamilyButton, FamilyPlayer, OwnedLabel, SupplyLabel }.Any(f => f == null))
+                throw new MissingFieldException("FS-20 family inventory badge API changed.");
+            modules.Run(Fs20Modules.Hangar, "family count", () => harmony.PatchAll(typeof(FamilyBadge)));
+            modules.Run(Fs20Modules.Hangar, "owned count", () => harmony.PatchAll(typeof(UpdateBadge)));
         }
 
         internal static void Disable()
@@ -124,7 +123,7 @@ namespace JpT.NuclearOption.SharedAirframes
                     yield return AccessTools.Method(typeof(FactionHQ), method) ?? throw new MissingMethodException(method);
             }
 
-            internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+            internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
             {
                 int changed = 0;
                 foreach (var code in instructions)
@@ -146,7 +145,13 @@ namespace JpT.NuclearOption.SharedAirframes
                 }
 
                 if (changed == 0)
-                    throw new InvalidOperationException("Native supply read contract changed.");
+                {
+                    // Throwing from this callback poisons every later owner's rebuild.
+                    // Leave the native body intact, disable paired debits and fail closed.
+                    installed = readsValid = false;
+                    VortexConventionalPlugin.Modules?.Fail(Fs20Modules.Stock, original.Name,
+                        new InvalidOperationException("Native supply read contract changed."), true);
+                }
             }
         }
 
@@ -206,7 +211,7 @@ namespace JpT.NuclearOption.SharedAirframes
         {
             private static bool Prefix(Player __instance, AircraftDefinition __0, int __1)
             {
-                if (__1 >= 0 || !Family(__0) || !__instance.IsServer)
+                if (!installed || __1 >= 0 || !Family(__0) || !__instance.IsServer)
                     return true;
                 var cells = __instance.OwnedAirframes.ToArray();
                 var indices = AirframePool.SelectOwned(cells.Select(c => c.Definition == null ? null : c.Definition.jsonKey).ToArray(), cells.Select(c => c.Reserved).ToArray(), __0.jsonKey, -(long)__1);

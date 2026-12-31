@@ -1,0 +1,89 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Collections.Generic;
+using HarmonyLib;
+using JpT.NuclearOption.VortexConventional;
+class Obj { public static implicit operator bool(Obj o) => o!=null; }
+class MonoBehaviour:Obj {
+ public bool enabled=true;
+ public static GameObject Instantiate(GameObject g,Transform t)=>new GameObject();
+ public static void Destroy(GameObject g){}
+}
+class Transform:Obj { public GameObject gameObject=new GameObject(); }
+class GameObject:Obj {
+ public bool activeInHierarchy=true;
+ readonly Dictionary<Type,object> parts=new Dictionary<Type,object>();
+ public T GetComponent<T>()where T:class{ if(typeof(T)==typeof(AircraftSelectionButton))return AddComponent<T>(); return parts.TryGetValue(typeof(T),out var o)?(T)o:null;}
+ public T AddComponent<T>()where T:class{if(parts.ContainsKey(typeof(T)))throw new Exception("Duplicate component");var p=Activator.CreateInstance<T>();parts[typeof(T)]=p;return p;}
+}
+class Player:Obj {}
+class HoverText:Obj {}
+class AircraftDefinition:Obj{public string jsonKey; public GameObject unitPrefab=new GameObject();public bool embargo;public bool NotAllowed(bool e)=>embargo;}
+class AircraftSelectionButton:Obj{
+ public AircraftDefinition definition;
+ public void Initialize(AircraftInventoryMenu o, Player p,HoverText h){if(!o||!p||!h||!definition)throw new Exception("references");}
+}
+class AircraftInventoryMenu:Obj{
+ public AircraftDefinition selectedType;
+ public GameObject gameObject=new GameObject(), buttonPrefab=new GameObject();
+ public Transform buttonsContainer=new Transform();
+ public List<AircraftDefinition> sortedAircraftList=new List<AircraftDefinition>();
+ public bool isActiveAndEnabled=true;
+ public int refresh;
+ public void Refresh(){refresh++;}
+ public T GetComponent<T>()where T:class=>gameObject.GetComponent<T>();
+}
+class Encyclopedia{
+ public static Encyclopedia i=new Encyclopedia();
+ public static Dictionary<string,object> Lookup=new Dictionary<string,object>();
+ public List<AircraftDefinition> aircraft=new List<AircraftDefinition>();
+}
+class MissionManager{public const bool AllowEventContent=true;}
+class Debug{public static void Log(string s){}}
+class Time{public static float unscaledTime;}
+class Fs20FamilyMenu:MonoBehaviour{
+ public void Rebuild(AircraftInventoryMenu owner,List<AircraftSelectionButton> buttons,Player pilot,HoverText hover){
+    if(buttons.Select(b=>b.definition.jsonKey).Distinct().Count()!=buttons.Count)throw new Exception("duplicate tile");
+ }
+ // ROSTER
+ static int Main(string[] args){
+  AppDomain.CurrentDomain.AssemblyResolve+=(s,e)=>{var p=Path.Combine(args[0],new AssemblyName(e.Name).Name+".dll");return File.Exists(p)?Assembly.LoadFrom(p):null;};
+  try{Run();return 0;}catch(Exception e){Console.Error.WriteLine(e);return 1;}
+ }
+ static void Run(){
+  var defs=Fs20VariantPolicy.Keys.Where(k=>k!="SmallFighter1").Concat(new[]{"SmallFighter1","FOREIGN"}).Select(k=>new AircraftDefinition{jsonKey=k}).ToArray();
+  foreach(var d in defs) Encyclopedia.Lookup.Add(d.jsonKey,d);
+  var update=typeof(LateRoster).GetMethod("LateUpdate",BindingFlags.NonPublic|BindingFlags.Instance);
+  var pilot=new Player();var tip=new HoverText();
+  for(int mask=0;mask<2048;mask++){
+    var menu=new AircraftInventoryMenu{selectedType=defs[11]};
+    var loaded=menu.sortedAircraftList;
+    loaded.AddRange(defs.Where((d,i)=>i>=11||(mask&(1<<i))!=0));
+    var buttons=loaded.Select(d=>new AircraftSelectionButton{definition=d}).ToList();
+    var global=Encyclopedia.i.aircraft;global.Clear();global.AddRange(loaded);
+    void Tick(){Time.unscaledTime+=1f;var job=menu.GetComponent<LateRoster>();if(job&&job.enabled)update.Invoke(job,null);}
+    void Bind()=>LateRoster.Bind(menu,pilot,tip,buttons);
+    Bind();Tick();int n=buttons.Count;
+    if(n!=loaded.Count||menu.refresh!=0)throw new Exception("unauthorized recovery");
+    menu.isActiveAndEnabled=false;
+    var pending=defs.Where(d=>!loaded.Contains(d)).Reverse().ToArray();
+    foreach(var d in pending){d.embargo=true;global.Add(d);}
+    Tick();menu.isActiveAndEnabled=true;Tick();
+    if(n!=buttons.Count)throw new Exception("embargo");
+    foreach(var d in pending){
+      d.embargo=false;
+      if(buttons.Count%2==0)buttons.Add(new AircraftSelectionButton{definition=d}); // UI added its own entry first
+      Tick();
+      if(buttons.Count!=++n||loaded.Count!=n)throw new Exception("late entry "+mask+" "+d.jsonKey);
+    }
+    Bind();Tick();
+    if(buttons.Count!=13||menu.selectedType!=defs[11]||menu.refresh!=pending.Length||menu.GetComponent<LateRoster>()?.enabled==true)throw new Exception("reopen "+mask);
+    var excluded=new AircraftInventoryMenu();
+    LateRoster.Bind(excluded,pilot,tip,new List<AircraftSelectionButton>{buttons.First(b=>b.definition==defs[12])});
+    if(excluded.GetComponent<LateRoster>())throw new Exception("missing donor");
+  }
+  Console.WriteLine("PASS late roster subsets=2048 donor+foreign retained, missing donor skipped, embargo, staggered arrivals, competing tiles, reopen");
+ }
+}

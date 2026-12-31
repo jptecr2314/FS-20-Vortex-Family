@@ -137,10 +137,9 @@ namespace Vortex.StrikeCrew
             int id = MessagePacker.GetId<Fs20CrewMessage>();
             if (MessagePacker.MessageTypes.TryGetValue(id, out Type type) && type != typeof(Fs20CrewMessage))
             {
-                logger.LogWarning(type.FullName == typeof(Fs20CrewMessage).FullName
+                throw new InvalidOperationException(type.FullName == typeof(Fs20CrewMessage).FullName
                     ? "The earlier FS-20 Multicrew DLL is still loaded. Remove the duplicate copy."
                     : "FS-20 crew registration skipped because the Mirage message ID is already in use.");
-                return;
             }
 
             var service = owner.gameObject.AddComponent<Fs20Multicrew>();
@@ -154,9 +153,10 @@ namespace Vortex.StrikeCrew
             catch (Exception error)
             {
                 service.enabled = false;
-                harmony.UnpatchSelf();
+                try { harmony.UnpatchSelf(); }
+                catch (Exception cleanup) { logger.LogError("WSO rollback: " + cleanup); }
                 Destroy(service);
-                logger.LogError(error);
+                throw new InvalidOperationException("WSO hooks unavailable.", error);
             }
         }
 

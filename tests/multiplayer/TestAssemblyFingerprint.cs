@@ -29,7 +29,7 @@ internal static class TestAssemblyFingerprint
             Reject(()=>Fs20AssemblyFingerprint.Digest(memory,args[3],"not an assembly",hash),"not an assembly");
             var disk=Assembly.LoadFrom(a);
             Check(Fs20AssemblyFingerprint.Digest(disk,other,"disk module",hash)==expected,"Valid disk assembly location takes precedence over fallback");
-            string nested=Path.Combine(Path.GetDirectoryName(a),"space and Unicode ç",Path.GetFileName(a));Directory.CreateDirectory(Path.GetDirectoryName(nested));File.Copy(a,nested);
+            string nested=args[4]; // Harness supplies and cleans up the relocated DLL.
             Check(Fs20AssemblyFingerprint.Digest(memory,nested,"relocated peer",hash)==expected,"Paths and installation folder names are absent from digest");
         }
         Console.WriteLine(checks+" assembly fingerprint regression checks passed; actual byte-loaded and disk-loaded .NET assemblies");return 0;

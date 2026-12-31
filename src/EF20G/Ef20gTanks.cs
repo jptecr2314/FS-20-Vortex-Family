@@ -30,8 +30,7 @@ namespace JpT.NuclearOption.Fs20EEscort
             Ef20gFuel.Install(harmony);
             Ef20gTankRelease.Install(harmony);
             var type = typeof(Ef20gTanks);
-            harmony.Patch(AccessTools.Method(typeof(Hardpoint), nameof(Hardpoint.SpawnMount)),
-                prefix: new HarmonyMethod(type, nameof(AllowMount)));
+            global::JpT.NuclearOption.VortexConventional.StoreInterop.Tank = AllowMount;
             harmony.Patch(AccessTools.Method(typeof(WeaponManager), nameof(WeaponManager.SpawnWeapons)),
                 prefix: new HarmonyMethod(type, nameof(NormalizeBeforeSpawn)));
             harmony.Patch(AccessTools.PropertySetter(typeof(Aircraft), nameof(Aircraft.Networkloadout)),

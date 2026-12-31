@@ -1,18 +1,15 @@
-# FS-20 Vortex Family 0.8.3
+# FS-20 Vortex Family 0.8.4
 
-**Update the host and every client together.** This pre-release uses multiplayer protocol 7. Older versions cannot join. If you kept the withdrawn December 27 build numbered 0.8.3, replace it with this download even if your mod manager shows the same version. Check SHA256SUMS.txt to identify the new build.
+This update addresses missing Vortex variants and separate hangar entries when plugins modify the same methods. The family keeps its AI guidance, WSO map controls and store checks on dedicated handlers. The inventory counter can fail independently of stock accounting.
 
-## Multiplayer fixes
+If aircraft are missing, check the final **[FS-20] Compatibility report** in **BepInEx/LogOutput.log**. The report identifies incomplete systems and lists missing or duplicate aircraft keys. A critical failure stops multiplayer startup.
 
-- A cosmetic object added beside a damage part could prevent a join even when the synchronized parts matched. The FS-20E, FS-20EX and E/F-20G now ignore unrelated visual siblings when comparing component paths.
-- When network content differs, the join window and host log show the first differing entry on each side. A weapon mismatch can identify the aircraft, station, option and weapon keys. Indices start at zero. Compare the short fingerprints if the names match.
-- A connection that closes before the host replies now reports an unconfirmed check. Save BepInEx/LogOutput.log from both sides before restarting if this happens.
-- The check still blocks incompatible network data. Fix the first reported difference and reconnect to check for any others.
+Use Nuclear Option 0.35.4, BepInEx 5.4.23.6 and one copy of Blueprinter 2.2.0 or later. Keep the complete family folder with BuiltinPaints and Pathfinder. Update the server and clients together. Leave Pathfinder unequipped in multiplayer.
 
-## Installation
+In Nuclear Option 0.35.4, all 11 variants and the original B appeared in one hangar group and passed 96 selection checks. All 12 flew and fired their guns in controlled AI scenarios with and without simulated autopilot, mount and map conflicts.
 
-Use **FS-20-Vortex-Family.zip** with Nuclear Option 0.35.4, BepInEx 5.4.23.6 and Blueprinter 2.2.0 or newer. Extract the BepInEx folder into the game directory or use the bundled installer. Keep one complete copy including BuiltinPaints and Pathfinder. Leave Pathfinder unequipped in multiplayer.
+Four private dedicated sessions on one PC covered the E, EX and G with simulated latency, WSO reconnection and rejection of incompatible weapon options. Multiplayer remains experimental. These tests did not cover every mod combination or separate PCs.
 
-Multiplayer remains experimental. Local dedicated server checks used Blueprinter 2.2.2 and 240 ms simulated round-trip delay. Separate PCs and the original players' mod collection were not tested.
+Normal encyclopedia navigation passed. Rapid cycling can log a physics exception, also observed without the family installed.
 
 Jp.T

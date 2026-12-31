@@ -27,8 +27,7 @@ namespace JpT.NuclearOption.VortexConventional
 
         internal static void Install(Harmony harmony)
         {
-            harmony.Patch(AccessTools.Method(typeof(Hardpoint), nameof(Hardpoint.SpawnMount)),
-                postfix: new HarmonyMethod(typeof(Fs20QuadAdapter), nameof(AfterSpawn)));
+            global::JpT.NuclearOption.VortexConventional.StoreInterop.Quad = AfterSpawn;
         }
 
         private static void AfterSpawn(Hardpoint __instance, Aircraft __0, NativeMount __1, GameObject __result)

@@ -60,11 +60,11 @@ internal static class Fs20ELoadouts
         harmony.PatchAll(typeof(ScopeSavedLoadout));
         harmony.PatchAll(typeof(ScopeHangarRequest));
         harmony.PatchAll(typeof(ScopeMountedLoadout));
-        harmony.Patch(AccessTools.Method(typeof(Hardpoint),nameof(Hardpoint.SpawnMount)),
-            prefix:new HarmonyMethod(typeof(Fs20ELoadouts),nameof(FitEModel)) {priority=Priority.Last});
+        global::JpT.NuclearOption.VortexConventional.StoreInterop.Fit = FitEModel;
         var io = AccessTools.TypeByName("LoadoutPresets.PresetIO");
         if (io == null) return;
-        harmony.Patch(AccessTools.Method(io,"ListPresets"), prefix:new HarmonyMethod(typeof(Fs20ELoadouts),nameof(SeedMenu)));
+        VortexConventionalPlugin.Modules.Run(Fs20Modules.Stores, "preset integration", () =>
+            harmony.Patch(AccessTools.Method(io,"ListPresets"), prefix:new HarmonyMethod(typeof(Fs20ELoadouts),nameof(SeedMenu))));
     }
 
     private static void ExcludeCombinedOptions(HardpointSet group)

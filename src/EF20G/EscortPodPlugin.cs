@@ -44,8 +44,7 @@ namespace JpT.NuclearOption.Fs20EEscort
                 prefix: new HarmonyMethod(typeof(EscortPodPlugin),nameof(AllowChannel)));
             harmony.Patch(AccessTools.Method(typeof(JammingPod),nameof(JammingPod.AttachToUnit)),
                 postfix: new HarmonyMethod(typeof(EscortPodPlugin),nameof(BindAircraft)));
-            harmony.Patch(AccessTools.Method(typeof(Hardpoint),nameof(Hardpoint.SpawnMount)),
-                prefix:new HarmonyMethod(typeof(EscortPodPlugin),nameof(AllowMount)));
+            global::JpT.NuclearOption.VortexConventional.StoreInterop.Escort = AllowMount;
             harmony.Patch(AccessTools.Method(typeof(HardpointSet),nameof(HardpointSet.SpawnMounts)),
                 prefix:new HarmonyMethod(typeof(EscortPodPlugin),nameof(SpawnEscortOnRight)));
             harmony.Patch(AccessTools.Method(typeof(WeaponManager),"GetCurrentMass"),

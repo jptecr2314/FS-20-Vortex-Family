@@ -16,10 +16,10 @@ namespace JpT.NuclearOption.VortexConventional
     [BepInDependency("com.nikkorap.blueprinter", "2.2.0")]
     [BepInDependency("com.nikkorap.spiny.loadoutpresets", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.offiry.qol", BepInDependency.DependencyFlags.SoftDependency)]
-    public sealed class VortexConventionalPlugin : BaseUnityPlugin
+    public sealed partial class VortexConventionalPlugin : BaseUnityPlugin
     {
         private const string PluginId = Fs20IdentityMigration.Id;
-        internal const string ReleaseVersion = "0.8.3";
+        internal const string ReleaseVersion = "0.8.4";
         private const string StockKey = "SmallFighter1";
         private const string VariantKey = "JP_FS20_CTOL";
         private const int PrefabHash = 0x6A20C701;
@@ -107,136 +107,75 @@ namespace JpT.NuclearOption.VortexConventional
             var runner = AccessTools.TypeByName("Blueprinter.PatchRunner");
             var apply = runner == null ? null : AccessTools.Method(runner, "ApplyAllOps");
             var hangarAwake = AccessTools.Method(typeof(Hangar), "Awake");
-            if (apply == null || hangarAwake == null || HangarTypes == null)
+            if (apply == null)
             {
                 Logger.LogError("Vortex CTOL: required game or Blueprinter API missing.");
                 return;
             }
 
-            harmony = new Harmony(PluginId);
-            // Private hook controllers may still look up the fairing by its old qualified name.
-            try
-            {
-                harmony.Patch(AccessTools.Method(typeof(AccessTools), nameof(AccessTools.TypeByName), new[]{typeof(string)}),
-                    prefix: new HarmonyMethod(typeof(Fs20IdentityMigration), nameof(Fs20IdentityMigration.ResolveFairing)));
-            }
-            catch (Exception ex) { Logger.LogWarning("Optional FS-20 fairing lookup unavailable: " + ex.Message); }
-            global::Vortex.Buddy.BuddyPlugin.Install(harmony, Config);
-            try
-            {
-                Fs20SinglePlayer.Install(harmony, Logger);
-                Fs20EPlugin.Install(harmony);
-                harmony.Patch(AccessTools.Method(typeof(Turbojet), "UseFuel", new[] { typeof(float) }), prefix: new HarmonyMethod(typeof(VortexConventionalPlugin), nameof(ScaleEngineFuel)));
-            }
-            catch (Exception error)
-            {
-                harmony.UnpatchSelf();
-                Logger.LogError("FS-20 runtime hooks could not be installed: " + error);
-                return;
-            }
+            StartModules(apply, hangarAwake);
+        }
 
+        // HarmonyX rebuilds every prefix on this overload. A stale named argument
+        // from another plugin can abort Awake even for our positional patch.
+        private void InstallGuidance()
+        {
+            // Let the complete chainloader Awake pass finish first. A later invalid
+            // prefix can remove already working Harmony detours on the same method.
+            StartCoroutine(AfterGuidanceLoad());
+        }
+
+        private System.Collections.IEnumerator AfterGuidanceLoad()
+        {
+            yield return null;
+            if (!this || !isActiveAndEnabled) yield break;
+            Modules.Run(Fs20Modules.Ai, "AutoAim", () => RegisterGuidance(), true);
+            Modules.Finish();
+        }
+
+        private void RegisterGuidance()
+        {
+            var method = AccessTools.DeclaredMethod(typeof(AutopilotPlane), nameof(AutopilotPlane.AutoAim),
+                new[] { typeof(GlobalPosition), typeof(bool), typeof(bool), typeof(bool), typeof(float),
+                        typeof(float), typeof(bool), typeof(float), typeof(Vector3) });
+            if (method == null) throw new MissingMethodException("AutopilotPlane", "AutoAim");
+            // The wrapper also survives a stale patch added after this frame.
+            InstallPositionalGuidance(method);
+            Modules.Watch(Fs20Modules.Ai, method);
+            Logger.LogInfo("FS-20 AutoAim guidance active via positional hook.");
+        }
+
+        private IDisposable positionalGuidance;
+        private delegate void NextGuidance(AutopilotPlane plane, GlobalPosition goal, bool velocity,
+            bool ignore, bool runway, float effort, float bank, bool terrain, float height, Vector3 target);
+
+        private void InstallPositionalGuidance(System.Reflection.MethodInfo method)
+        {
+            if (positionalGuidance != null) return;
+            var scope = typeof(Fs20AiGuidance.GuidanceScope);
+            beginGuidance = (BeginGuidance)AccessTools.DeclaredMethod(scope, "Prefix").CreateDelegate(typeof(BeginGuidance));
+            endGuidance = (EndGuidance)AccessTools.DeclaredMethod(scope, "Finalizer").CreateDelegate(typeof(EndGuidance));
+            positionalGuidance = Fs20SharedMethods.Wrap(method, AccessTools.DeclaredMethod(GetType(), nameof(PositionalGuidance)));
+        }
+
+        private delegate void BeginGuidance(AutopilotPlane plane, Aircraft aircraft, ref GlobalPosition goal,
+            bool velocity, bool runway, float effort, bool terrain, Vector3 target, out Fs20AiGuidance.State state);
+        private delegate Exception EndGuidance(Exception error, Fs20AiGuidance.State state);
+        private static BeginGuidance beginGuidance;
+        private static EndGuidance endGuidance;
+
+        private static void PositionalGuidance(NextGuidance next, AutopilotPlane plane, GlobalPosition goal,
+            bool velocity, bool ignore, bool runway, float effort, float bank, bool terrain, float height, Vector3 target)
+        {
+            // Call the same scope as Harmony. Its first instruction saves the thread-local
+            // state, including for neutral aircraft nested inside another guidance call.
+            Fs20AiGuidance.State saved = default;
             try
             {
-                ef20gHooks = new Harmony("fs20vortexfamily.escortpod");
-                Fs20EEscort.EscortPodPlugin.Install(ef20gHooks, Logger);
+                beginGuidance(plane, plane.aircraft, ref goal, velocity, runway, effort, terrain, target, out saved);
+                next(plane, goal, velocity, ignore, runway, effort, bank, terrain, height, target);
             }
-            catch (Exception error)
-            {
-                ef20gHooks?.UnpatchSelf();
-                ef20gHooks = null;
-                Logger.LogError("E/F-20G equipment hooks unavailable: " + error);
-            }
-            Fs20VariantAvailability.Install(harmony);
-            global::Vortex.StrikeCrew.Fs20Multicrew.Install(this, Config, Logger);
-            try { cinderSpear = new CinderSpear(harmony, Logger, transform); }
-            catch (Exception error) { Logger.LogError("Integrated CinderSpear hooks unavailable: " + error); }
-            try { Fs20QuadRack.Install(harmony, Logger, transform); }
-            catch (Exception error) { Logger.LogError("FS-20 quad rack hooks unavailable: " + error); }
-            try
-            {
-                Fq20FlightControl.Install(harmony);
-                fqControlsReady = true;
-            }
-            catch (Exception error) { Logger.LogError("FQ-20A flight control unavailable: " + error); }
-            Fs20CHSGeometry.PrepareGeometry();
-            harmony.Patch(apply, postfix: new HarmonyMethod(typeof(VortexConventionalPlugin), nameof(AfterBlueprinter)) { priority = Priority.Last });
-            harmony.Patch(hangarAwake, postfix: new HarmonyMethod(typeof(VortexConventionalPlugin), nameof(AfterHangarAwake)));
-            harmony.PatchAll(typeof(Fs20FlightController.FlightSample));
-            harmony.PatchAll(typeof(Fs20NADAS.ThermalGate));
-            harmony.PatchAll(typeof(Fs20NADAS.Confirmed));
-            harmony.PatchAll(typeof(Fs20NARecon.OpticalGate));
-            harmony.PatchAll(typeof(Fs20NARecon.SingleSearch));
-            harmony.PatchAll(typeof(Fs20NARecon.ConfirmedContact));
-            harmony.PatchAll(typeof(Fs20NARecon.EmitterContact));
-            harmony.PatchAll(typeof(Fs20NASignature.PassiveStart));
-            harmony.PatchAll(typeof(Fs20NASignature.NoStartupPulse));
-            harmony.PatchAll(typeof(Fs20NASignature.FormationLightDefaults));
-            Fs20NASignature.BindFormationCompatibility(harmony);
-            harmony.PatchAll(typeof(Fs20NAThermalSource.ThermalOutput));
-            harmony.PatchAll(typeof(Fs20NAEotsView.StabilizedNativeFeed));
-            harmony.PatchAll(typeof(Fs20NAYawController.FilterYaw));
-            harmony.PatchAll(typeof(Fs20NANightPaint.PartLivery));
-            harmony.PatchAll(typeof(Fs20NANightPaint.NativePaint));
-            harmony.PatchAll(typeof(Fs20FlightController.PrepareEnvelope));
-            harmony.PatchAll(typeof(Fs20ExtraWingStations.Spawn));
-            // Optional station UI hooks must not prevent the family menu from loading.
-            try { harmony.PatchAll(typeof(Fs20ExtraWingStations.DisplayOrder)); }
-            catch (Exception error) { Logger.LogError("FS-20 loadout column ordering unavailable; continuing family initialization: " + error); }
-            // Optional station UI hooks must not prevent the family menu from loading.
-            try { harmony.PatchAll(typeof(Fs20ExtraWingStations.SelectorOptions)); }
-            catch (Exception error) { Logger.LogError("FS-20 inner/central option synchronization unavailable; continuing family initialization: " + error); }
-            try { harmony.PatchAll(typeof(Fs20StoresMfd.Initialize)); harmony.PatchAll(typeof(Fs20StoresMfd.NativeUpdate)); }
-            catch (Exception error) { Logger.LogError("FS-20 stores MFD hooks unavailable; continuing family initialization: " + error); }
-            try { harmony.PatchAll(typeof(Fs20ExtraWingStations.WingtipChoices)); harmony.PatchAll(typeof(Fs20ExtraWingStations.WingtipValidation)); }
-            catch (Exception error) { Logger.LogError("FS-20 mod wingtip menu synchronization unavailable; continuing family initialization: " + error); }
-            try { harmony.PatchAll(typeof(Fs20ExtraWingStations.WingtipMenu)); harmony.PatchAll(typeof(Fs20ExtraWingStations.WingtipSetValue)); }
-            catch (Exception error) { Logger.LogError("FS-20 wingtip option display compatibility unavailable; continuing family initialization: " + error); }
-            try { harmony.PatchAll(typeof(Fs20WingtipAlignment.Attach)); }
-            catch (Exception error) { Logger.LogError("FS-20 wingtip alignment unavailable; continuing family initialization: " + error); }
-            harmony.PatchAll(typeof(Fs20ExtraWingStations.Saved));
-            harmony.PatchAll(typeof(Fs20FlightController.ContinuousPitchDerivative));
-            harmony.PatchAll(typeof(Fs20AiGuidance.GuidanceScope));
-            harmony.PatchAll(typeof(Fs20AiGuidance.GunPoint));
-            harmony.PatchAll(typeof(Fs20AiGuidance.ExGunRelease));
-            harmony.PatchAll(typeof(Fs20AiGuidance.AttitudeOutput));
-            harmony.PatchAll(typeof(Fs20TakeoffPlanner.NativePreflight));
-            harmony.PatchAll(typeof(Fs20FlightController.ElevonJob));
-            harmony.PatchAll(typeof(Fs20CHSStabilator.Job));
-            harmony.PatchAll(typeof(Fs20SlatHinge.AnimatePatch));
-            harmony.PatchAll(typeof(Fs20TDamageProxy.FragmentScope));
-            harmony.PatchAll(typeof(Fs20TDamageProxy.ShockScope));
-            harmony.PatchAll(typeof(Fs20TPartPhysics.CreateBody));
-            harmony.PatchAll(typeof(Fs20TPartPhysics.CreateJoints));
-            harmony.PatchAll(typeof(Fs20TPartPhysics.SimpleBody));
-            harmony.PatchAll(typeof(Fs20TPartPhysics.ComplexBody));
-            harmony.PatchAll(typeof(Fs20TPartPhysics.PayloadMass));
-            harmony.PatchAll(typeof(Fs20TPartPhysics.PointVelocity));
-            harmony.PatchAll(typeof(Fs20TPartPhysics.ApplyMoment));
-            harmony.PatchAll(typeof(Fs20TFlightDiagnostics.BaselineInputs));
-            harmony.PatchAll(typeof(PhysicalVtolApps));
-            harmony.PatchAll(typeof(CanvasVtolApps));
-            harmony.PatchAll(typeof(PhysicalVtolGaugeBinding));
-            harmony.PatchAll(typeof(VtolGaugeBinding));
-            harmony.PatchAll(typeof(Fs20FamilyMenu.InitializePatch));
-            harmony.PatchAll(typeof(Fs20FamilyMenu.RefreshPatch));
-            harmony.PatchAll(typeof(Fs20HookFairing.BayInterlock));
-            harmony.PatchAll(typeof(Fs20HookFairing.DepartureInterlock));
-            harmony.PatchAll(typeof(Fs20HookFairing.ScheduledInterlock));
-            harmony.PatchAll(typeof(Fs20HookFairing.ArrestingOverload));
-            harmony.PatchAll(typeof(Fs20LegacyRack.Spawn));
-            harmony.PatchAll(typeof(Fs20BayLoadout.Menu));
-            harmony.PatchAll(typeof(Fs20BayLoadout.Options));
-            harmony.PatchAll(typeof(Fs20BayLoadout.Selection));
-            harmony.PatchAll(typeof(Fs20BayLoadout.Spawn));
-            harmony.PatchAll(typeof(Fs20BayLoadout.Saved));
-            harmony.PatchAll(typeof(Fs20ExteriorPaint.LiveryChanged));
-            harmony.PatchAll(typeof(Fs20TDeltaPaint.LiveryChanged));
-            harmony.PatchAll(typeof(Fs20PreparedLiveries.Lifetime));
-            harmony.PatchAll(typeof(Fs20VaporDriver.Activate));
-            harmony.PatchAll(typeof(Fs20VaporDriver.Update));
-            harmony.PatchAll(typeof(Fs20VaporDriver.ReadLoads));
-            harmony.PatchAll(typeof(Fs20ExteriorPaint.PartLiveryChanged));
-            SharedAirframeStock.Enable(Logger);
+            finally { endGuidance(null, saved); }
         }
 
         private void OnStockSettingChanged(object sender, EventArgs args)
@@ -247,7 +186,7 @@ namespace JpT.NuclearOption.VortexConventional
         private void OnGUI() => Fs20SinglePlayer.DrawNotice();
         private void Update()
         {
-            global::Vortex.Buddy.BuddyOps.Update();
+            if (buddyRegistered) global::Vortex.Buddy.BuddyOps.Update();
             if (!refreshInventory)
                 return;
             refreshInventory = false;
@@ -258,12 +197,26 @@ namespace JpT.NuclearOption.VortexConventional
 
         private void OnDestroy()
         {
+            if (instance != this) return;
+            void Clean(string step, Action release)
+            {
+                try { release(); }
+                catch (Exception ex) { Logger.LogError("FS-20 cleanup " + step + ": " + ex); }
+            }
+            Clean("hangar", Fs20FamilyMenu.Uninstall);
+            Clean("map", StoreInterop.ReleaseMap);
+            Clean("mounts", StoreInterop.Reset);
+            Clean("guidance", () => positionalGuidance?.Dispose());
+            positionalGuidance = null;
             if (sharedStock != null)
                 sharedStock.SettingChanged -= OnStockSettingChanged;
             Fs20VariantAvailability.Shutdown();
-            SharedAirframeStock.Disable();
-            ef20gHooks?.UnpatchSelf();
-            harmony?.UnpatchSelf();
+            Clean("stock", SharedAirframeStock.Disable);
+            for (int i = owners.Count-1; i >= 0; i--) Remove(owners[i]);
+            owners.Clear();
+            Remove(harmony);
+            instance = null;
+            Modules = null;
         }
 
         private static void AfterBlueprinter(Encyclopedia __0)
@@ -275,7 +228,7 @@ namespace JpT.NuclearOption.VortexConventional
             }
             catch (Exception error)
             {
-                instance.Logger.LogError("Vortex CTOL registration failed: " + error);
+                Modules.Fail(Fs20Modules.Catalog, "Vortex CTOL", error, true);
             }
 
             try
@@ -285,7 +238,7 @@ namespace JpT.NuclearOption.VortexConventional
             }
             catch (Exception error)
             {
-                instance.Logger.LogError("FS-20A registration failed: " + error);
+                Modules.Fail(Fs20Modules.Catalog, "FS-20A", error, true);
             }
             try
             {
@@ -293,16 +246,16 @@ namespace JpT.NuclearOption.VortexConventional
             }
             catch (Exception error)
             {
-                instance.Logger.LogError("FS-20T registration failed; A/B/C remain available: " + error);
+                Modules.Fail(Fs20Modules.Catalog, "FS-20T", error, true);
             }
             try { instance.RegisterNA(__0); }
-            catch (Exception error) { instance.Logger.LogError("FS-20NA registration failed; existing family preserved: " + error); }
+            catch (Exception error) { Modules.Fail(Fs20Modules.Catalog, "FS-20NA", error, true); }
             try
             {
-                instance.variantE = Fs20EPlugin.Register(__0);
+                if (instance.strikeReady) instance.variantE = Fs20EPlugin.Register(__0);
                 foreach (var hangar in Resources.FindObjectsOfTypeAll<Hangar>()) instance.AddToHangar(hangar);
             }
-            catch (Exception error) { instance.Logger.LogError("FS-20E registration failed: " + error); }
+            catch (Exception error) { Modules.Fail(Fs20Modules.Catalog, "FS-20E", error, true); }
             try
             {
                 if (instance.fqControlsReady && instance.variantFq == null && instance.variantA)
@@ -312,7 +265,7 @@ namespace JpT.NuclearOption.VortexConventional
                     instance.Logger.LogInfo("Registered FQ-20A from the current FS-20A, with a compact cockpit camera and rate-command FBW.");
                 }
             }
-            catch (Exception error) { instance.Logger.LogError("FQ-20A registration failed: " + error); }
+            catch (Exception error) { Modules.Fail(Fs20Modules.Catalog, "FQ-20A", error, true); }
             try
             {
                 if(instance.fqControlsReady && instance.variantFq && !instance.variantAn)
@@ -321,7 +274,7 @@ namespace JpT.NuclearOption.VortexConventional
                     foreach (var hangar in Resources.FindObjectsOfTypeAll<Hangar>()) instance.AddToHangar(hangar);
                 }
             }
-            catch(Exception error){instance.Logger.LogError("FQ-20AN registration failed: "+error);}
+            catch(Exception error){Modules.Fail(Fs20Modules.Catalog, "FQ-20AN", error, true);}
             try
             {
                 if (instance.variantE && !instance.variantEx)
@@ -330,7 +283,7 @@ namespace JpT.NuclearOption.VortexConventional
                     foreach (var hangar in Resources.FindObjectsOfTypeAll<Hangar>()) instance.AddToHangar(hangar);
                 }
             }
-            catch (Exception error) { instance.Logger.LogError("FS-20EX registration failed: " + error); }
+            catch (Exception error) { Modules.Fail(Fs20Modules.Catalog, "FS-20EX", error, true); }
             try
             {
                 if (instance.ef20gHooks != null && instance.variantE && !instance.variantG)
@@ -340,18 +293,14 @@ namespace JpT.NuclearOption.VortexConventional
                     instance.Logger.LogInfo("Registered E/F-20G from the FS-20E with its original EW equipment and fuel options.");
                 }
             }
-            catch (Exception error) { instance.Logger.LogError("E/F-20G registration failed: " + error); }
+            catch (Exception error) { Modules.Fail(Fs20Modules.Catalog, "E/F-20G", error, true); }
             try { instance.cinderSpear?.Register(__0); }
-            catch (Exception error) { instance.Logger.LogError("Integrated CinderSpear registration failed: " + error); }
-            try { global::Vortex.Buddy.BuddyPlugin.Register(__0); }
-            catch (Exception error) { instance.Logger.LogError("Buddy setup failed: " + error); }
+            catch (Exception error) { Modules.Fail(Fs20Modules.Catalog, "Integrated CinderSpear", error, true); }
+            instance.buddyRegistered = instance.buddyReady && instance.variantG &&
+                Modules.Run(Fs20Modules.Buddy, "loadouts", () => global::Vortex.Buddy.BuddyPlugin.Register(__0), true);
             try { Fs20QuadRack.RegisterFamily(__0); }
-            catch (Exception error) { instance.Logger.LogError("FS-20 quad rack registration failed: " + error); }
-            var missing = Fs20VariantPolicy.Keys.Where(key => !__0.aircraft.Any(d => d && d.jsonKey == key && d.unitPrefab)).ToArray();
-            if (missing.Length != 0)
-                instance.Logger.LogError("FS-20 catalog incomplete. Missing " + string.Join(", ", missing) + ". Check registration errors above.");
-            else
-                instance.Logger.LogInfo("FS-20 catalog ready (10 variants + B). Select the FS-20 tile to open the variant menu. Hangar, mission and host restrictions apply.");
+            catch (Exception error) { Modules.Fail(Fs20Modules.Catalog, "FS-20 quad rack", error, true); }
+            Modules.Loaded(__0.aircraft.Where(d => d && d.unitPrefab).Select(d => d.jsonKey));
         }
 
         private void RegisterNA(Encyclopedia encyclopedia)
@@ -632,7 +581,7 @@ namespace JpT.NuclearOption.VortexConventional
 
         private void AddToHangar(Hangar hangar)
         {
-            if (hangar == null || original == null)
+            if (hangar == null || original == null || HangarTypes == null)
                 return;
             var available = HangarTypes.GetValue(hangar) as AircraftDefinition[];
             if (available == null) return;

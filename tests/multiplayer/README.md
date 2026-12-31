@@ -9,7 +9,7 @@ Mirage sends AuthSuccess before invoking the server admission callback. Wait for
 `TestAssemblyFingerprint.cs` compiles alongside the production
 `src/Multiplayer/Fs20AssemblyFingerprint.cs`. Supply two different managed DLLs
 with the same assembly identity, a DLL with a different identity and a non-DLL
-text file as its four arguments. It reproduces `OpenRead(Assembly.Location)`
+text file, then an exact copy of the first DLL under a path containing spaces and Unicode as the fifth argument. It reproduces `OpenRead(Assembly.Location)`
 failing after an actual `Assembly.Load(byte[])`, verifies the loader-path
 fallback, full-file hashing, path independence and actionable rejections.
 

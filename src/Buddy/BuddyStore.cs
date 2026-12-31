@@ -20,8 +20,7 @@ namespace Vortex.Buddy
         internal static void Install(Harmony h,BepInEx.Configuration.ConfigFile cfg)
         {
             BuddyOps.Install(h,cfg);
-            h.Patch(AccessTools.Method(typeof(Hardpoint),"SpawnMount"),
-                prefix:new HarmonyMethod(typeof(BuddyPlugin),nameof(Allow)));
+            global::JpT.NuclearOption.VortexConventional.StoreInterop.Buddy = Allow;
         }
 
         static bool Allow(Hardpoint __instance, Aircraft __0, Loadout.Mount __1, HardpointSet __2){

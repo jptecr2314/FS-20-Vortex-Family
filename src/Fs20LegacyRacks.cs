@@ -1,5 +1,4 @@
 using NativeMount = global::NuclearOption.SavedMission.Loadout.Mount;
-using HarmonyLib;
 using UnityEngine;
 
 namespace JpT.NuclearOption.VortexConventional
@@ -30,9 +29,14 @@ namespace JpT.NuclearOption.VortexConventional
         }
         internal static float PairedRoll(string key) => key == "AAM2_single_internal" ? 30f : key == "AAM1_single_internal" ? 300f : 0f;
 
-        [HarmonyPatch(typeof(Hardpoint), nameof(Hardpoint.SpawnMount))]
         internal static class Spawn
         {
+            internal static void BindPositional()
+            {
+                StoreInterop.Offset = Prefix;
+                StoreInterop.Finish = Postfix;
+            }
+
             private static void Prefix(Hardpoint __instance, Aircraft __0, ref NativeMount __1)
             {
                 var point = __instance.transform;

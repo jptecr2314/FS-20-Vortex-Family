@@ -28,9 +28,8 @@ namespace JpT.NuclearOption.Fs20EEscort
         internal static void Install(Harmony harmony)
         {
             var type = typeof(WingtipEcm);
-            harmony.Patch(AccessTools.Method(typeof(Hardpoint), nameof(Hardpoint.SpawnMount)),
-                prefix: new HarmonyMethod(type, nameof(AllowMount)),
-                postfix: new HarmonyMethod(type, nameof(BindMount)));
+            global::JpT.NuclearOption.VortexConventional.StoreInterop.Wingtip = AllowMount;
+            global::JpT.NuclearOption.VortexConventional.StoreInterop.Bind = BindMount;
             harmony.Patch(AccessTools.Method(typeof(LoadoutSelector), "ShowHardpoints"),
                 postfix: new HarmonyMethod(type, nameof(HideFixedWingtipSelector)));
             foreach (string method in new[] {"GetRadarReturn", "EstimateDetection"})

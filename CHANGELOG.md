@@ -1,5 +1,12 @@
 # FS-20 Vortex Family
 
+## 0.8.4
+
+- Separate aircraft registration, hangar grouping and shared inventory from optional display and equipment hooks.
+- Keep model-specific AI steering for the FS-20NA and FS-20EX when another plugin targets an older autopilot signature.
+- Route station checks, adapters and tank placement through one mount handler. Preserve the WSO map controls and hangar callbacks across failed patch rebuilds.
+- Report catalog and subsystem status in the loader log. Refuse online sessions with incomplete required checks.
+
 ## 0.8.3
 
 - Compare ordered aircraft components without counting unrelated cosmetic siblings. Report the first incompatible network entry to both peers. Distinguish remote closure from a confirmed mismatch.

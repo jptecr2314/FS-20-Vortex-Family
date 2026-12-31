@@ -16,8 +16,9 @@ namespace JpT.NuclearOption.VortexConventional
         private static ushort localMask = Fs20VariantPolicy.All;
         internal static ushort LocalMask => localMask;
         internal static ushort EffectiveMask => Fs20Multiplayer.VariantMask;
-        internal static bool Enabled(AircraftDefinition definition) => AnBay.Available(definition) && Fs20VariantPolicy.Enabled(EffectiveMask, definition == null ? null : definition.jsonKey);
-        internal static bool Selectable(AircraftDefinition definition, Player player) => Enabled(definition) || (AnBay.Available(definition) && Owns(player, definition));
+        private static bool Safe(AircraftDefinition d) => d == null || VortexConventionalPlugin.Modules?.Usable(d.jsonKey) != false;
+        internal static bool Enabled(AircraftDefinition definition) => Safe(definition) && AnBay.Available(definition) && Fs20VariantPolicy.Enabled(EffectiveMask, definition == null ? null : definition.jsonKey);
+        internal static bool Selectable(AircraftDefinition definition, Player player) => Enabled(definition) || (Safe(definition) && AnBay.Available(definition) && Owns(player, definition));
         private static bool Owns(Player player, AircraftDefinition definition) => player != null && definition != null && player.OwnsAirframe(definition, true);
 
         internal static void Configure(ConfigFile config, Action refresh)
@@ -44,8 +45,10 @@ namespace JpT.NuclearOption.VortexConventional
         }
         internal static void Install(Harmony harmony)
         {
-            foreach(var patch in new[]{typeof(Purchase),typeof(Reserve),typeof(Afford),typeof(SpawnAllowed),typeof(TrySpawn),typeof(AIChoices)})harmony.PatchAll(patch);
+            foreach(var patch in new[]{typeof(Purchase),typeof(Reserve),typeof(Afford),typeof(SpawnAllowed),typeof(TrySpawn)})harmony.PatchAll(patch);
         }
+
+        internal static void InstallAi(Harmony harmony) => harmony.PatchAll(typeof(AIChoices));
 
         // Restrict new acquisition on the authoritative native command, before
         // any allocation/supply/owned-cell mutation. Selling/recovery stay native.
@@ -78,10 +81,19 @@ namespace JpT.NuclearOption.VortexConventional
         {
             private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
             {
-                var code=instructions.ToList();var field=AccessTools.Field(typeof(Encyclopedia),"aircraft");int count=0;
-                for(int i=0;i<code.Count;i++)if(code[i].opcode==OpCodes.Ldfld&&Equals(code[i].operand,field))
-                { code.Insert(++i,new CodeInstruction(OpCodes.Call,AccessTools.Method(typeof(Fs20VariantAvailability),nameof(ForAI))));count++; }
-                if(count!=1)throw new InvalidOperationException("FS-20 AI candidate-list contract changed; refusing an incomplete variant filter.");
+                var code = instructions.ToList();
+                var field = AccessTools.Field(typeof(Encyclopedia), "aircraft");
+                var reads = code.FindAll(i => i.opcode == OpCodes.Ldfld && Equals(i.operand, field));
+                if (reads.Count != 1)
+                {
+                    // No partial rewrite and no exception during another mod's rebuild.
+                    // The authoritative purchase, reservation and spawn checks stay active.
+                    VortexConventionalPlugin.Modules?.Fail(Fs20Modules.Ai, "deployment filter",
+                        new InvalidOperationException("Expected one aircraft list, found " + reads.Count), true);
+                    return code;
+                }
+                code.Insert(code.IndexOf(reads[0]) + 1, new CodeInstruction(OpCodes.Call,
+                    AccessTools.Method(typeof(Fs20VariantAvailability), nameof(ForAI))));
                 return code;
             }
         }

@@ -1,3 +1,13 @@
+# 0.8.4 compatibility checks
+
+In Nuclear Option 0.35.4, all 11 variants and the original B appeared in one hangar group and passed 96 selection checks. All 12 flew and fired their guns in controlled AI scenarios with and without simulated autopilot, mount and map conflicts.
+
+Four private dedicated sessions on one PC covered the E, EX and G with simulated latency, WSO reconnection and rejection of incompatible weapon options. Multiplayer remains experimental. These tests did not cover every mod combination or separate PCs.
+
+Normal encyclopedia navigation passed. Rapid cycling can log a physics exception, also observed without the family installed.
+
+## Earlier test history and procedures
+
 # Multiplayer checks
 
 ## 0.8.3

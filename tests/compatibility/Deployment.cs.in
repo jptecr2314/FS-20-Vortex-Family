@@ -1,0 +1,134 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
+using HarmonyLib;
+using JpT.NuclearOption.VortexConventional;
+
+// No Unity or game session. The two actual transpilers run on a small,
+// instrumented equivalent of the three supply read sites in FactionHQ.
+class AircraftDefinition {public string jsonKey;}
+class Player {public bool owns;public bool OwnsAirframe(AircraftDefinition d,bool active)=>owns;}
+class AnBay {public static bool Available(AircraftDefinition d)=>d?.jsonKey!="JP_FQ20_AN"||Test.strategic;}
+class Encyclopedia {public List<AircraftDefinition> aircraft=new List<AircraftDefinition>();}
+class SyncIDictionary<K,V>{
+    public V value;
+    public bool TryGetValue(K k,out V v){v=value;return true;}
+    public bool ContainsKey(K k)=>true;
+    public V this[K k]=>value;
+}
+class FactionHQ {
+    public struct RuntimeSupply{ public int count; }
+    public Encyclopedia encyclopedia=new Encyclopedia();
+    public List<AircraftDefinition> result;
+    public int supply;
+    public AircraftDefinition key=new AircraftDefinition{jsonKey="JP_FS20_A"};
+    public SyncIDictionary<AircraftDefinition,RuntimeSupply> ledger=new SyncIDictionary<AircraftDefinition,RuntimeSupply>{value=new RuntimeSupply{count=3}};
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public void DeployAIAircraft(){result=encyclopedia.aircraft;RuntimeSupply entry;ledger.TryGetValue(key,out entry);supply=entry.count;}
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public int GetUnitSupply(){RuntimeSupply entry;ledger.TryGetValue(key,out entry);return entry.count;}
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public int RequestReservedAirframe()=>ledger.ContainsKey(key)?ledger[key].count:0;
+}
+class VortexConventionalPlugin {public static Fs20Modules Modules;}
+class Fs20Multiplayer {
+    public static ushort VariantMask=Fs20VariantPolicy.All;
+    class Setting {public bool Value=true;}
+    static Setting enabled=new Setting();
+    public static string refusal;
+    static bool Reject(string reason){refusal=reason;return false;}
+    public static bool MayConnect()=>AllowStart();
+    // GATE
+}
+class Fs20VariantAvailability {
+    // POLICY
+    public static void Install(Harmony h)=>h.PatchAll(typeof(AIChoices));
+    // CHOICES
+}
+class SharedAirframeStock {
+    public static bool installed=true,readsValid=true;
+    static bool SharedTryGet(SyncIDictionary<AircraftDefinition,FactionHQ.RuntimeSupply> input,AircraftDefinition d,out FactionHQ.RuntimeSupply result){
+        var ok=input.TryGetValue(d,out result);
+        if(installed)result.count+=7;
+        return ok;
+    }
+    static bool SharedContains(SyncIDictionary<AircraftDefinition,FactionHQ.RuntimeSupply> input,AircraftDefinition d)=>input.ContainsKey(d);
+    static FactionHQ.RuntimeSupply SharedGet(SyncIDictionary<AircraftDefinition,FactionHQ.RuntimeSupply> input,AircraftDefinition d){
+        FactionHQ.RuntimeSupply result;SharedTryGet(input,d,out result);return result;
+    }
+    // STOCK
+}
+class Test {
+    public static bool strategic=true;
+    static string mode;
+    static int checks;
+    static void Check(bool ok,string name){checks++;if(!ok)throw new Exception(name);}
+    static int Main(string[] args){
+        AppDomain.CurrentDomain.AssemblyResolve+=(s,e)=>{var path=Path.Combine(args[0],new AssemblyName(e.Name).Name+".dll");return File.Exists(path)?Assembly.LoadFrom(path):null;};
+        try{Run(args[1]);return 0;}catch(Exception e){Console.Error.WriteLine(e);return 1;}
+    }
+    static List<AircraftDefinition> OtherList(Encyclopedia book)=>book.aircraft;
+    static bool OtherRead(SyncIDictionary<AircraftDefinition,FactionHQ.RuntimeSupply> input,AircraftDefinition d,out FactionHQ.RuntimeSupply result)=>input.TryGetValue(d,out result);
+    static IEnumerable<CodeInstruction> Change(IEnumerable<CodeInstruction> input){
+        foreach(var code in input){
+            if(code.opcode==OpCodes.Ldfld&&((FieldInfo)code.operand).Name=="aircraft"){
+                if(mode=="missing"){yield return new CodeInstruction(OpCodes.Call,AccessTools.Method(typeof(Test),nameof(OtherList)));continue;}
+                if(mode=="double"){yield return new CodeInstruction(OpCodes.Dup);yield return new CodeInstruction(code);yield return new CodeInstruction(OpCodes.Pop);}
+            }
+            if(mode=="stock" && code.operand is MethodInfo method && method.Name=="TryGetValue"){
+                yield return new CodeInstruction(OpCodes.Call,AccessTools.Method(typeof(Test),nameof(OtherRead)));continue;
+            }
+            yield return code;
+        }
+    }
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static void Run(string test) {
+        mode=test;
+        var info=new List<string>();
+        var log=VortexConventionalPlugin.Modules=new Fs20Modules(info.Add,info.Add,info.Add);
+        Check(!Fs20Multiplayer.MayConnect(),"premature session");
+        var h=new Harmony("qa.stock");
+        var other=new Harmony("qa.change");
+        var method=typeof(FactionHQ).GetMethod("DeployAIAircraft");
+        Fs20VariantAvailability.Install(h);
+        h.PatchAll(typeof(SharedAirframeStock.SupplyReads));
+        var hq=new FactionHQ();
+        foreach(var key in Fs20VariantPolicy.Keys)hq.encyclopedia.aircraft.Add(new AircraftDefinition{jsonKey=key});
+        hq.encyclopedia.aircraft.Add(new AircraftDefinition{jsonKey="FOREIGN"});
+        log.Loaded(Fs20VariantPolicy.Keys);
+        Check(!Fs20Multiplayer.MayConnect(),"guidance pending");
+        log.Finish();
+        Check(Fs20Multiplayer.MayConnect(),"initial session");
+        var p=new Player{owns=true};
+        for(ushort mask=0;mask<=Fs20VariantPolicy.All;mask++){
+            Fs20Multiplayer.VariantMask=mask;
+            hq.DeployAIAircraft();
+            Check(hq.result.Select(x=>x.jsonKey).SequenceEqual(hq.encyclopedia.aircraft.Where((a,i)=>i==12||(mask&(1<<i))!=0).Select(x=>x.jsonKey)),"deployment mask");
+            Check(hq.supply==10&&hq.GetUnitSupply()==10&&hq.RequestReservedAirframe()==10,"paired supply");
+        }
+        Check(hq.encyclopedia.aircraft.Count==13,"source mutated");
+        strategic=false;
+        hq.DeployAIAircraft();
+        Check(hq.result.Count==12&&!Fs20VariantAvailability.Selectable(hq.encyclopedia.aircraft[11],p),"escalation");
+        Fs20Multiplayer.VariantMask=0;
+        Check(Fs20VariantAvailability.Selectable(hq.key,p),"owned readiness");
+        log.Block("JP_FS20_A");
+        Check(!Fs20VariantAvailability.Selectable(hq.key,p),"unsafe ownership");
+        if(mode!="clean"){
+            other.Patch(method,transpiler:new HarmonyMethod(typeof(Test),"Change"){priority=Priority.First});
+            hq.DeployAIAircraft();
+            Check(hq.result.Count==((mode=="missing"||mode=="double")?13:1),"partial rewrite");
+            Check(hq.supply==(mode=="stock"?3:10)&&hq.GetUnitSupply()==hq.supply&&hq.RequestReservedAirframe()==hq.supply,"one-sided stock");
+            Check(!Fs20Multiplayer.MayConnect()&&Fs20Multiplayer.refusal.Contains(mode=="stock"?"Stock":"deployment filter"),"message "+Fs20Multiplayer.refusal);
+            Check(!Fs20VariantAvailability.Selectable(hq.key,p),"safety lost");
+            other.UnpatchSelf();
+            hq.DeployAIAircraft();
+            Check(hq.result.Count==1&&!Fs20Multiplayer.MayConnect(),"rebuild and latch");
+        }
+        Console.WriteLine("PASS "+mode+" checks="+checks+" masks=4096 startup="+(log.NetworkProblem??"ready"));
+    }
+}

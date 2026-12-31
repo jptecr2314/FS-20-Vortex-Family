@@ -1,5 +1,5 @@
 {
-  "version": "0.8.3",
+  "version": "0.8.4",
   "folder": "VortexConventional",
   "dll": "VortexConventional.dll",
   "parent": false,
@@ -36,6 +36,9 @@
   ],
   "sources": [
     "src/VortexConventionalPlugin.cs",
+    "src/Fs20Modules.cs",
+    "src/Fs20StartupModules.cs",
+    "src/Fs20StoreInterop.cs",
     "src/Fs20IdentityMigration.cs",
     "src/Fs20Geometry.cs",
     "src/Fs20SlatHinge.cs",

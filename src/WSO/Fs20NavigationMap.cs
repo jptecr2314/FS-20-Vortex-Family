@@ -102,8 +102,9 @@ namespace Vortex.StrikeCrew
                     postfix: new HarmonyMethod(typeof(NavPage), nameof(Setup)));
                 h.Patch(AccessTools.Method(typeof(VirtualMFD), "VirtualMFD_onMapMinimized"),
                     prefix: new HarmonyMethod(typeof(NavPage), nameof(Minimize)));
-                h.Patch(AccessTools.Method(typeof(DynamicMap), "MapControls"),
-                    prefix: new HarmonyMethod(typeof(NavPage), nameof(HandleMap)));
+                global::JpT.NuclearOption.VortexConventional.StoreInterop.InstallMap(
+                    AccessTools.DeclaredMethod(typeof(DynamicMap), "MapControls"),
+                    AccessTools.DeclaredMethod(typeof(NavPage), nameof(MapInput)));
             }
 
             private static void Setup(VirtualMFD __instance)
@@ -205,6 +206,12 @@ namespace Vortex.StrikeCrew
             {
                 status = message;
                 statusUntil = Time.unscaledTime + 2.5f;
+            }
+
+            private delegate void NextMap(DynamicMap map);
+            private static void MapInput(NextMap next, DynamicMap map)
+            {
+                if (HandleMap(map)) next(map);
             }
 
             private static bool HandleMap(DynamicMap __instance)

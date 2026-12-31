@@ -158,12 +158,12 @@ namespace JpT.NuclearOption.VortexConventional
                 Fs20EEscort.Ef20gTanks.AircraftKey, Fq20Airframe.Key, AnBay.Key
             })
             {
-                var model = buttons.FirstOrDefault(b => b.definition?.jsonKey == key);
+                var model = buttons.FirstOrDefault(b => b && b.definition?.jsonKey == key);
                 if (model != null && Fs20VariantAvailability.Selectable(model.definition,localPlayer))
                     models.Add(model);
             }
 
-            family = buttons.FirstOrDefault(b => b.definition?.jsonKey == "SmallFighter1");
+            family = buttons.FirstOrDefault(b => b && b.definition?.jsonKey == "SmallFighter1");
             if (family == null)
                 return;
             var canvas = menu.GetComponentInParent<Canvas>(true);
@@ -463,12 +463,66 @@ namespace JpT.NuclearOption.VortexConventional
             r.sizeDelta = new Vector2(width, height);
         }
 
-        [HarmonyPatch(typeof(AircraftInventoryMenu), "Initialize")]
+        private static System.IDisposable initHook, refreshHook;
+        private delegate void InitializeNext(AircraftInventoryMenu menu, Player player);
+        private delegate void RefreshNext(AircraftInventoryMenu menu);
+
+        // Stay on the native button list, including when another UI supplies the layout.
+        // A later failed HarmonyX rebuild may drop an earlier, valid postfix.
+        // Subscribe once outside that chain and always finish the native call first.
+        internal static void Install(Fs20Modules report)
+        {
+            report.Run(Fs20Modules.Hangar, "Initialize", () =>
+            {
+                var init = AccessTools.DeclaredMethod(typeof(AircraftInventoryMenu), "Initialize", new[] { typeof(Player) });
+                if (MenuFields.Buttons == null || MenuFields.Pilot == null || MenuFields.Hover == null || MenuFields.Selected == null)
+                    throw new System.MissingFieldException("AircraftInventoryMenu.Initialize fields");
+                initHook = Fs20SharedMethods.Wrap(init, AccessTools.DeclaredMethod(typeof(Fs20FamilyMenu), nameof(InitializeCompat)));
+                report.Watch(Fs20Modules.Hangar, init);
+            });
+            report.Run(Fs20Modules.Hangar, "Refresh", () =>
+            {
+                var refresh = AccessTools.DeclaredMethod(typeof(AircraftInventoryMenu), "Refresh", System.Type.EmptyTypes);
+                if (MenuFields.Selected == null) throw new System.MissingFieldException("AircraftInventoryMenu.selectedType");
+                refreshHook = Fs20SharedMethods.Wrap(refresh, AccessTools.DeclaredMethod(typeof(Fs20FamilyMenu), nameof(RefreshCompat)));
+                report.Watch(Fs20Modules.Hangar, refresh);
+            });
+        }
+
+        internal static void Uninstall()
+        {
+            try { initHook?.Dispose(); }
+            finally { initHook = null; refreshHook?.Dispose(); refreshHook = null; }
+        }
+
+        private static class MenuFields
+        {
+            internal static readonly System.Reflection.FieldInfo Buttons = AccessTools.Field(typeof(AircraftInventoryMenu), "listAircraftButtons");
+            internal static readonly System.Reflection.FieldInfo Pilot = AccessTools.Field(typeof(AircraftInventoryMenu), "localPlayer");
+            internal static readonly System.Reflection.FieldInfo Hover = AccessTools.Field(typeof(AircraftInventoryMenu), "hoverText");
+            internal static readonly System.Reflection.FieldInfo Selected = AccessTools.Field(typeof(AircraftInventoryMenu), "selectedType");
+        }
+
+        private static void InitializeCompat(InitializeNext next, AircraftInventoryMenu menu, Player player)
+        {
+            next(menu, player);
+            if (!menu) return;
+            InitializePatch.Postfix(menu, (List<AircraftSelectionButton>)MenuFields.Buttons.GetValue(menu),
+                (Player)MenuFields.Pilot.GetValue(menu), (HoverText)MenuFields.Hover.GetValue(menu),
+                (AircraftDefinition)MenuFields.Selected.GetValue(menu));
+        }
+
+        private static void RefreshCompat(RefreshNext next, AircraftInventoryMenu menu)
+        {
+            next(menu);
+            if (menu) RefreshPatch.Postfix(menu, (AircraftDefinition)MenuFields.Selected.GetValue(menu));
+        }
+
         internal static class InitializePatch
         {
-            [HarmonyPriority(Priority.Last)]
-            private static void Postfix(AircraftInventoryMenu __instance, List<AircraftSelectionButton> ___listAircraftButtons, Player ___localPlayer, HoverText ___hoverText, AircraftDefinition ___selectedType)
+            internal static void Postfix(AircraftInventoryMenu __instance, List<AircraftSelectionButton> ___listAircraftButtons, Player ___localPlayer, HoverText ___hoverText, AircraftDefinition ___selectedType)
             {
+                if (!__instance || !___localPlayer || ___listAircraftButtons == null) return;
                 LateRoster.Bind(__instance,___localPlayer,___hoverText,___listAircraftButtons);
                 var group = __instance.GetComponent<Fs20FamilyMenu>() ?? __instance.gameObject.AddComponent<Fs20FamilyMenu>();
                 group.Rebuild(__instance, ___listAircraftButtons, ___localPlayer, ___hoverText);
@@ -476,11 +530,9 @@ namespace JpT.NuclearOption.VortexConventional
             }
         }
 
-        [HarmonyPatch(typeof(AircraftInventoryMenu), "Refresh")]
         internal static class RefreshPatch
         {
-            [HarmonyPriority(Priority.Last)]
-            private static void Postfix(AircraftInventoryMenu __instance, AircraftDefinition ___selectedType)
+            internal static void Postfix(AircraftInventoryMenu __instance, AircraftDefinition ___selectedType)
             {
                 __instance.GetComponent<Fs20FamilyMenu>()?.Refresh(___selectedType);
             }

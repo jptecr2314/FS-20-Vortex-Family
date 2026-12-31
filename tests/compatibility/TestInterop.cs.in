@@ -1,0 +1,193 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using HarmonyLib;
+using JpT.NuclearOption.VortexConventional;
+using Mount = NuclearOption.SavedMission.Loadout.Mount;
+using UnityEngine;
+
+// Minimal stand-ins for Unity objects, never a substitute for a play session.
+// Actual production handlers are embedded at build time in the two slots.
+namespace UnityEngine { public class GameObject {
+    internal Fs20FamilyMenu group;
+    internal T AddComponent<T>() where T:new(){var g=new T();group=g as Fs20FamilyMenu;return g;}
+} }
+namespace NuclearOption.SavedMission { public class Loadout { public struct Mount { public int index; } } }
+class Aircraft { internal string key; }
+class AircraftDefinition {}
+class AircraftSelectionButton {}
+class HoverText {}
+class Player { public static implicit operator bool(Player s)=>s!=null; }
+class AircraftInventoryMenu {
+    public List<AircraftSelectionButton> listAircraftButtons;
+    public Player localPlayer;
+    public HoverText hoverText;
+    public AircraftDefinition selectedType;
+    public readonly GameObject gameObject=new GameObject();
+    public static implicit operator bool(AircraftInventoryMenu s)=>s!=null;
+    public T GetComponent<T>() where T:class=>gameObject.group as T;
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public void Initialize(Player player){ localPlayer=player; hoverText=new HoverText(); selectedType=new AircraftDefinition();listAircraftButtons=new List<AircraftSelectionButton>{new AircraftSelectionButton()}; }
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public void Refresh(){selectedType=new AircraftDefinition();}
+}
+class LateRoster {
+    public static int bindings;
+    internal static void Bind(AircraftInventoryMenu m,Player p,HoverText h,List<AircraftSelectionButton> l) {
+        if(m.localPlayer!=p||m.hoverText!=h||m.listAircraftButtons!=l||l.Count!=1) throw new Exception("menu stale");
+        bindings++;
+    }
+}
+class Fs20FamilyMenu {
+    public int rebuilds,refreshes;
+    public AircraftDefinition seen;
+    public void Rebuild(AircraftInventoryMenu m,List<AircraftSelectionButton> l,Player p,HoverText h){rebuilds++;}
+    public void Refresh(AircraftDefinition d){refreshes++;seen=d;}
+    // MENU
+}
+class HardpointSet {}
+class Hardpoint {
+    public bool fail;
+    public int calls;
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public GameObject SpawnMount(Aircraft aircraft,Mount mount,HardpointSet hardpointSet) {
+        calls++;Probe.trace+="n";
+        if(fail)throw new ApplicationException("native");
+        if(mount.index!=7)throw new Exception("offset lost");
+        return new GameObject();
+    }
+}
+class DynamicMap {
+    public int native,inputs;
+    public bool consume;
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public void MapControls(){ native++; }
+}
+class VortexConventionalPlugin {
+    public static Fs20Modules Modules;
+}
+class Probe {
+    static int Main(string[] args) {
+        AppDomain.CurrentDomain.AssemblyResolve+=(s,e)=>{
+            var p=Path.Combine(args[0],new AssemblyName(e.Name).Name+".dll");
+            return File.Exists(p)?Assembly.LoadFrom(p):null;
+        };
+        try{return Run(args[1]);}catch(Exception e){Console.Error.WriteLine(e);return 1;}
+    }
+    static int tests,peer,poison;
+    public static string trace;
+    static void Check(bool result,string name){tests++;if(!result)throw new Exception(name);}
+    static void Peer(Hardpoint __instance,Mount __1){peer++;}
+    static void Invalid(Mount weaponMount){}
+    static IEnumerable<CodeInstruction> Bad(IEnumerable<CodeInstruction> code){poison++;throw new InvalidOperationException("stale QA transpiler");}
+    static IEnumerable<CodeInstruction> Good(IEnumerable<CodeInstruction> code)=>code;
+    static bool HandleMap(DynamicMap __instance){__instance.inputs++;return !__instance.consume;}
+    // MAP
+    static void Ledger() {
+        var info=new List<string>(); var errors=new List<string>();
+        var keys=Fs20VariantPolicy.Keys;
+        foreach(var key in keys) {
+            var modules=new Fs20Modules(info.Add,info.Add,errors.Add);
+            Check(modules.NetworkProblem!=null,"incomplete startup");
+            modules.Run("Visuals","bad UI",()=>throw new InvalidOperationException("simulated"));
+            bool ran=false;
+            modules.Run("Flight","running",()=>ran=true,true);
+            modules.Finish();
+            Check(modules.NetworkProblem!=null,"early connect");
+            modules.Loaded(keys.Where(k=>k!=key));
+            Check(modules.NetworkProblem!=null && info.Last().Contains(key),"missing "+key);
+            modules.Loaded(keys.Concat(new[]{key}));
+            Check(modules.NetworkProblem!=null && info.Last().Contains(key),"duplicate "+key);
+            modules.Loaded(keys.Concat(new[]{"OTHER","OTHER"}));
+            Check(ran&&modules.NetworkProblem==null&&info.Last().Contains("Visuals INCOMPLETE")&&info.Last().Contains("11/11"),"isolated optional failure");
+            modules.Block(key,"other");
+            foreach(var k in keys) Check(modules.Usable(k)==(key!=k||k=="SmallFighter1"),"scope "+k);
+            Check(modules.Usable("other"),"foreign restricted");
+            modules.Run("Admission","safety",()=>throw new Exception("guard"),true);
+            modules.Loaded(keys);
+            Check(modules.NetworkProblem=="Admission / safety","unsafe session");
+        }
+    }
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static int Run(string mode) {
+        Ledger();
+        var clean=new Harmony("qa.valid");
+        var bad=new Harmony("qa.obsolete");
+        var owner=new Harmony("qa.family");
+        var mount=typeof(Hardpoint).GetMethod("SpawnMount");
+        var map=typeof(DynamicMap).GetMethod("MapControls");
+        var init=typeof(AircraftInventoryMenu).GetMethod("Initialize");
+        var refresh=typeof(AircraftInventoryMenu).GetMethod("Refresh");
+        var log=new List<string>();
+        var modules=VortexConventionalPlugin.Modules=new Fs20Modules(log.Add,log.Add,log.Add);
+        clean.Patch(mount,postfix:new HarmonyMethod(typeof(Probe),"Peer"));
+        bool stale=mode=="stale"||mode=="removed";
+        void Inject() {
+            try{bad.Patch(mount,postfix:new HarmonyMethod(typeof(Probe),"Invalid"));throw new Exception("missing failed mount injection");}
+            catch(Exception e)when(e.GetBaseException().Message.Contains("weaponMount")){}
+            foreach(var m in new[]{map,init,refresh}){
+                try{bad.Patch(m,transpiler:new HarmonyMethod(typeof(Probe),"Bad"));throw new Exception("missing failed transpiler");}
+                catch(Exception e)when(e.GetBaseException().Message.Contains("stale QA")){}
+            }
+            Check(poison==3,"transpilers");
+        }
+        if(stale)Inject();
+        if(mode=="valid")foreach(var m in new[]{map,init,refresh,mount})clean.Patch(m,transpiler:new HarmonyMethod(typeof(Probe),"Good"));
+        StoreInterop.Prepare(modules);
+        try{StoreInterop.Prepare(modules);throw new Exception("duplicate allowed");}catch(InvalidOperationException){}
+        var flags=BindingFlags.Static|BindingFlags.NonPublic;
+        StoreInterop.InstallMap(map,typeof(Probe).GetMethod("MapInput",flags));
+        Fs20FamilyMenu.Install(modules);
+        if(mode=="late")Inject();
+        if(mode=="peer-late")foreach(var m in new[]{map,init,refresh,mount})clean.Patch(m,transpiler:new HarmonyMethod(typeof(Probe),"Good"));
+        if(mode=="removed")bad.UnpatchSelf();
+        modules.Loaded(Fs20VariantPolicy.Keys);
+        Check(!log.Any(x=>x.Contains("unavailable")),string.Join(" ",log));
+        if(stale||mode=="valid"||mode=="late"||mode=="peer-late")Check(log.Count(x=>x.Contains("compatibility mode"))==4,"risk detection "+string.Join(" ",log));
+        int reject=-1;
+        StoreInterop.Buddy=(a,b,c,d)=>{trace+="b";return reject!=0;};
+        StoreInterop.Escort=(a,b,c)=>{trace+="e";return reject!=1;};
+        StoreInterop.Wingtip=(a,b,c)=>{trace+="w";return reject!=2;};
+        StoreInterop.Tank=(a,b,c)=>{trace+="t";return reject!=3;};
+        StoreInterop.Offset=(Hardpoint h,Aircraft a,ref Mount m)=>{m.index++;trace+="o";};
+        StoreInterop.Fit=(h,a,m)=>{Check(m.index==7,"fit");trace+="f";};
+        StoreInterop.Bind=(h,a,m,g)=>{Check(g!=null,"result");trace+="i";};
+        StoreInterop.Quad=(h,a,m,g)=>trace+="q";
+        StoreInterop.Finish=(h,g)=>trace+="x";
+        var point=new Hardpoint(); var plane=new Aircraft();var set=new HardpointSet();
+        GameObject Try(){trace="";return point.SpawnMount(plane,new Mount{index=6},set);}
+        foreach(var key in Fs20VariantPolicy.Keys){
+            plane.key=key;
+            Check(Try()!=null&&trace=="bewtofniqx","mount chain "+key+" "+trace);
+        }
+        Check(point.calls==12,"native spawn count");
+        if(mode!="stale"&&mode!="late")Check(peer==12,"peer "+peer);
+        for(reject=0;reject<4;reject++)Check(Try()==null&&trace=="bewt".Substring(0,reject+1)&&point.calls==12,"blocked mount");
+        reject=-1;point.fail=true;
+        try{Try();throw new Exception("native error swallowed");}catch(ApplicationException e)when(e.Message=="native"){}
+        Check(trace=="bewtofn","postfix after native failure");
+        var d=new DynamicMap();
+        d.MapControls();d.consume=true;d.MapControls();
+        Check(d.native==1&&d.inputs==2,"map counts "+d.native+"/"+d.inputs);
+        var mnu=new AircraftInventoryMenu();var player=new Player();
+        for(int i=1;i<=2;i++){
+            mnu.Initialize(player);mnu.Refresh();
+            var g=mnu.gameObject.group;
+            Check(g!=null && g.rebuilds==i&&g.refreshes==2*i&&g.seen==mnu.selectedType&&LateRoster.bindings==i,"menu not bound exactly once");
+        }
+        Fs20FamilyMenu.Uninstall();
+        StoreInterop.ReleaseMap();StoreInterop.Reset();
+        if(mode!="late")owner.UnpatchSelf();
+        point.fail=false;
+        point.SpawnMount(plane,new Mount{index=7},set);
+        d.MapControls();mnu.Initialize(player);
+        Check(d.native==2&&d.inputs==2&&point.calls==14&&LateRoster.bindings==2,"dispose");
+        Console.WriteLine($"PASS interop={mode} checks={tests} staleAttempts={poison} nativeMounts={point.calls} peerCalls={peer} registrations={LateRoster.bindings}");
+        return 0;
+    }
+}
+
+

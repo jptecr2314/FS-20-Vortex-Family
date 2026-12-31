@@ -19,17 +19,20 @@ public static class Fs20EPlugin
     internal const float ExThrustMultiplier = 1.75f;
     const string DonorKey = "JP_FS20_A";
 
-    internal static void Install(Harmony harmony)
+    internal static bool Install(Harmony harmony, Fs20Modules modules)
     {
-        Fs20EDifferentialThrust.Install(harmony);
-        Fs20ExSplitControl.Install(harmony);
-        Fs20ExAiPostStall.Install(harmony);
-        Fs20EEnvelopeProtection.Install(harmony);
-        Fs20ENativeCanard.Install(harmony);
-        Fs20EPresentation.Install(harmony);
-        Fs20ECrew.Install(harmony);
-        Fs20ELoadouts.Install(harmony);
-        Fs20EFullBayStation.Install(harmony);
+        // Failure of a presentation feature cannot suppress engines, controls or stores.
+        bool ready = modules.Run(Fs20Modules.Strike, "differential thrust", () => Fs20EDifferentialThrust.Install(harmony), true);
+        if (!modules.Run(Fs20Modules.Strike, "EX split controls", () => Fs20ExSplitControl.Install(harmony), true))
+            modules.Block(ExKey);
+        modules.Run(Fs20Modules.Ai, "EX post-stall", () => Fs20ExAiPostStall.Install(harmony), true);
+        ready &= modules.Run(Fs20Modules.Strike, "envelope", () => Fs20EEnvelopeProtection.Install(harmony), true);
+        ready &= modules.Run(Fs20Modules.Strike, "canards", () => Fs20ENativeCanard.Install(harmony), true);
+        modules.Run(Fs20Modules.Hud, "strike displays", () => Fs20EPresentation.Install(harmony));
+        ready &= modules.Run(Fs20Modules.Strike, "seats", () => Fs20ECrew.Install(harmony), true);
+        ready &= modules.Run(Fs20Modules.Strike, "loadouts", () => Fs20ELoadouts.Install(harmony), true);
+        ready &= modules.Run(Fs20Modules.Strike, "bay", () => Fs20EFullBayStation.Install(harmony), true);
+        return ready;
     }
 
     internal static bool IsEFamily(string key) => key == Key || key == ExKey || key == JpT.NuclearOption.Fs20EEscort.Ef20gTanks.AircraftKey;

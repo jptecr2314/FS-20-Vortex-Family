@@ -1,8 +1,12 @@
-# FS-20 Vortex Family 0.8.3
+# FS-20 Vortex Family 0.8.4
+
+## Missing aircraft or a missing family menu
+
+Check the last **[FS-20] Compatibility report** in **BepInEx/LogOutput.log** after the main menu loads. **11/11 variants + stock B** describes the aircraft catalog. A base, faction, mission, escalation level or host setting can still limit the menu. **COMPATIBILITY** identifies a shared method with other patches. **INCOMPLETE** names a step that failed. Check the earlier error for that step. If you see **online blocked**, resolve that failure and restart the game before joining.
 
 ## Multiplayer compatibility
 
-Install matching protocol 7 builds for multiplayer. When the join window names a conflict, compare the host and client entries in BepInEx/LogOutput.log. If a connection closes before verification completes, check both logs from the same attempt.
+Install the same 0.8.4 package on both ends for multiplayer (protocol 7). When the join window names a conflict, compare the host and client entries in BepInEx/LogOutput.log. If a connection closes before verification completes, check both logs from the same attempt.
 
 
 **By Jp.T** · Nuclear Option 0.35.4
